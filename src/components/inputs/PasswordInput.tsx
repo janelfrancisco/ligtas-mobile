@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInputProps, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInputProps, ViewStyle } from 'react-native';
 import { InputField } from './InputField';
 import { colors, spacing, typography } from '@/theme';
 
@@ -9,6 +9,7 @@ export interface PasswordInputProps extends Omit<TextInputProps, 'secureTextEntr
   errorMessage?: string;
   required?: boolean;
   backgroundVariant?: 'light' | 'dark';
+  containerStyle?: ViewStyle;
 }
 
 export function PasswordInput(props: PasswordInputProps) {

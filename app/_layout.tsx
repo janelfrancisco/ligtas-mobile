@@ -2,11 +2,22 @@ import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import 'react-native-reanimated';
+import { useFonts } from 'expo-font';
 
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();
+
+  const [fontsLoaded] = useFonts({
+    'Lexend-Light': require('../src/assets/fonts/Lexend-Light.ttf'),
+    'Lexend-Regular': require('../src/assets/fonts/Lexend-Regular.ttf'),
+    'Lexend-Medium': require('../src/assets/fonts/Lexend-Medium.ttf'),
+    'Lexend-SemiBold': require('../src/assets/fonts/Lexend-SemiBold.ttf'),
+    'Lexend-Bold': require('../src/assets/fonts/Lexend-Bold.ttf'),
+  });
+
+  if (!fontsLoaded) return null;
 
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>

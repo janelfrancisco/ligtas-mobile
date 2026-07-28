@@ -1,6 +1,7 @@
 import { StyleSheet, Text, type TextProps } from 'react-native';
 
 import { useThemeColor } from '@/hooks/use-theme-color';
+import { fontFamily } from '@/theme/typography';
 
 export type ThemedTextProps = TextProps & {
   lightColor?: string;
@@ -41,16 +42,16 @@ const styles = StyleSheet.create({
   defaultSemiBold: {
     fontSize: 16,
     lineHeight: 24,
-    fontWeight: '600',
+    fontFamily: fontFamily.semibold,
   },
   title: {
     fontSize: 32,
-    fontWeight: 'bold',
+    fontFamily: fontFamily.bold,
     lineHeight: 32,
   },
   subtitle: {
     fontSize: 20,
-    fontWeight: 'bold',
+    fontFamily: fontFamily.bold,
   },
   link: {
     lineHeight: 30,

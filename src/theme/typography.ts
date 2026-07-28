@@ -1,3 +1,11 @@
+export const fontFamily = {
+  light: 'Lexend-Light',
+  regular: 'Lexend-Regular',
+  medium: 'Lexend-Medium',
+  semibold: 'Lexend-SemiBold',
+  bold: 'Lexend-Bold',
+} as const;
+
 export const typography = {
   fontSizes: {
     display: 48,
@@ -29,31 +37,37 @@ export const typography = {
       fontSize: 48,
       lineHeight: 56,
       fontWeight: '700' as const,
+      fontFamily: fontFamily.bold,
     },
     heading: {
       fontSize: 32,
       lineHeight: 40,
       fontWeight: '600' as const,
+      fontFamily: fontFamily.semibold,
     },
     title: {
       fontSize: 24,
       lineHeight: 32,
       fontWeight: '600' as const,
+      fontFamily: fontFamily.semibold,
     },
     body: {
       fontSize: 16,
       lineHeight: 24,
       fontWeight: '400' as const,
+      fontFamily: fontFamily.regular,
     },
     caption: {
       fontSize: 12,
       lineHeight: 16,
       fontWeight: '400' as const,
+      fontFamily: fontFamily.regular,
     },
     button: {
       fontSize: 14,
       lineHeight: 20,
       fontWeight: '600' as const,
+      fontFamily: fontFamily.semibold,
     },
   },
 } as const;
