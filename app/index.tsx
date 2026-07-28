@@ -98,6 +98,7 @@ const styles = StyleSheet.create({
   },
   appName: {
     ...typography.styles.display,
+    fontFamily: fontFamily.extraBold,
     color: colors.text.primary,
     letterSpacing: 3,
     marginBottom: spacing.sm,

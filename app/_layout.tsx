@@ -15,6 +15,7 @@ export default function RootLayout() {
     'Lexend-Medium': require('../src/assets/fonts/Lexend-Medium.ttf'),
     'Lexend-SemiBold': require('../src/assets/fonts/Lexend-SemiBold.ttf'),
     'Lexend-Bold': require('../src/assets/fonts/Lexend-Bold.ttf'),
+    'Lexend-ExtraBold': require('../src/assets/fonts/Lexend-ExtraBold.ttf'),
   });
 
   if (!fontsLoaded) return null;

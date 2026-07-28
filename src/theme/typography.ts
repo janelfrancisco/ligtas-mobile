@@ -4,6 +4,7 @@ export const fontFamily = {
   medium: 'Lexend-Medium',
   semibold: 'Lexend-SemiBold',
   bold: 'Lexend-Bold',
+  extraBold: 'Lexend-ExtraBold',
 } as const;
 
 export const typography = {
@@ -30,14 +31,15 @@ export const typography = {
     medium: '500' as const,
     semibold: '600' as const,
     bold: '700' as const,
+    extraBold: '800' as const,
   },
 
   styles: {
     display: {
       fontSize: 48,
       lineHeight: 56,
-      fontWeight: '700' as const,
-      fontFamily: fontFamily.bold,
+      fontWeight: '800' as const,
+      fontFamily: fontFamily.extraBold, 
     },
     heading: {
       fontSize: 32,
