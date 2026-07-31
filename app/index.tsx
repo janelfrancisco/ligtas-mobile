@@ -1,5 +1,6 @@
 import { SafeAreaView, ScrollView, StyleSheet, Text, View, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import { colors, radius, spacing, typography, fontFamily } from '@/theme';
 import { InputField } from '@/components/inputs/InputField';
 import { PasswordInput } from '@/components/inputs/passwordInput';
@@ -8,6 +9,8 @@ import { TextButton } from '@/components/buttons/TextButton';
 import { Checkbox } from '@/components/common/Checkbox';
 
 export default function LoginScreen() {
+  const router = useRouter();
+
   return (
     <SafeAreaView style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
@@ -55,7 +58,7 @@ export default function LoginScreen() {
 
           <View style={styles.footerRow}>
             <Text style={styles.footerText}>{"Don't have an account?"}</Text>
-            <TextButton title="Create Account" onPress={() => {}} />
+            <TextButton title="Create Account" onPress={() => router.push('/register')} />
           </View>
         </View>
 

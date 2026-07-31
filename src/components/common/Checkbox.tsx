@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { colors, radius, spacing, typography } from '@/theme';
 
 export interface CheckboxProps {
-  label: string;
+  label?: string;
   checked?: boolean;
   onToggle?: () => void;
   style?: ViewStyle;
@@ -16,7 +16,7 @@ export function Checkbox({ label, checked = false, onToggle, style }: CheckboxPr
       <View style={[styles.box, checked && styles.boxChecked]}>
         {checked ? <Ionicons name="checkmark" size={16} color={colors.text.inverse} /> : null}
       </View>
-      <Text style={styles.label}>{label}</Text>
+      {label ? <Text style={styles.label}>{label}</Text> : null}
     </Pressable>
   );
 }
