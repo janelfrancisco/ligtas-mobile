@@ -116,10 +116,12 @@ const styles = StyleSheet.create({
     elevation: 6,
   },
   appName: {
-    ...typography.styles.display,
-    fontFamily: fontFamily.extraBold,
+    ...typography.styles.title,
     color: colors.text.primary,
-    letterSpacing: 3,
+    fontFamily: fontFamily.extraBold,
+    fontSize: 45,
+    lineHeight: 38,
+    letterSpacing: 1.5,
     marginBottom: spacing.sm,
   },
   logoDivider: {

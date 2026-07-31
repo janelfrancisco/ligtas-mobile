@@ -82,7 +82,7 @@ const styles = StyleSheet.create({
   },
   topSection: {
     alignItems: 'center',
-    marginBottom: spacing.xl,
+    marginBottom: spacing.md,
     width: '100%',
   },
   logoContainer: {
@@ -100,10 +100,12 @@ const styles = StyleSheet.create({
     elevation: 6,
   },
   appName: {
-    ...typography.styles.display,
-    fontFamily: fontFamily.extraBold,
+    ...typography.styles.title,
     color: colors.text.primary,
-    letterSpacing: 3,
+    fontFamily: fontFamily.extraBold,
+    fontSize: 45,
+    lineHeight: 38,
+    letterSpacing: 1.5,
     marginBottom: spacing.sm,
   },
   logoDivider: {
@@ -111,7 +113,7 @@ const styles = StyleSheet.create({
     height: 4,
     borderRadius: radius.full,
     backgroundColor: colors.primary,
-    marginBottom: spacing.sm,
+    marginBottom: spacing.xs,
   },
   card: {
     width: '100%',
