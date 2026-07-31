@@ -51,7 +51,7 @@ export default function LoginScreen() {
 
           <View style={styles.inlineRow}>
             <Checkbox label="Remember me" />
-            <TextButton title="Forgot?" onPress={() => {}} />
+            <TextButton title="Forgot?" onPress={() => router.push('/forgot-password')} />
           </View>
 
           <PrimaryButton title="Login" fullWidth onPress={() => {}} style={styles.loginButton} />
