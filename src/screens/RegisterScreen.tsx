@@ -66,9 +66,9 @@ export default function RegisterScreen() {
             <View style={styles.termsTextContainer}>
               <Text style={styles.termsText}>By creating an account, you agree to our</Text>
               <View style={styles.inlineLinkRow}>
-                <TextButton title="Terms of Service" onPress={() => {}} style={styles.inlineLinkButton} textStyle={styles.inlineLinkText} />
+                <TextButton title="Terms of Service" onPress={() => router.push('/terms')} style={styles.inlineLinkButton} textStyle={styles.inlineLinkText} />
                 <Text style={styles.termsText}> and </Text>
-                <TextButton title="Privacy Policy" onPress={() => {}} style={styles.inlineLinkButton} textStyle={styles.inlineLinkText} />
+                <TextButton title="Privacy Policy" onPress={() => router.push('/privacy')} style={styles.inlineLinkButton} textStyle={styles.inlineLinkText} />
                 <Text style={styles.termsText}>.</Text>
               </View>
             </View>
