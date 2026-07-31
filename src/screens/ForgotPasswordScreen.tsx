@@ -50,7 +50,7 @@ export default function ForgotPasswordScreen() {
             />
           </View>
 
-          <PrimaryButton title="Send Reset Link" fullWidth onPress={() => {}} style={styles.actionButton} />
+          <PrimaryButton title="Send Reset Link" fullWidth onPress={() => router.push('/otp')} style={styles.actionButton} />
 
           <View style={styles.footerRow}>
             <Text style={styles.footerText}>Remember your password?</Text>
