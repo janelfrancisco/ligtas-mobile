@@ -54,7 +54,7 @@ export default function LoginScreen() {
             <TextButton title="Forgot?" onPress={() => router.push('/forgot-password')} />
           </View>
 
-          <PrimaryButton title="Login" fullWidth onPress={() => {}} style={styles.loginButton} />
+          <PrimaryButton title="Login" fullWidth onPress={() => router.replace('/(tabs)/home')} style={styles.loginButton} />
 
           <View style={styles.footerRow}>
             <Text style={styles.footerText}>{"Don't have an account?"}</Text>
