@@ -1,0 +1,40 @@
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+
+import type { Road } from '@/components/map/RoadCard';
+import { StatusBadge } from '@/components/map/StatusBadge';
+import { colors, fontFamily, radius, spacing, typography } from '@/theme';
+
+type RoadDetailsProps = { road: Road };
+
+export function RoadDetails({ road }: RoadDetailsProps) {
+  return (
+    <View style={styles.content}>
+      <View style={styles.titleRow}>
+        <Text style={styles.title}>{road.name}</Text>
+        <StatusBadge status={road.status} />
+      </View>
+      <Detail label="Current condition" value={road.description} />
+      {road.reason ? <Detail label="Reason" value={road.reason} /> : null}
+      <Detail label="Last updated" value={road.lastUpdated} />
+      <Detail label="Location" value={road.location} />
+      <Pressable style={styles.button} onPress={() => {}} accessibilityRole="button">
+        <Text style={styles.buttonText}>Navigate</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+function Detail({ label, value }: { label: string; value: string }) {
+  return <View style={styles.detailBlock}><Text style={styles.meta}>{label}</Text><Text style={styles.body}>{value}</Text></View>;
+}
+
+const styles = StyleSheet.create({
+  content: { gap: spacing.md },
+  titleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: spacing.sm },
+  title: { ...typography.styles.title, fontFamily: fontFamily.bold, fontSize: 24, lineHeight: 30, flex: 1, color: colors.text.primary },
+  detailBlock: { gap: 3 },
+  meta: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 16, lineHeight: 22, color: colors.text.secondary },
+  body: { ...typography.styles.body, fontSize: 14, lineHeight: 21, color: colors.text.primary },
+  button: { alignItems: 'center', backgroundColor: colors.primary, borderRadius: radius.md, paddingVertical: 13, marginTop: spacing.xs },
+  buttonText: { ...typography.styles.button, fontFamily: fontFamily.semibold, fontSize: 16, lineHeight: 22, color: colors.text.inverse },
+});

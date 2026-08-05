@@ -55,6 +55,6 @@ const styles = StyleSheet.create({
   },
   optionSelected: { backgroundColor: colors.primary },
   icon: { color: colors.text.secondary, fontSize: 15 },
-  label: { ...typography.styles.caption, fontFamily: fontFamily.semibold, color: colors.text.secondary },
+  label: { ...typography.styles.button, fontFamily: fontFamily.bold, fontSize: 14, color: colors.text.secondary },
   labelSelected: { color: colors.text.inverse },
 });
