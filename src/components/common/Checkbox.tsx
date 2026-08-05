@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, Text, View, ViewStyle, TextStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, radius, spacing, typography } from '@/theme';
 
@@ -8,15 +8,16 @@ export interface CheckboxProps {
   checked?: boolean;
   onToggle?: () => void;
   style?: ViewStyle;
+  labelStyle?: TextStyle;
 }
 
-export function Checkbox({ label, checked = false, onToggle, style }: CheckboxProps) {
+export function Checkbox({ label, checked = false, onToggle, style, labelStyle }: CheckboxProps) {
   return (
     <Pressable onPress={onToggle} style={[styles.container, style]} accessibilityRole="checkbox" accessibilityState={{ checked }}>
       <View style={[styles.box, checked && styles.boxChecked]}>
-        {checked ? <Ionicons name="checkmark" size={16} color={colors.text.inverse} /> : null}
+        {checked ? <Ionicons name="checkmark" size={12} color={colors.text.inverse} /> : null}
       </View>
-      {label ? <Text style={styles.label}>{label}</Text> : null}
+      {label ? <Text style={[styles.label, labelStyle]}>{label}</Text> : null}
     </Pressable>
   );
 }
@@ -28,8 +29,8 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   box: {
-    width: 20,
-    height: 20,
+    width: 16,
+    height: 16,
     borderRadius: radius.sm,
     borderWidth: 1,
     borderColor: colors.border.default,

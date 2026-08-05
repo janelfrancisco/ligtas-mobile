@@ -55,7 +55,7 @@ export default function RegisterScreen() {
           <PrimaryButton
             title="Create Account"
             fullWidth
-            onPress={() => {}}
+            onPress={() => router.push('/otp')}
             style={styles.actionButton}
             textStyle={styles.createButtonText}
             disabled={!isTermsAccepted}

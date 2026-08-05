@@ -183,6 +183,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginHorizontal: 18,
     marginBottom: 10,
+    marginLeft: 1,
   },
   sectionTitle: {
     ...typography.styles.title,
@@ -192,7 +193,7 @@ const styles = StyleSheet.create({
     color: colors.text.primary,
     marginTop: 8,
     marginBottom: 12,
-    marginLeft: 18,
+    marginLeft: 23,
   },
   viewAll: {
     ...typography.styles.body,

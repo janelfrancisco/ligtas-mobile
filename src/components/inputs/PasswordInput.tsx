@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInputProps, ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, TextInputProps, ViewStyle } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { InputField } from './InputField';
-import { colors, spacing, typography } from '@/theme';
+import { colors, spacing } from '@/theme';
 
 export interface PasswordInputProps extends Omit<TextInputProps, 'secureTextEntry'> {
   label?: string;
@@ -20,7 +21,7 @@ export function PasswordInput(props: PasswordInputProps) {
       secureTextEntry={secure}
       rightElement={
         <Pressable onPress={() => setSecure(!secure)} accessibilityRole="button" style={styles.toggleButton}>
-          <Text style={styles.toggleText}>{secure ? 'Show' : 'Hide'}</Text>
+          <Ionicons name={secure ? 'eye-off-outline' : 'eye-outline'} size={18} color={colors.primary} />
         </Pressable>
       }
       {...props}
@@ -32,9 +33,7 @@ const styles = StyleSheet.create({
   toggleButton: {
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs,
-  },
-  toggleText: {
-    ...typography.styles.button,
-    color: colors.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
 });

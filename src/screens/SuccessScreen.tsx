@@ -15,12 +15,12 @@ export default function SuccessScreen() {
             <Ionicons name="checkmark-circle" size={92} color={colors.primary} />
           </View>
 
-          <Text style={styles.title}>Success</Text>
+          <Text style={styles.title}>Registration Successful</Text>
           <Text style={styles.subtitle}>
-            Your password has been reset successfully. You can now log in with your new credentials.
+            Your account is ready. {"\n"} Please log in to continue.
           </Text>
 
-          <PrimaryButton title="Back to Login" fullWidth onPress={() => router.replace('/')} style={styles.button} />
+          <PrimaryButton title="Go to Login" fullWidth onPress={() => router.replace('/')} style={styles.button} />
         </View>
       </ScrollView>
     </SafeAreaView>

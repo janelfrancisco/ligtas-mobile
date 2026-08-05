@@ -50,8 +50,8 @@ export default function LoginScreen() {
           </View>
 
           <View style={styles.inlineRow}>
-            <Checkbox label="Remember me" />
-            <TextButton title="Forgot?" onPress={() => router.push('/forgot-password')} />
+            <Checkbox label="Remember me" labelStyle={styles.rememberMeText} />
+            <TextButton title="Forgot Password?" textStyle={styles.forgotPasswordText} onPress={() => router.push('/forgot-password')} />
           </View>
 
           <PrimaryButton title="Login" fullWidth onPress={() => router.replace('/(tabs)/home')} style={styles.loginButton} />
@@ -179,6 +179,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: spacing.lg,
+  },
+  rememberMeText: {
+    fontSize: 13,
+    color: colors.text.secondary,
+  },
+  forgotPasswordText: {
+    fontSize: 12,
+    color: colors.primary,
   },
   loginButton: {
     marginBottom: spacing.lg,

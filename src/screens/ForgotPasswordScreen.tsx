@@ -33,24 +33,19 @@ export default function ForgotPasswordScreen() {
 
         <View style={styles.card}>
           <Text style={styles.title}>Forgot Password</Text>
-          <Text style={styles.subtitle}>
-            Enter your mobile number to receive a reset link and regain access to your account.
-          </Text>
+          <Text style={styles.subtitle}>Enter your email address to receive a reset link</Text>
 
           <View style={styles.fieldGroup}>
             <InputField
-              label="Mobile Number"
-              placeholder="912 345 6789"
-              keyboardType="phone-pad"
-              leftElement={
-                <View style={styles.prefixContainer}>
-                  <Text style={styles.prefixText}>+63</Text>
-                </View>
-              }
+              label="Email"
+              placeholder="you@example.com"
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoCorrect={false}
             />
           </View>
 
-          <PrimaryButton title="Send Reset Link" fullWidth onPress={() => router.push('/otp')} style={styles.actionButton} />
+          <PrimaryButton title="Send Reset Link" fullWidth onPress={() => {}} style={styles.actionButton} />
 
           <View style={styles.footerRow}>
             <Text style={styles.footerText}>Remember your password?</Text>

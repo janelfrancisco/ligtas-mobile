@@ -56,7 +56,7 @@ export default function OtpVerificationScreen() {
             <TextButton title="Resend Code" onPress={() => {}} style={styles.resendButton} textStyle={styles.resendText} />
           </View>
 
-          <PrimaryButton title="Verify" fullWidth onPress={() => router.push('/reset-password')} style={styles.verifyButton} />
+          <PrimaryButton title="Verify" fullWidth onPress={() => router.push('/success')} style={styles.verifyButton} />
         </View>
       </ScrollView>
     </SafeAreaView>
