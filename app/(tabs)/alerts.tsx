@@ -1,5 +1,5 @@
-import { PlaceholderScreen } from '@/components/common/PlaceholderScreen';
+import { AlertsScreen } from '@/screens/AlertsScreen';
 
 export default function AlertsTabScreen() {
-  return <PlaceholderScreen title="Alerts" />;
+  return <AlertsScreen />;
 }

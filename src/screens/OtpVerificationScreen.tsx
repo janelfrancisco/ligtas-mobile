@@ -7,6 +7,8 @@ import { TextButton } from '@/components/buttons/TextButton';
 
 const otpDigits = ['1', '2', '3', '4', '5', '6'];
 
+const maskedPhoneNumber = '+63 912 *** 6789';
+
 export default function OtpVerificationScreen() {
   const router = useRouter();
 
@@ -35,7 +37,7 @@ export default function OtpVerificationScreen() {
         <View style={styles.card}>
           <Text style={styles.title}>Verify OTP</Text>
           <Text style={styles.subtitle}>
-            We sent a 6-digit verification code to +63 912 345 6789.
+            We sent a 6-digit verification code to {maskedPhoneNumber}.
           </Text>
 
           <View style={styles.otpRow}>
