@@ -42,7 +42,7 @@ export function RoadCard({ id, name, description, status, reason, lastUpdated, l
 const styles = StyleSheet.create({
   card: { flexDirection: 'row', alignItems: 'center', paddingVertical: 13, gap: spacing.sm },
   textBlock: { flex: 1 },
-  name: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 18, lineHeight: 24, color: colors.text.primary },
+  name: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 16, lineHeight: 22, color: colors.text.primary },
   description: { ...typography.styles.body, fontSize: 14, lineHeight: 20, color: colors.text.secondary, marginTop: 2 },
   updated: { ...typography.styles.caption, fontFamily: fontFamily.medium, fontSize: 13, lineHeight: 18, color: colors.text.disabled, marginTop: 1 },
   badge: { borderRadius: radius.full, paddingHorizontal: spacing.sm, paddingVertical: 5 },

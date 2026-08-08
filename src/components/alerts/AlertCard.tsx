@@ -103,8 +103,8 @@ const styles = StyleSheet.create({
     ...typography.styles.caption,
     fontFamily: fontFamily.regular,
     color: colors.text.primary,
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 14,
+    lineHeight: 20,
     marginBottom: spacing.xs,
   },
   meta: {
