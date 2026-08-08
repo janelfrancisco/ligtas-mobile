@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useLocalSearchParams } from 'expo-router';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { FeedCard, type FeedReport } from '@/components/reports/FeedCard';
@@ -23,9 +24,16 @@ const myReports: MyReport[] = [
 ];
 
 export default function ReportsTabScreen() {
-  const [tab, setTab] = useState<ReportsTab>('submit');
+  const { tab: requestedTab } = useLocalSearchParams<{ tab?: ReportsTab }>();
+  const [tab, setTab] = useState<ReportsTab>(requestedTab === 'feed' || requestedTab === 'my-reports' ? requestedTab : 'submit');
   const [type, setType] = useState<ReportType | null>(null);
   const [successVisible, setSuccessVisible] = useState(false);
+  useEffect(() => {
+    if (requestedTab === 'submit' || requestedTab === 'feed' || requestedTab === 'my-reports') {
+      setTab(requestedTab);
+      if (requestedTab !== 'submit') setType(null);
+    }
+  }, [requestedTab]);
   const done = () => { setSuccessVisible(false); setType(null); };
   return <View style={styles.screen}><AppHeader /><ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}><Text style={styles.title}>Reports</Text><ReportsTabSwitcher value={tab} onChange={(next) => { setTab(next); if (next !== 'submit') setType(null); }} />{tab === 'submit' ? <SubmitContent type={type} onType={setType} onSubmit={() => setSuccessVisible(true)} /> : tab === 'feed' ? <View style={styles.list}>{feed.map((report) => <FeedCard key={report.id} {...report} />)}</View> : <View style={styles.list}>{myReports.map((report) => <MyReportCard key={report.id} {...report} />)}</View>}</ScrollView><SuccessModal visible={successVisible} onDone={done} /></View>;
 }

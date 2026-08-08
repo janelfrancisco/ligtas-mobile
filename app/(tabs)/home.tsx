@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { BaseCard } from '@/components/cards/BaseCard';
@@ -40,7 +41,7 @@ const alerts = [
 const quickActions = [
   { id: 'view-map', label: 'View Map', icon: 'map-outline', tint: '#EAF3FF', iconColor: '#2563EB' },
   { id: 'view-alerts', label: 'View Alerts', icon: 'notifications-outline', tint: '#FDEEEE', iconColor: '#E53935' },
-  { id: 'report-incident', label: 'Report Incident', icon: 'megaphone-outline', tint: '#EAF9EF', iconColor: '#16A34A' },
+  { id: 'feed', label: 'Feed', icon: 'document-text-outline', tint: '#EAF9EF', iconColor: '#16A34A' },
   { id: 'readiness', label: 'Preparedness', icon: 'shield-checkmark-outline', tint: '#EAF5EA', iconColor: '#2E7D32' },
 ];
 
@@ -54,7 +55,7 @@ export default function HomeTabScreen() {
       floatingActionButton={
         <FloatingActionButton
           icon={<Ionicons name="document-text-outline" size={28} color={colors.primary} />}
-          onPress={() => {}}
+          onPress={() => router.push({ pathname: '/reports', params: { tab: 'submit' } })}
           bottom={76}
           right={20}
         />
@@ -101,7 +102,12 @@ export default function HomeTabScreen() {
 
       <View style={styles.quickGrid}>
         {quickActions.map((action) => (
-          <Pressable key={action.id} onPress={() => {}} style={styles.quickActionCardWrapper}>
+          <Pressable key={action.id} onPress={() => {
+            if (action.id === 'view-map') router.push('/map');
+            if (action.id === 'view-alerts') router.push('/alerts');
+            if (action.id === 'feed') router.push({ pathname: '/reports', params: { tab: 'feed' } });
+            if (action.id === 'readiness') router.push('/preparedness');
+          }} style={styles.quickActionCardWrapper}>
             <BaseCard style={styles.quickActionCard} backgroundColor={colors.surface.default}>
               <View style={[styles.quickActionIcon, { backgroundColor: action.tint }]}>
                 <Ionicons name={action.icon as any} size={28} color={action.iconColor} />
