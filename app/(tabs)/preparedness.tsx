@@ -140,7 +140,7 @@ export default function PreparednessTabScreen() {
   return (
     <ScreenContainer header={<AppHeader />} scrollable contentContainerStyle={styles.content} backgroundColor={colors.background.default}>
       <Text style={styles.pageTitle}>Preparedness</Text>
-      <Text style={styles.introduction}>Stay ready for any situation with helpful guides and essential supplies.</Text>
+      <Text style={styles.introduction}>Stay ready for any emergency.</Text>
 
       <View style={styles.sectionHeader}>
         <View style={styles.sectionTitleRow}>

@@ -1,5 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors, fontFamily, radius, typography } from '@/theme';
@@ -22,11 +24,16 @@ export function AppHeader({
   onNotificationPress = () => {},
 }: AppHeaderProps) {
   const insets = useSafeAreaInsets();
+  const [drawerVisible, setDrawerVisible] = useState(false);
+  const navigateTo = (route: '/profile' | '/household') => {
+    setDrawerVisible(false);
+    router.push(route);
+  };
 
   return (
     <View style={[styles.header, { paddingTop: insets.top }]}>
       {showMenu ? (
-        <Pressable style={styles.menuButton} onPress={onMenuPress}>
+        <Pressable style={styles.menuButton} onPress={() => { onMenuPress(); setDrawerVisible(true); }}>
           <Ionicons name="menu" size={26} color={colors.text.inverse} />
         </Pressable>
       ) : (
@@ -55,8 +62,20 @@ export function AppHeader({
       ) : (
         <View style={styles.placeholder} />
       )}
+      <NavigationDrawer visible={drawerVisible} onClose={() => setDrawerVisible(false)} onNavigate={navigateTo} />
     </View>
   );
+}
+
+function NavigationDrawer({ visible, onClose, onNavigate }: { visible: boolean; onClose: () => void; onNavigate: (route: '/profile' | '/household') => void }) {
+  const items = [
+    { label: 'Profile', icon: 'person-outline' as const, onPress: () => onNavigate('/profile') },
+    { label: 'Household', icon: 'home-outline' as const, onPress: () => onNavigate('/household') },
+    { label: 'Settings', icon: 'settings-outline' as const, onPress: onClose },
+    { label: 'About', icon: 'information-circle-outline' as const, onPress: onClose },
+    { label: 'Logout', icon: 'log-out-outline' as const, onPress: () => { onClose(); router.replace('/'); } },
+  ];
+  return <Modal transparent visible={visible} animationType="fade" onRequestClose={onClose}><View style={styles.drawerOverlay}><Pressable style={StyleSheet.absoluteFill} onPress={onClose} /><View style={styles.drawer}><View style={styles.drawerBrand}><Ionicons name="shield-checkmark" size={26} color={colors.primary} /><Text style={styles.drawerBrandText}>LigTAS</Text></View>{items.map((item) => <Pressable key={item.label} style={styles.drawerItem} onPress={item.onPress}><Ionicons name={item.icon} size={21} color={colors.text.secondary} /><Text style={styles.drawerItemText}>{item.label}</Text></Pressable>)}</View></View></Modal>;
 }
 
 const styles = StyleSheet.create({
@@ -131,5 +150,47 @@ const styles = StyleSheet.create({
   placeholderToggle: {
     width: 120,
     height: 36,
+  },
+  drawerOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(15,23,42,0.38)',
+    flexDirection: 'row',
+  },
+  drawer: {
+    width: '78%',
+    maxWidth: 310,
+    height: '100%',
+    backgroundColor: colors.background.elevated,
+    paddingTop: 58,
+    paddingHorizontal: 20,
+  },
+  drawerBrand: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingBottom: 22,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border.default,
+    marginBottom: 10,
+  },
+  drawerBrandText: {
+    ...typography.styles.title,
+    fontFamily: fontFamily.bold,
+    fontSize: 22,
+    lineHeight: 29,
+    color: colors.text.primary,
+  },
+  drawerItem: {
+    minHeight: 52,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+  },
+  drawerItemText: {
+    ...typography.styles.body,
+    fontFamily: fontFamily.medium,
+    fontSize: 16,
+    lineHeight: 22,
+    color: colors.text.primary,
   },
 });
