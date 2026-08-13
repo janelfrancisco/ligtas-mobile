@@ -1,9 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import { router, type Href } from 'expo-router';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { NotificationBadge } from '@/components/notifications/NotificationBadge';
+import { useNotifications } from '@/contexts/NotificationsContext';
 import { colors, fontFamily, radius, typography } from '@/theme';
 
 type AppHeaderProps = {
@@ -21,9 +23,10 @@ export function AppHeader({
   showModeToggle = true,
   title = 'LigTAS',
   onMenuPress = () => {},
-  onNotificationPress = () => {},
+  onNotificationPress,
 }: AppHeaderProps) {
   const insets = useSafeAreaInsets();
+  const { unreadCount } = useNotifications();
   const [drawerVisible, setDrawerVisible] = useState(false);
   const navigateTo = (route: '/profile' | '/household') => {
     setDrawerVisible(false);
@@ -56,8 +59,9 @@ export function AppHeader({
       )}
 
       {showNotifications ? (
-        <Pressable style={styles.notifyButton} onPress={onNotificationPress}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Notifications" style={styles.notifyButton} onPress={onNotificationPress ?? (() => router.push('/notifications' as Href))}>
           <Ionicons name="notifications-outline" size={20} color={colors.text.inverse} />
+          <NotificationBadge visible={unreadCount > 0} />
         </Pressable>
       ) : (
         <View style={styles.placeholder} />
