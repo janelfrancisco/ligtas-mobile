@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { NotificationBadge } from '@/components/notifications/NotificationBadge';
 import { useNotifications } from '@/contexts/NotificationsContext';
+import { useEmergencyMode } from '@/contexts/EmergencyModeContext';
 import { colors, fontFamily, radius, typography } from '@/theme';
 
 type AppHeaderProps = {
@@ -27,6 +28,7 @@ export function AppHeader({
 }: AppHeaderProps) {
   const insets = useSafeAreaInsets();
   const { unreadCount } = useNotifications();
+  const { active: emergencyActive, enterEmergencyMode, exitEmergencyMode } = useEmergencyMode();
   const [drawerVisible, setDrawerVisible] = useState(false);
   const navigateTo = (route: '/profile' | '/household' | '/settings' | '/about') => {
     setDrawerVisible(false);
@@ -34,7 +36,7 @@ export function AppHeader({
   };
 
   return (
-    <View style={[styles.header, { paddingTop: insets.top }]}>
+    <View style={[styles.header, emergencyActive && { backgroundColor: '#DC2626' }, { paddingTop: insets.top }]}>
       {showMenu ? (
         <Pressable style={styles.menuButton} onPress={() => { onMenuPress(); setDrawerVisible(true); }}>
           <Ionicons name="menu" size={26} color={colors.text.inverse} />
@@ -47,11 +49,11 @@ export function AppHeader({
 
       {showModeToggle ? (
         <View style={styles.modeToggle}>
-          <Pressable style={[styles.modeButton, styles.modeButtonActive]} onPress={() => {}}>
-            <Text style={[styles.modeText, styles.modeTextActive]}>Regular</Text>
+          <Pressable style={[styles.modeButton, !emergencyActive && styles.modeButtonActive]} onPress={() => { exitEmergencyMode(); router.replace('/(tabs)/home'); }}>
+            <Text style={[styles.modeText, !emergencyActive && styles.modeTextActive]}>Regular</Text>
           </Pressable>
-          <Pressable style={styles.modeButton} onPress={() => {}}>
-            <Text style={styles.modeText}>Emergency</Text>
+          <Pressable style={[styles.modeButton, emergencyActive && { backgroundColor: '#FEE2E2' }]} onPress={() => { enterEmergencyMode(); router.replace('/emergency/evacuation' as Href); }}>
+            <Text style={[styles.modeText, emergencyActive && { color: '#B91C1C' }]}>Emergency</Text>
           </Pressable>
         </View>
       ) : (

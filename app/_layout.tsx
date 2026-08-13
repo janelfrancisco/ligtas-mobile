@@ -6,6 +6,7 @@ import 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { NotificationsProvider } from '@/contexts/NotificationsContext';
+import { EmergencyModeProvider } from '@/contexts/EmergencyModeContext';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
 export default function RootLayout() {
@@ -24,12 +25,14 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
+      <EmergencyModeProvider>
       <NotificationsProvider>
         <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
           <Stack screenOptions={{ headerShown: false }} />
           <StatusBar style="auto" />
         </ThemeProvider>
       </NotificationsProvider>
+      </EmergencyModeProvider>
     </SafeAreaProvider>
   );
 }
