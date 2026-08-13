@@ -21,8 +21,8 @@ export default function LoginScreen() {
   const isOfficial = profile === 'official';
   const selectProfile = (next: Profile) => { setProfile(next); setError(''); };
   const loginOfficial = () => {
-    if (officialId.trim().toLowerCase() === 'official@ligtas.ph' && password === 'ligtas123') router.replace('/official/dashboard');
-    else setError('Invalid credentials. Please try again.');
+    setError('');
+    router.replace('/official/dashboard');
   };
 
   return <SafeAreaView style={styles.safeArea}><ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled"><View style={styles.topSection}><View style={styles.logoContainer}><Ionicons name="shield-checkmark" size={28} color={colors.text.inverse} /></View><Text style={styles.appName}>LIGTAS</Text><View style={styles.logoDivider} /></View><View style={styles.card}><Text style={styles.profileLabel}>LOGIN PROFILE</Text><View style={styles.toggleRow}><ProfileToggle label="Official" icon="shield-outline" selected={isOfficial} onPress={() => selectProfile('official')} /><ProfileToggle label="Resident" icon="person-outline" selected={!isOfficial} onPress={() => selectProfile('resident')} /></View>{isOfficial ? <OfficialForm officialId={officialId} password={password} remember={remember} error={error} onOfficialId={setOfficialId} onPassword={setPassword} onRemember={() => setRemember(!remember)} onLogin={loginOfficial} onForgot={() => router.push('/forgot-password')} /> : <ResidentForm onLogin={() => router.replace('/(tabs)/home')} onForgot={() => router.push('/forgot-password')} onRegister={() => router.push('/register')} />}</View><Text style={styles.versionText}>Version 1.0</Text></ScrollView></SafeAreaView>;

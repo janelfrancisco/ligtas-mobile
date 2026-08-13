@@ -7,6 +7,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { NotificationsProvider } from '@/contexts/NotificationsContext';
 import { EmergencyModeProvider } from '@/contexts/EmergencyModeContext';
+import { OfficialReportsProvider } from '@/contexts/OfficialReportsContext';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
 export default function RootLayout() {
@@ -27,10 +28,12 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <EmergencyModeProvider>
       <NotificationsProvider>
+      <OfficialReportsProvider>
         <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
           <Stack screenOptions={{ headerShown: false }} />
           <StatusBar style="auto" />
         </ThemeProvider>
+      </OfficialReportsProvider>
       </NotificationsProvider>
       </EmergencyModeProvider>
     </SafeAreaProvider>
