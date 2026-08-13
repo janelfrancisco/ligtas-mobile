@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, type Href } from 'expo-router';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -28,7 +28,7 @@ export function AppHeader({
   const insets = useSafeAreaInsets();
   const { unreadCount } = useNotifications();
   const [drawerVisible, setDrawerVisible] = useState(false);
-  const navigateTo = (route: '/profile' | '/household') => {
+  const navigateTo = (route: '/profile' | '/household' | '/settings' | '/about') => {
     setDrawerVisible(false);
     router.push(route);
   };
@@ -71,13 +71,13 @@ export function AppHeader({
   );
 }
 
-function NavigationDrawer({ visible, onClose, onNavigate }: { visible: boolean; onClose: () => void; onNavigate: (route: '/profile' | '/household') => void }) {
+function NavigationDrawer({ visible, onClose, onNavigate }: { visible: boolean; onClose: () => void; onNavigate: (route: '/profile' | '/household' | '/settings' | '/about') => void }) {
   const items = [
     { label: 'Profile', icon: 'person-outline' as const, onPress: () => onNavigate('/profile') },
     { label: 'Household', icon: 'home-outline' as const, onPress: () => onNavigate('/household') },
-    { label: 'Settings', icon: 'settings-outline' as const, onPress: onClose },
-    { label: 'About', icon: 'information-circle-outline' as const, onPress: onClose },
-    { label: 'Logout', icon: 'log-out-outline' as const, onPress: () => { onClose(); router.replace('/'); } },
+    { label: 'Settings', icon: 'settings-outline' as const, onPress: () => onNavigate('/settings') },
+    { label: 'About', icon: 'information-circle-outline' as const, onPress: () => onNavigate('/about') },
+    { label: 'Logout', icon: 'log-out-outline' as const, onPress: () => { onClose(); Alert.alert('Log Out?', 'Are you sure you want to log out?', [{ text: 'Cancel', style: 'cancel' }, { text: 'Log Out', style: 'destructive', onPress: () => router.replace('/') }]); } },
   ];
   return <Modal transparent visible={visible} animationType="fade" onRequestClose={onClose}><View style={styles.drawerOverlay}><Pressable style={StyleSheet.absoluteFill} onPress={onClose} /><View style={styles.drawer}><View style={styles.drawerBrand}><Ionicons name="shield-checkmark" size={26} color={colors.primary} /><Text style={styles.drawerBrandText}>LigTAS</Text></View>{items.map((item) => <Pressable key={item.label} style={styles.drawerItem} onPress={item.onPress}><Ionicons name={item.icon} size={21} color={colors.text.secondary} /><Text style={styles.drawerItemText}>{item.label}</Text></Pressable>)}</View></View></Modal>;
 }
