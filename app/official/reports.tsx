@@ -1,0 +1,1 @@
+import { OfficialPlaceholder } from '@/components/official/OfficialPlaceholder'; export default function OfficialReports(){return <OfficialPlaceholder title="Reports" description="Report verification tools will be available here." icon="document-text-outline"/>}

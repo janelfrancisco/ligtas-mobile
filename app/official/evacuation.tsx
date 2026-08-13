@@ -1,0 +1,1 @@
+import { OfficialPlaceholder } from '@/components/official/OfficialPlaceholder'; export default function OfficialEvacuation(){return <OfficialPlaceholder title="Evacuation" description="Evacuation check-in tools will be available here." icon="home-outline"/>}

@@ -1,0 +1,1 @@
+import { OfficialPlaceholder } from '@/components/official/OfficialPlaceholder'; export default function OfficialProfile(){return <OfficialPlaceholder title="Official Profile" description="Barangay official profile settings will be available here." icon="person-outline"/>}
