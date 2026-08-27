@@ -6,6 +6,7 @@ import { BaseCard } from '@/components/cards/BaseCard';
 import { BarangayOfficialHeader } from '@/components/layout/BarangayOfficialHeader';
 import { ScreenContainer } from '@/components/layout/ScreenContainer';
 import { useOfficialReports } from '@/contexts/OfficialReportsContext';
+import { useEvacuationCheckins } from '@/contexts/EvacuationCheckinsContext';
 import { colors, fontFamily, radius, spacing, typography } from '@/theme';
 
 const dashboardData = {
@@ -24,11 +25,12 @@ type Route = '/official/reports' | '/official/submit-report' | '/official/qr-sca
 export default function OfficialDashboard() {
   const router = useRouter();
   const { pendingCount, verifiedTodayCount } = useOfficialReports();
+  const { checkinsToday } = useEvacuationCheckins();
   const goTo = (route: Route) => router.push(route);
   const summary = [
     { label: 'Pending Reports', value: pendingCount, icon: 'document-text-outline' as const, route: '/official/reports' as const },
     { label: 'Verified Today', value: verifiedTodayCount, icon: 'checkmark-circle-outline' as const, route: '/official/reports' as const },
-    { label: 'Check-ins Today', value: 0, icon: 'qr-code-outline' as const, route: '/official/qr-scan' as const },
+    { label: 'Check-ins Today', value: checkinsToday, icon: 'qr-code-outline' as const, route: '/official/qr-scan' as const },
   ];
 
   return (
