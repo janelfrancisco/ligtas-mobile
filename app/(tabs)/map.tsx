@@ -8,6 +8,7 @@ import { MapBottomSheet } from '@/components/map/MapBottomSheet';
 import { MapDetailBottomSheet } from '@/components/map/MapDetailBottomSheet';
 import { MapLegend } from '@/components/map/MapLegend';
 import { MapSegmentControl, type MapTab } from '@/components/map/MapSegmentControl';
+import { evacuationCenterColor, roadStatusColors } from '@/components/map/mapStatusColors';
 import { RoadCard, type Road } from '@/components/map/RoadCard';
 import { RoadDetails } from '@/components/map/RoadDetails';
 import { AppHeader } from '@/components/layout/AppHeader';
@@ -23,15 +24,15 @@ const roads: Road[] = [
   { id: 'mabini-avenue', name: 'Mabini Avenue', description: 'Clear route to town proper', status: 'PASSABLE', lastUpdated: 'Today, 10:20 AM', location: 'Mabini Avenue, Barangay Centro' },
   { id: 'rizal-street', name: 'Rizal Street', description: 'One lane open due to flooding', status: 'LIMITED', reason: 'Shallow flooding near the public market', lastUpdated: 'Today, 10:05 AM', location: 'Rizal Street, Barangay Centro' },
   { id: 'riverside-road', name: 'Riverside Road', description: 'Closed because of floodwater', status: 'NOT PASSABLE', reason: 'Floodwater is above safe vehicle level', lastUpdated: 'Today, 9:45 AM', location: 'Riverside Road, Barangay Riverside' },
-  { id: 'floodway-access', name: 'Floodway Access Road', description: 'Submerged section near the floodway', status: 'FLOODED', reason: 'Road is submerged and awaiting assessment', lastUpdated: 'Today, 9:30 AM', location: 'Floodway Access, Barangay Riverside' },
+  { id: 'floodway-access', name: 'Floodway Access Road', description: 'Closed due to a submerged section near the floodway', status: 'NOT PASSABLE', reason: 'Road is submerged and awaiting assessment', lastUpdated: 'Today, 9:30 AM', location: 'Floodway Access, Barangay Riverside' },
 ];
 
 // These path fragments mirror the shape of future Google Maps polylines. Each route points to one road record.
 const roadPaths = [
-  { roadId: 'mabini-avenue', color: colors.success, segments: [{ left: '7%', top: '28%', width: 96, rotate: '51deg' }, { left: '28%', top: '43%', width: 80, rotate: '48deg' }] },
-  { roadId: 'rizal-street', color: colors.warning, segments: [{ left: '55%', top: '34%', width: 88, rotate: '-25deg' }, { left: '71%', top: '27%', width: 58, rotate: '-7deg' }] },
-  { roadId: 'riverside-road', color: colors.danger, segments: [{ left: '28%', top: '67%', width: 90, rotate: '-31deg' }, { left: '47%', top: '59%', width: 74, rotate: '-45deg' }] },
-  { roadId: 'floodway-access', color: colors.primary, segments: [{ left: '9%', top: '77%', width: 82, rotate: '-4deg' }, { left: '29%', top: '76%', width: 66, rotate: '25deg' }] },
+  { roadId: 'mabini-avenue', color: roadStatusColors.PASSABLE, segments: [{ left: '7%', top: '28%', width: 96, rotate: '51deg' }, { left: '28%', top: '43%', width: 80, rotate: '48deg' }] },
+  { roadId: 'rizal-street', color: roadStatusColors.LIMITED, segments: [{ left: '55%', top: '34%', width: 88, rotate: '-25deg' }, { left: '71%', top: '27%', width: 58, rotate: '-7deg' }] },
+  { roadId: 'riverside-road', color: roadStatusColors['NOT PASSABLE'], segments: [{ left: '28%', top: '67%', width: 90, rotate: '-31deg' }, { left: '47%', top: '59%', width: 74, rotate: '-45deg' }] },
+  { roadId: 'floodway-access', color: roadStatusColors['NOT PASSABLE'], segments: [{ left: '9%', top: '77%', width: 82, rotate: '-4deg' }, { left: '29%', top: '76%', width: 66, rotate: '25deg' }] },
 ] as const;
 
 const centerPins = [
@@ -110,8 +111,8 @@ const styles = StyleSheet.create({
   baseRoadFour: { top: '70%', left: '-25%', transform: [{ rotate: '-15deg' }] },
   roadSegment: { position: 'absolute', height: 7, borderRadius: radius.full, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.8)' },
   centerPin: { position: 'absolute', alignItems: 'center', width: 30, height: 38, marginLeft: -15, marginTop: -10 },
-  pinBody: { width: 28, height: 28, borderRadius: radius.full, backgroundColor: colors.success, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.background.default, ...shadows.sm },
-  pinTip: { width: 10, height: 10, backgroundColor: colors.success, transform: [{ rotate: '45deg' }], marginTop: -7, borderRightWidth: 2, borderBottomWidth: 2, borderColor: colors.background.default },
+  pinBody: { width: 28, height: 28, borderRadius: radius.full, backgroundColor: evacuationCenterColor, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.background.default, ...shadows.sm },
+  pinTip: { width: 10, height: 10, backgroundColor: evacuationCenterColor, transform: [{ rotate: '45deg' }], marginTop: -7, borderRightWidth: 2, borderBottomWidth: 2, borderColor: colors.background.default },
   userLocation: { position: 'absolute', left: '50%', top: '42%', width: 22, height: 22, marginLeft: -11, marginTop: -11, borderRadius: radius.full, backgroundColor: 'rgba(37,99,235,0.25)', alignItems: 'center', justifyContent: 'center' },
   userLocationInner: { width: 12, height: 12, borderRadius: radius.full, backgroundColor: colors.primary, borderWidth: 2, borderColor: colors.background.default },
   floodReport: { position: 'absolute', left: '78%', top: '68%', width: 22, height: 22, borderRadius: radius.full, backgroundColor: colors.info, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.background.default },

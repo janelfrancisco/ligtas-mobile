@@ -38,7 +38,7 @@ export default function ForgotPasswordScreen() {
           <View style={styles.fieldGroup}>
             <InputField
               label="Email"
-              placeholder="you@example.com"
+              placeholder="janel@example.com"
               keyboardType="email-address"
               autoCapitalize="none"
               autoCorrect={false}

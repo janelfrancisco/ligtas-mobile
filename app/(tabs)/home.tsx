@@ -54,7 +54,7 @@ export default function HomeTabScreen() {
       backgroundColor="#F3F6F9"
       floatingActionButton={
         <FloatingActionButton
-          icon={<Ionicons name="document-text-outline" size={28} color={colors.primary} />}
+          icon={<Ionicons name="megaphone" size={28} color={colors.primary} />}
           onPress={() => router.push({ pathname: '/reports', params: { tab: 'submit' } })}
           bottom={76}
           right={20}
