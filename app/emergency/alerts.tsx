@@ -1,6 +1,51 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useEffect, useState } from 'react';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
-import { AppHeader } from '@/components/layout/AppHeader'; import { ScreenContainer } from '@/components/layout/ScreenContainer'; import { colors, fontFamily, radius, spacing, typography } from '@/theme';
-const alerts=[{title:'Heavy Rainfall Warning',description:'Heavy to intense rainfall is expected. Flooding is possible in low-lying areas.',source:'PAGASA',time:'Today • 3:45 PM'},{title:'Evacuation Notice - Barangay San Roque',description:'Proceed to the designated evacuation center near San Roque National High School.',source:'MDRRMO',time:'Today • 12:45 PM',navigate:true}];
-export default function EmergencyAlerts(){return <ScreenContainer header={<AppHeader/>} scrollable contentContainerStyle={styles.content} backgroundColor="#FFF"><View style={styles.inner}><Text style={styles.title}>Critical Alerts</Text><Text style={styles.subtitle}>Important information requiring your attention.</Text>{alerts.map(a=><View key={a.title} style={styles.card}><View style={styles.icon}><Ionicons name="warning" size={22} color="#DC2626"/></View><Text style={styles.cardTitle}>{a.title}</Text><Text style={styles.description}>{a.description}</Text><Text style={styles.meta}>{a.source}  •  {a.time}</Text>{a.navigate?<Pressable onPress={()=>Linking.openURL('https://www.google.com/maps/search/?api=1&query=San+Roque+National+High+School')} style={styles.button}><Text style={styles.buttonText}>Navigate Now</Text></Pressable>:null}</View>)}</View></ScreenContainer>}
-const styles=StyleSheet.create({content:{paddingHorizontal:18,paddingTop:spacing.md,paddingBottom:spacing.xl},inner:{width:'100%',maxWidth:560,alignSelf:'center'},title:{...typography.styles.title,fontFamily:fontFamily.bold,color:colors.text.primary},subtitle:{...typography.styles.caption,color:colors.text.secondary,marginTop:4,marginBottom:spacing.lg},card:{borderWidth:1,borderColor:'#F4D4D4',backgroundColor:'#FFF9F9',borderRadius:radius.lg,padding:spacing.md,marginBottom:spacing.md},icon:{width:40,height:40,borderRadius:20,backgroundColor:'#FDEEEE',alignItems:'center',justifyContent:'center',marginBottom:spacing.sm},cardTitle:{...typography.styles.body,fontFamily:fontFamily.bold,color:colors.text.primary},description:{...typography.styles.body,fontSize:14,lineHeight:21,color:colors.text.secondary,marginTop:4},meta:{...typography.styles.caption,color:colors.text.disabled,marginTop:spacing.sm},button:{backgroundColor:'#DC2626',paddingVertical:11,borderRadius:radius.md,alignItems:'center',marginTop:spacing.md},buttonText:{...typography.styles.button,color:'#FFF'}});
+
+import { AppHeader } from '@/components/layout/AppHeader';
+import { ScreenContainer } from '@/components/layout/ScreenContainer';
+import { watchAlerts } from '@/services/alerts';
+import { colors, fontFamily, radius, spacing, typography } from '@/theme';
+
+export default function EmergencyAlerts() {
+  const [alerts, setAlerts] = useState<any[]>([]);
+
+  useEffect(() => watchAlerts((items) => {
+    setAlerts(items.filter((item) => item.category === 'Critical'));
+  }), []);
+
+  return (
+    <ScreenContainer header={<AppHeader />} scrollable contentContainerStyle={styles.content} backgroundColor="#FFF">
+      <View style={styles.inner}>
+        <Text style={styles.title}>Critical Alerts</Text>
+        <Text style={styles.subtitle}>Important information requiring your attention.</Text>
+        {alerts.length ? alerts.map((alert) => (
+          <View key={alert.id} style={styles.card}>
+            <View style={styles.icon}><Ionicons name="warning" size={22} color="#DC2626" /></View>
+            <Text style={styles.cardTitle}>{alert.title}</Text>
+            <Text style={styles.description}>{alert.description}</Text>
+            <Text style={styles.meta}>{alert.source}  •  {alert.timestamp}</Text>
+            <Pressable onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(alert.title)}`)} style={styles.button}>
+              <Text style={styles.buttonText}>Navigate Now</Text>
+            </Pressable>
+          </View>
+        )) : <Text style={styles.empty}>No critical alerts found in Firestore.</Text>}
+      </View>
+    </ScreenContainer>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { paddingHorizontal: 18, paddingTop: spacing.md, paddingBottom: spacing.xl },
+  inner: { width: '100%', maxWidth: 560, alignSelf: 'center' },
+  title: { ...typography.styles.title, fontFamily: fontFamily.bold, color: colors.text.primary },
+  subtitle: { ...typography.styles.caption, color: colors.text.secondary, marginTop: 4, marginBottom: spacing.lg },
+  card: { borderWidth: 1, borderColor: '#F4D4D4', backgroundColor: '#FFF9F9', borderRadius: radius.lg, padding: spacing.md, marginBottom: spacing.md },
+  icon: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#FDEEEE', alignItems: 'center', justifyContent: 'center', marginBottom: spacing.sm },
+  cardTitle: { ...typography.styles.body, fontFamily: fontFamily.bold, color: colors.text.primary },
+  description: { ...typography.styles.body, fontSize: 14, lineHeight: 21, color: colors.text.secondary, marginTop: 4 },
+  meta: { ...typography.styles.caption, color: colors.text.disabled, marginTop: spacing.sm },
+  button: { backgroundColor: '#DC2626', paddingVertical: 11, borderRadius: radius.md, alignItems: 'center', marginTop: spacing.md },
+  buttonText: { ...typography.styles.button, color: '#FFF' },
+  empty: { ...typography.styles.body, color: colors.text.secondary, textAlign: 'center', paddingVertical: spacing.xl },
+});

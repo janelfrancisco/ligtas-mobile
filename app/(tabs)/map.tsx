@@ -1,6 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import * as Location from 'expo-location';
+import { useEffect, useMemo, useState } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import MapView, { Marker, Polyline, PROVIDER_GOOGLE, type LatLng } from 'react-native-maps';
 
 import { EvacuationCenterCard, type EvacuationCenter } from '@/components/map/EvacuationCenterCard';
 import { EvacuationCenterDetails } from '@/components/map/EvacuationCenterDetails';
@@ -12,73 +14,159 @@ import { evacuationCenterColor, roadStatusColors } from '@/components/map/mapSta
 import { RoadCard, type Road } from '@/components/map/RoadCard';
 import { RoadDetails } from '@/components/map/RoadDetails';
 import { AppHeader } from '@/components/layout/AppHeader';
-import { colors, fontFamily, radius, shadows, spacing, typography } from '@/theme';
+import { BALAGTAS_LIMITS, BALAGTAS_REGION, clampToBalagtas } from '@/services/balagtasLocations';
+import { watchEvacuationCenters, watchRoads } from '@/services/mapData';
+import { colors, fontFamily, shadows, spacing, typography } from '@/theme';
 
-const evacuationCenters: EvacuationCenter[] = [
-  { id: 'san-roque-school', name: 'San Roque National High School', occupancy: '45/100', status: 'OPEN', occupied: 45, capacity: 100, description: 'A pet-friendly evacuation site with medical volunteers and meal support.', address: 'Purok 4, Barangay San Roque' },
-  { id: 'barangay-hall', name: 'Barangay San Isidro Hall', occupancy: '100/100', status: 'FULL', occupied: 100, capacity: 100, description: 'The center has reached its current safe capacity.', address: 'Barangay San Isidro, Municipal Road' },
-  { id: 'covered-court', name: 'Riverside Covered Court', occupancy: '0/80', status: 'CLOSED', occupied: 0, capacity: 80, description: 'Temporarily closed while the facility is being prepared.', address: 'Riverside Drive, Barangay Riverside' },
-];
+function clamp(value: number, min: number, max: number) {
+  return Math.min(Math.max(value, min), max);
+}
 
-const roads: Road[] = [
-  { id: 'mabini-avenue', name: 'Mabini Avenue', description: 'Clear route to town proper', status: 'PASSABLE', lastUpdated: 'Today, 10:20 AM', location: 'Mabini Avenue, Barangay Centro' },
-  { id: 'rizal-street', name: 'Rizal Street', description: 'One lane open due to flooding', status: 'LIMITED', reason: 'Shallow flooding near the public market', lastUpdated: 'Today, 10:05 AM', location: 'Rizal Street, Barangay Centro' },
-  { id: 'riverside-road', name: 'Riverside Road', description: 'Closed because of floodwater', status: 'NOT PASSABLE', reason: 'Floodwater is above safe vehicle level', lastUpdated: 'Today, 9:45 AM', location: 'Riverside Road, Barangay Riverside' },
-  { id: 'floodway-access', name: 'Floodway Access Road', description: 'Closed due to a submerged section near the floodway', status: 'NOT PASSABLE', reason: 'Road is submerged and awaiting assessment', lastUpdated: 'Today, 9:30 AM', location: 'Floodway Access, Barangay Riverside' },
-];
+function markerCoordinate(item: { latitude?: number; longitude?: number }, index: number): LatLng {
+  if (typeof item.latitude === 'number' && typeof item.longitude === 'number') {
+    return clampToBalagtas({ latitude: item.latitude, longitude: item.longitude });
+  }
 
-// These path fragments mirror the shape of future Google Maps polylines. Each route points to one road record.
-const roadPaths = [
-  { roadId: 'mabini-avenue', color: roadStatusColors.PASSABLE, segments: [{ left: '7%', top: '28%', width: 96, rotate: '51deg' }, { left: '28%', top: '43%', width: 80, rotate: '48deg' }] },
-  { roadId: 'rizal-street', color: roadStatusColors.LIMITED, segments: [{ left: '55%', top: '34%', width: 88, rotate: '-25deg' }, { left: '71%', top: '27%', width: 58, rotate: '-7deg' }] },
-  { roadId: 'riverside-road', color: roadStatusColors['NOT PASSABLE'], segments: [{ left: '28%', top: '67%', width: 90, rotate: '-31deg' }, { left: '47%', top: '59%', width: 74, rotate: '-45deg' }] },
-  { roadId: 'floodway-access', color: roadStatusColors['NOT PASSABLE'], segments: [{ left: '9%', top: '77%', width: 82, rotate: '-4deg' }, { left: '29%', top: '76%', width: 66, rotate: '25deg' }] },
-] as const;
+  return clampToBalagtas({
+    latitude: BALAGTAS_REGION.latitude + ((index % 5) - 2) * 0.006,
+    longitude: BALAGTAS_REGION.longitude + (Math.floor(index / 5) - 1) * 0.008,
+  });
+}
 
-const centerPins = [
-  { id: 'san-roque-school', left: '22%', top: '23%' },
-  { id: 'barangay-hall', left: '62%', top: '48%' },
-  { id: 'covered-court', left: '45%', top: '61%' },
-] as const;
+function roadColor(status: Road['status']) {
+  if (status === 'PASSABLE') return colors.success;
+  if (status === 'LIMITED') return colors.warning;
+  if (status === 'NOT PASSABLE') return colors.danger;
+  return colors.primary;
+}
+
+function roadPath(road: Road): LatLng[] | null {
+  if (road.path?.length) return road.path.map(clampToBalagtas);
+  return null;
+}
 
 export default function MapTabScreen() {
   const [selectedTab, setSelectedTab] = useState<MapTab>('evacuation-centers');
+  const [region, setRegion] = useState(BALAGTAS_REGION);
+  const [evacuationCenters, setEvacuationCenters] = useState<EvacuationCenter[]>([]);
+  const [roads, setRoads] = useState<Road[]>([]);
+  const [currentLocation, setCurrentLocation] = useState<LatLng | null>(null);
   const [selectedCenter, setSelectedCenter] = useState<EvacuationCenter | null>(null);
   const [selectedRoad, setSelectedRoad] = useState<Road | null>(null);
+
+  useEffect(() => {
+    const unsubscribeCenters = watchEvacuationCenters(setEvacuationCenters);
+    const unsubscribeRoads = watchRoads(setRoads);
+    return () => {
+      unsubscribeCenters();
+      unsubscribeRoads();
+    };
+  }, []);
+
+  useEffect(() => {
+    let subscription: Location.LocationSubscription | null = null;
+
+    async function startLocationUpdates() {
+      const permission = await Location.requestForegroundPermissionsAsync();
+      if (permission.status !== 'granted') return;
+
+      const location = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      setCurrentLocation({
+        latitude: location.coords.latitude,
+        longitude: location.coords.longitude,
+      });
+
+      subscription = await Location.watchPositionAsync(
+        { accuracy: Location.Accuracy.Balanced, distanceInterval: 10 },
+        (nextLocation) => {
+          setCurrentLocation({
+            latitude: nextLocation.coords.latitude,
+            longitude: nextLocation.coords.longitude,
+          });
+        },
+      );
+    }
+
+    startLocationUpdates().catch(() => undefined);
+
+    return () => {
+      subscription?.remove();
+    };
+  }, []);
+
+  const roadMarkers = useMemo(() => roads.map((road, index) => ({
+    road,
+    coordinate: markerCoordinate(road, index),
+    path: roadPath(road),
+  })).filter((item) => item.path), [roads]);
+
+  const centerMarkers = useMemo(() => evacuationCenters.map((center, index) => ({
+    center,
+    coordinate: markerCoordinate(center, index + 8),
+  })), [evacuationCenters]);
+
   const clearSelection = () => { setSelectedCenter(null); setSelectedRoad(null); };
   const showCenterDetails = (id: string) => setSelectedCenter(evacuationCenters.find((center) => center.id === id) ?? null);
   const showRoadDetails = (id: string) => setSelectedRoad(roads.find((road) => road.id === id) ?? null);
   const visibleItems = selectedTab === 'evacuation-centers'
     ? evacuationCenters.map((center) => <EvacuationCenterCard key={center.id} {...center} onPress={setSelectedCenter} />)
     : roads.map((road) => <RoadCard key={road.id} {...road} onPress={setSelectedRoad} />);
+  const emptyText = selectedTab === 'evacuation-centers' ? 'No evacuation centers found in Firestore.' : 'No road conditions found in Firestore.';
 
   return (
     <View style={styles.screen}>
       <AppHeader />
-      {/* Replace the mock path fragments and pins with Google Maps polylines and markers later. */}
-      <View style={styles.map} accessibilityLabel="Map placeholder for future Google Maps integration">
-        <View style={[styles.baseRoad, styles.baseRoadOne]} />
-        <View style={[styles.baseRoad, styles.baseRoadTwo]} />
-        <View style={[styles.baseRoad, styles.baseRoadThree]} />
-        <View style={[styles.baseRoad, styles.baseRoadFour]} />
-        {roadPaths.flatMap((path) => path.segments.map((segment, index) => (
-          <Pressable
-            key={`${path.roadId}-${index}`}
-            accessibilityRole="button"
-            accessibilityLabel={`Open ${roads.find((road) => road.id === path.roadId)?.name ?? 'road'} details`}
-            hitSlop={8}
-            style={[styles.roadSegment, { left: segment.left, top: segment.top, width: segment.width, backgroundColor: path.color, transform: [{ rotate: segment.rotate }] }]}
-            onPress={() => showRoadDetails(path.roadId)}
-          />
-        )))}
-        {centerPins.map((pin) => (
-          <Pressable key={pin.id} style={[styles.centerPin, { left: pin.left, top: pin.top }]} onPress={() => showCenterDetails(pin.id)} accessibilityRole="button" accessibilityLabel="Open evacuation center details">
-            <View style={styles.pinBody}><Ionicons name="home" size={13} color={colors.text.inverse} /></View>
-            <View style={styles.pinTip} />
-          </Pressable>
-        ))}
-        <View style={styles.userLocation} accessible accessibilityLabel="Your location"><View style={styles.userLocationInner} /></View>
-        <View style={styles.floodReport} accessible accessibilityLabel="Future flood report marker"><Text style={styles.reportText}>!</Text></View>
+      <View style={styles.map} accessibilityLabel="Live Balagtas map from Firestore records">
+        <MapView
+          provider={PROVIDER_GOOGLE}
+          style={StyleSheet.absoluteFill}
+          region={region}
+          minZoomLevel={13}
+          maxZoomLevel={18}
+          rotateEnabled={false}
+          pitchEnabled={false}
+          toolbarEnabled={false}
+          onRegionChangeComplete={(nextRegion) => {
+            setRegion({
+              latitude: clamp(nextRegion.latitude, BALAGTAS_LIMITS.minLat, BALAGTAS_LIMITS.maxLat),
+              longitude: clamp(nextRegion.longitude, BALAGTAS_LIMITS.minLng, BALAGTAS_LIMITS.maxLng),
+              latitudeDelta: clamp(nextRegion.latitudeDelta, BALAGTAS_LIMITS.minDelta, BALAGTAS_LIMITS.maxDelta),
+              longitudeDelta: clamp(nextRegion.longitudeDelta, BALAGTAS_LIMITS.minDelta, BALAGTAS_LIMITS.maxDelta),
+            });
+          }}
+          showsUserLocation={false}
+          showsMyLocationButton
+        >
+          {currentLocation ? (
+            <Marker coordinate={currentLocation} title="You are here" description="Current device location">
+              <View style={styles.currentMarker}>
+                <View style={styles.currentMarkerInner} />
+              </View>
+            </Marker>
+          ) : null}
+          {selectedTab === 'roads' ? roadMarkers.map(({ road, path }) => (
+            <Polyline
+              key={road.id}
+              coordinates={path ?? []}
+              strokeColor={roadColor(road.status)}
+              strokeWidth={7}
+              lineCap="round"
+              lineJoin="round"
+              tappable
+              onPress={() => showRoadDetails(road.id)}
+            />
+          )) : null}
+          {selectedTab === 'evacuation-centers' ? centerMarkers.map(({ center, coordinate }) => (
+            <Marker key={center.id} coordinate={coordinate} title={center.name} description={`${center.status} - ${center.occupancy}`} onPress={() => showCenterDetails(center.id)}>
+              <View style={styles.evacMarker}>
+                <View style={styles.evacMarkerIcon}>
+                  <Ionicons name="home-outline" size={20} color={colors.text.inverse} />
+                </View>
+                <View style={styles.evacMarkerTip} />
+              </View>
+            </Marker>
+          )) : null}
+        </MapView>
         <MapLegend />
       </View>
       <MapBottomSheet isDetail={Boolean(selectedCenter || selectedRoad)} onSwipeDown={selectedCenter || selectedRoad ? clearSelection : undefined}>
@@ -92,7 +180,7 @@ export default function MapTabScreen() {
             <Text style={styles.swipeHint}>SWIPE UP FOR UPDATES</Text>
             <MapSegmentControl value={selectedTab} onChange={setSelectedTab} />
             <ScrollView style={styles.scrollList} showsVerticalScrollIndicator={false} contentContainerStyle={styles.list}>
-              {visibleItems}
+              {visibleItems.length > 0 ? visibleItems : <Text style={styles.emptyText}>{emptyText}</Text>}
             </ScrollView>
           </View>
         )}
@@ -104,20 +192,13 @@ export default function MapTabScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background.default },
   map: { flex: 1, overflow: 'hidden', backgroundColor: '#B7CCCE', position: 'relative' },
-  baseRoad: { position: 'absolute', height: 2, width: '145%', backgroundColor: 'rgba(255,255,255,0.65)', borderRadius: radius.full },
-  baseRoadOne: { top: '25%', left: '-28%', transform: [{ rotate: '57deg' }] },
-  baseRoadTwo: { top: '42%', left: '-24%', transform: [{ rotate: '-25deg' }] },
-  baseRoadThree: { top: '59%', left: '-15%', transform: [{ rotate: '65deg' }] },
-  baseRoadFour: { top: '70%', left: '-25%', transform: [{ rotate: '-15deg' }] },
-  roadSegment: { position: 'absolute', height: 7, borderRadius: radius.full, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.8)' },
-  centerPin: { position: 'absolute', alignItems: 'center', width: 30, height: 38, marginLeft: -15, marginTop: -10 },
-  pinBody: { width: 28, height: 28, borderRadius: radius.full, backgroundColor: evacuationCenterColor, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.background.default, ...shadows.sm },
-  pinTip: { width: 10, height: 10, backgroundColor: evacuationCenterColor, transform: [{ rotate: '45deg' }], marginTop: -7, borderRightWidth: 2, borderBottomWidth: 2, borderColor: colors.background.default },
-  userLocation: { position: 'absolute', left: '50%', top: '42%', width: 22, height: 22, marginLeft: -11, marginTop: -11, borderRadius: radius.full, backgroundColor: 'rgba(37,99,235,0.25)', alignItems: 'center', justifyContent: 'center' },
-  userLocationInner: { width: 12, height: 12, borderRadius: radius.full, backgroundColor: colors.primary, borderWidth: 2, borderColor: colors.background.default },
-  floodReport: { position: 'absolute', left: '78%', top: '68%', width: 22, height: 22, borderRadius: radius.full, backgroundColor: colors.info, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.background.default },
-  reportText: { ...typography.styles.caption, fontFamily: fontFamily.bold, color: colors.text.inverse },
+  currentMarker: { width: 26, height: 26, borderRadius: 13, backgroundColor: 'rgba(59,130,246,0.18)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(59,130,246,0.28)', ...shadows.sm },
+  currentMarkerInner: { width: 12, height: 12, borderRadius: 6, backgroundColor: '#2563EB', borderWidth: 3, borderColor: colors.background.default },
+  evacMarker: { width: 40, height: 48, alignItems: 'center' },
+  evacMarkerTip: { width: 15, height: 15, marginTop: -10, backgroundColor: colors.primary, transform: [{ rotate: '45deg' }], borderRightWidth: 3, borderBottomWidth: 3, borderColor: colors.background.default },
+  evacMarkerIcon: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: colors.background.default, ...shadows.md },
   swipeHint: { ...typography.styles.caption, fontFamily: fontFamily.medium, color: colors.text.secondary, textAlign: 'center', fontSize: 13, lineHeight: 18, marginBottom: spacing.xs },
+  emptyText: { ...typography.styles.body, color: colors.text.secondary, textAlign: 'center', paddingVertical: spacing.lg },
   listContent: { flex: 1, minHeight: 0 },
   scrollList: { flex: 1, minHeight: 0 },
   list: { paddingBottom: spacing.lg },

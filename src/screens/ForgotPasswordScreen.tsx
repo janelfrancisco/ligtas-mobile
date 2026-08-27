@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { SafeAreaView, ScrollView, StyleSheet, Text, View, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -5,9 +6,35 @@ import { colors, radius, spacing, typography, fontFamily } from '@/theme';
 import { InputField } from '@/components/inputs/InputField';
 import { PrimaryButton } from '@/components/buttons/PrimaryButton';
 import { TextButton } from '@/components/buttons/TextButton';
+import { sendResetLink } from '@/services/api';
 
 export default function ForgotPasswordScreen() {
   const router = useRouter();
+  const [account, setAccount] = useState('');
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const submit = async () => {
+    if (loading) return;
+    setMessage('');
+    setError('');
+
+    if (!account.trim()) {
+      setError('Enter your email or mobile number.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      await sendResetLink(account);
+      setMessage('Password reset link sent. Please check the registered email inbox.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to send reset link.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -33,19 +60,23 @@ export default function ForgotPasswordScreen() {
 
         <View style={styles.card}>
           <Text style={styles.title}>Forgot Password</Text>
-          <Text style={styles.subtitle}>Enter your email address to receive a reset link</Text>
+          <Text style={styles.subtitle}>Enter your official email or resident mobile number to receive a reset link.</Text>
 
           <View style={styles.fieldGroup}>
             <InputField
-              label="Email"
-              placeholder="janel@example.com"
+              label="Email or Mobile Number"
+              placeholder="you@example.com or 912 345 6789"
               keyboardType="email-address"
               autoCapitalize="none"
               autoCorrect={false}
+              value={account}
+              onChangeText={setAccount}
             />
+            {error ? <Text style={styles.error}>{error}</Text> : null}
+            {message ? <Text style={styles.message}>{message}</Text> : null}
           </View>
 
-          <PrimaryButton title="Send Reset Link" fullWidth onPress={() => {}} style={styles.actionButton} />
+          <PrimaryButton title={loading ? 'Sending...' : 'Send Reset Link'} fullWidth onPress={submit} disabled={loading} style={styles.actionButton} />
 
           <View style={styles.footerRow}>
             <Text style={styles.footerText}>Remember your password?</Text>
@@ -162,6 +193,16 @@ const styles = StyleSheet.create({
   },
   actionButton: {
     marginBottom: spacing.lg,
+  },
+  error: {
+    ...typography.styles.caption,
+    color: colors.danger,
+    marginTop: spacing.sm,
+  },
+  message: {
+    ...typography.styles.caption,
+    color: colors.success,
+    marginTop: spacing.sm,
   },
   footerRow: {
     alignItems: 'center',

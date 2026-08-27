@@ -2,7 +2,7 @@ import { SafeAreaView, ScrollView, StyleSheet, Text, View, Pressable } from 'rea
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { colors, radius, spacing, typography, fontFamily } from '@/theme';
-import { PasswordInput } from '@/components/inputs/passwordInput';
+import { PasswordInput } from '@/components/inputs/PasswordInput';
 import { PrimaryButton } from '@/components/buttons/PrimaryButton';
 import { TextButton } from '@/components/buttons/TextButton';
 
