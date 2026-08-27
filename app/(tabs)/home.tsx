@@ -1,42 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { BaseCard } from '@/components/cards/BaseCard';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { FloatingActionButton } from '@/components/layout/FloatingActionButton';
 import { ScreenContainer } from '@/components/layout/ScreenContainer';
+import { watchAlerts } from '@/services/alerts';
 import { colors, fontFamily, typography } from '@/theme';
-
-const alerts = [
-  {
-    id: '1',
-    title: 'Heavy Rainfall Warning',
-    description: 'Heavy to intense rainfall expected within the next 3 hours. Possible flooding in low-lying areas.',
-    meta: 'PAGASA • 13 hours ago',
-    accent: '#F7E2CE',
-    icon: 'rainy-outline',
-    iconColor: '#D97706',
-  },
-  {
-    id: '2',
-    title: 'Evacuation Notice - Barangay San Roque',
-    description: 'Mandatory evacuation for all residents near the riverbanks. Proceed to San Roque...',
-    meta: 'MDRRMO • 13 hours ago',
-    accent: '#F9D9D5',
-    icon: 'alert-circle-outline',
-    iconColor: '#DC2626',
-  },
-  {
-    id: '3',
-    title: 'Thunderstorm Advisory',
-    description: 'Moderate to heavy rainfall with lightning and strong winds are expected.',
-    meta: 'PAGASA • 14 hours ago',
-    accent: '#DDEFD8',
-    icon: 'flash-outline',
-    iconColor: '#2E7D32',
-  },
-];
 
 const quickActions = [
   { id: 'view-map', label: 'View Map', icon: 'map-outline', tint: '#EAF3FF', iconColor: '#2563EB' },
@@ -45,7 +17,32 @@ const quickActions = [
   { id: 'readiness', label: 'Preparedness', icon: 'shield-checkmark-outline', tint: '#EAF5EA', iconColor: '#2E7D32' },
 ];
 
+type HomeAlert = {
+  id: string;
+  title: string;
+  description: string;
+  meta: string;
+  accent: string;
+  icon: string;
+  iconColor: string;
+};
+
 export default function HomeTabScreen() {
+  const [alerts, setAlerts] = useState<HomeAlert[]>([]);
+  const latestAlert = alerts[0];
+
+  useEffect(() => watchAlerts((items) => {
+    setAlerts(items.slice(0, 3).map((alert) => ({
+      id: alert.id,
+      title: alert.title,
+      description: alert.description,
+      meta: `${alert.source} • ${alert.timestamp}`,
+      accent: alert.category === 'Critical' ? '#F9D9D5' : alert.category === 'Weather' ? '#F7E2CE' : '#DDEFD8',
+      icon: alert.category === 'Critical' ? 'alert-circle-outline' : alert.category === 'Weather' ? 'rainy-outline' : 'megaphone-outline',
+      iconColor: alert.category === 'Critical' ? '#DC2626' : alert.category === 'Weather' ? '#D97706' : '#2E7D32',
+    })));
+  }), []);
+
   return (
     <ScreenContainer
       header={<AppHeader />}
@@ -68,21 +65,25 @@ export default function HomeTabScreen() {
           </View>
 
           <View style={styles.bannerCopy}>
-            <Text style={styles.bannerTitle}>Heavy Rainfall Detected</Text>
-            <Text style={styles.bannerSubtitle}>Advisory: Possible flooding in low-lying areas</Text>
-            <Text style={styles.bannerMeta}>Updated: 3:45 PM</Text>
+            <Text style={styles.bannerTitle}>{latestAlert?.title ?? 'No Active Alert'}</Text>
+            <Text style={styles.bannerSubtitle}>{latestAlert?.description ?? 'Latest advisories from Firestore will appear here.'}</Text>
+            <Text style={styles.bannerMeta}>{latestAlert?.meta ?? 'Waiting for database updates'}</Text>
           </View>
         </View>
       </BaseCard>
 
       <View style={styles.sectionHeaderRow}>
         <Text style={styles.sectionTitle}>Latest Alerts</Text>
-        <Pressable onPress={() => {}}>
+        <Pressable onPress={() => router.push('/alerts')}>
           <Text style={styles.viewAll}>View All</Text>
         </Pressable>
       </View>
 
-      {alerts.map((alert) => (
+      {alerts.length === 0 ? (
+        <BaseCard style={styles.alertItem} backgroundColor={colors.surface.default}>
+          <Text style={styles.alertDescription}>No alerts found in Firestore yet.</Text>
+        </BaseCard>
+      ) : alerts.map((alert) => (
         <BaseCard key={alert.id} style={[styles.alertItem, { backgroundColor: alert.accent }]} backgroundColor={alert.accent}>
           <View style={styles.alertItemHeader}>
             <View style={[styles.alertIconCircle, { backgroundColor: `${alert.iconColor}1A` }]}>

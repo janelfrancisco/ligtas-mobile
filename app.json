@@ -23,7 +23,8 @@
       "navigationBar": {
         "backgroundColor": "#000000",
         "barStyle": "light-content"
-      }
+      },
+      "package": "com.anonymous.ligtasmobile"
     },
     "web": {
       "output": "static",

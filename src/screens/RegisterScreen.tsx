@@ -1,17 +1,53 @@
-import { useState } from 'react';
-import { SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { colors, radius, spacing, typography, fontFamily } from '@/theme';
 import { InputField } from '@/components/inputs/InputField';
-import { PasswordInput } from '@/components/inputs/passwordInput';
+import { PasswordInput } from '@/components/inputs/PasswordInput';
 import { PrimaryButton } from '@/components/buttons/PrimaryButton';
 import { TextButton } from '@/components/buttons/TextButton';
 import { Checkbox } from '@/components/common/Checkbox';
+import { useAuth } from '@/contexts/AuthContext';
+import { watchBarangays, type Barangay } from '@/services/barangays';
 
 export default function RegisterScreen() {
   const router = useRouter();
+  const { signUpResident } = useAuth();
   const [isTermsAccepted, setIsTermsAccepted] = useState(false);
+  const [barangays, setBarangays] = useState<Barangay[]>([]);
+  const [name, setName] = useState('');
+  const [barangay, setBarangay] = useState('');
+  const [barangayId, setBarangayId] = useState('');
+  const [phone, setPhone] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => watchBarangays(setBarangays, () => setError('Unable to load barangays from Firestore.')), []);
+
+  const createAccount = async () => {
+    if (loading) return;
+    setError('');
+    if (!name.trim() || !phone.trim() || !password) {
+      setError('Please complete all required fields.');
+      return;
+    }
+    if (password !== confirmPassword) {
+      setError('Passwords do not match.');
+      return;
+    }
+    setLoading(true);
+    try {
+      await signUpResident({ name, phone, password, barangayId: barangayId || undefined });
+      router.replace('/(tabs)/home');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to create account');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -28,19 +64,39 @@ export default function RegisterScreen() {
           <Text style={styles.profileLabel}>CREATE ACCOUNT</Text>
 
           <View style={styles.fieldGroup}>
-            <InputField label="Full Name" placeholder="e.g. Juan Dela Cruz" autoCapitalize="words" />
+            <InputField label="Full Name" placeholder="e.g. Juan Dela Cruz" autoCapitalize="words" value={name} onChangeText={setName} />
             <InputField
               label="Barangay"
-              placeholder="Select your Barangay"
+              placeholder="Choose from Firestore barangays"
+              value={barangay}
+              onChangeText={setBarangay}
               containerStyle={styles.inputFieldSpacing}
               rightElement={
                 <Ionicons name="chevron-down" size={18} color={colors.text.secondary} />
               }
             />
+            {barangays.length > 0 ? (
+              <View style={styles.barangayOptions}>
+                {barangays.map((item) => (
+                  <Pressable
+                    key={item.id}
+                    style={[styles.barangayOption, barangayId === item.id && styles.barangayOptionActive]}
+                    onPress={() => {
+                      setBarangay(item.name);
+                      setBarangayId(item.id);
+                    }}
+                  >
+                    <Text style={[styles.barangayOptionText, barangayId === item.id && styles.barangayOptionTextActive]}>{item.name}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            ) : null}
             <InputField
               label="Mobile Number"
               placeholder="912 345 6789"
               keyboardType="phone-pad"
+              value={phone}
+              onChangeText={setPhone}
               leftElement={
                 <View style={styles.prefixContainer}>
                   <Text style={styles.prefixText}>+63</Text>
@@ -48,17 +104,17 @@ export default function RegisterScreen() {
               }
               containerStyle={styles.inputFieldSpacing}
             />
-            <PasswordInput label="Password" placeholder="••••••••" containerStyle={styles.inputFieldSpacing} />
-            <PasswordInput label="Confirm Password" placeholder="••••••••" containerStyle={styles.inputFieldSpacing} />
+            <PasswordInput label="Password" placeholder="••••••••" value={password} onChangeText={setPassword} containerStyle={styles.inputFieldSpacing} />
+            <PasswordInput label="Confirm Password" placeholder="••••••••" value={confirmPassword} onChangeText={setConfirmPassword} containerStyle={styles.inputFieldSpacing} errorMessage={error} />
           </View>
 
           <PrimaryButton
-            title="Create Account"
+            title={loading ? 'Creating Account...' : 'Create Account'}
             fullWidth
-            onPress={() => router.push('/otp')}
+            onPress={createAccount}
             style={styles.actionButton}
             textStyle={styles.createButtonText}
-            disabled={!isTermsAccepted}
+            disabled={!isTermsAccepted || loading}
           />
 
           <View style={styles.termsRow}>
@@ -159,6 +215,32 @@ const styles = StyleSheet.create({
   },
   inputFieldSpacing: {
     marginTop: spacing.md,
+  },
+  barangayOptions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+    marginTop: spacing.xs,
+  },
+  barangayOption: {
+    borderWidth: 1,
+    borderColor: '#D6E3FB',
+    borderRadius: radius.full,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 7,
+    backgroundColor: colors.surface.default,
+  },
+  barangayOptionActive: {
+    borderColor: colors.primary,
+    backgroundColor: '#EAF3FF',
+  },
+  barangayOptionText: {
+    ...typography.styles.caption,
+    color: colors.text.secondary,
+  },
+  barangayOptionTextActive: {
+    color: colors.primary,
+    fontFamily: fontFamily.semibold,
   },
   prefixContainer: {
     paddingHorizontal: spacing.sm,

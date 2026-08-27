@@ -8,6 +8,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { NotificationsProvider } from '@/contexts/NotificationsContext';
 import { EmergencyModeProvider } from '@/contexts/EmergencyModeContext';
 import { OfficialReportsProvider } from '@/contexts/OfficialReportsContext';
+import { AuthProvider } from '@/contexts/AuthContext';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
 export default function RootLayout() {
@@ -26,6 +27,7 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
+      <AuthProvider>
       <EmergencyModeProvider>
       <NotificationsProvider>
       <OfficialReportsProvider>
@@ -36,6 +38,7 @@ export default function RootLayout() {
       </OfficialReportsProvider>
       </NotificationsProvider>
       </EmergencyModeProvider>
+      </AuthProvider>
     </SafeAreaProvider>
   );
 }

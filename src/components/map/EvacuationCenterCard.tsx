@@ -13,6 +13,8 @@ export type EvacuationCenter = {
   capacity: number;
   description: string;
   address: string;
+  latitude?: number;
+  longitude?: number;
 };
 
 type EvacuationCenterCardProps = EvacuationCenter & { onPress?: (center: EvacuationCenter) => void };

@@ -1,5 +1,5 @@
 import { router, type Href } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AlertCard, type AlertCardData } from '@/components/alerts/AlertCard';
@@ -8,78 +8,46 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { ScreenContainer } from '@/components/layout/ScreenContainer';
 import { SearchBar } from '@/components/search/SearchBar';
+import { watchAlerts } from '@/services/alerts';
 import { colors, fontFamily, spacing, typography } from '@/theme';
 
 const filters: AlertFilter[] = ['All', 'Critical', 'Weather', 'Community'];
 
-// Replace this local source with Firebase data when the alerts service is connected.
-const mockAlerts: AlertCardData[] = [
-  {
-    id: 'heavy-rainfall-warning',
-    category: 'Weather',
-    title: 'Heavy Rainfall Warning',
-    description: 'Heavy to intense rainfall is expected within the next 3 hours. Possible flooding in low-lying areas.',
-    source: 'PAGASA',
-    timestamp: 'Today • 3:45 PM',
-  },
-  {
-    id: 'thunderstorm-advisory',
-    category: 'Weather',
-    title: 'Thunderstorm Advisory',
-    description: 'Moderate to heavy rainfall with lightning, strong winds, and possible flooding may occur.',
-    source: 'PAGASA',
-    timestamp: 'Today • 2:30 PM',
-  },
-  {
-    id: 'flood-advisory',
-    category: 'Weather',
-    title: 'Flood Advisory',
-    description: 'Residents near rivers and low-lying areas are advised to monitor water levels and prepare to evacuate.',
-    source: 'MDRRMO',
-    timestamp: 'Today • 1:15 PM',
-  },
-  {
-    id: 'evacuation-notice',
-    category: 'Critical',
-    title: 'Evacuation Notice - Barangay San Roque',
-    description: 'Mandatory evacuation for residents near the riverbanks. Proceed to San Roque National High School.',
-    source: 'MDRRMO',
-    timestamp: 'Today • 12:45 PM',
-  },
-  {
-    id: 'community-announcement',
-    category: 'Community',
-    title: 'Community Announcement',
-    description: 'The barangay hall will distribute emergency supply packs beginning at 9:00 AM tomorrow.',
-    source: 'LGU',
-    timestamp: 'Yesterday • 5:20 PM',
-  },
-  {
-    id: 'road-closure-advisory',
-    category: 'Critical',
-    title: 'Road Closure Advisory',
-    description: 'The Mabini Bridge access road is temporarily closed because of rising floodwater.',
-    source: 'LGU',
-    timestamp: 'Yesterday • 4:10 PM',
-  },
-];
-
 export function AlertsScreen() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedFilter, setSelectedFilter] = useState<AlertFilter>('All');
-  const isLoading = false;
+  const [alerts, setAlerts] = useState<AlertCardData[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [hasError, setHasError] = useState(false);
+
+  useEffect(() => {
+    setIsLoading(true);
+    const unsubscribe = watchAlerts(
+      (nextAlerts) => {
+        setAlerts(nextAlerts);
+        setHasError(false);
+        setIsLoading(false);
+      },
+      () => {
+        setHasError(true);
+        setIsLoading(false);
+      },
+    );
+
+    return unsubscribe;
+  }, []);
 
   const filteredAlerts = useMemo(() => {
     const normalizedQuery = searchQuery.trim().toLowerCase();
 
-    return mockAlerts.filter((alert) => {
+    return alerts.filter((alert) => {
       const matchesFilter = selectedFilter === 'All' || alert.category === selectedFilter;
       const matchesSearch = !normalizedQuery
         || `${alert.title} ${alert.description} ${alert.source}`.toLowerCase().includes(normalizedQuery);
 
       return matchesFilter && matchesSearch;
     });
-  }, [searchQuery, selectedFilter]);
+  }, [alerts, searchQuery, selectedFilter]);
 
   const handleAlertPress = (alert: AlertCardData) => {
     router.push(`/alert-details?alertId=${alert.id}` as Href);
@@ -115,7 +83,11 @@ export function AlertsScreen() {
       </ScrollView>
 
       <View style={styles.alertList}>
-        {isLoading ? null : filteredAlerts.length > 0 ? (
+        {isLoading ? (
+          <EmptyState title="Loading alerts" description="Checking the latest LGU advisories." style={styles.emptyState} />
+        ) : hasError ? (
+          <EmptyState title="Unable to load alerts" description="Check Firebase config and Firestore rules." style={styles.emptyState} />
+        ) : filteredAlerts.length > 0 ? (
           filteredAlerts.map((alert) => <AlertCard key={alert.id} {...alert} onPress={handleAlertPress} />)
         ) : (
           <EmptyState title="No alerts available" description="You're all caught up." style={styles.emptyState} />

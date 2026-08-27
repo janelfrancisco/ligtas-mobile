@@ -7,20 +7,17 @@ import { SecondaryButton } from '@/components/buttons/SecondaryButton';
 import { BaseCard } from '@/components/cards/BaseCard';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { ScreenContainer } from '@/components/layout/ScreenContainer';
+import { createHousehold, getHousehold } from '@/services/households';
 import { colors, fontFamily, radius, spacing, typography } from '@/theme';
 
 type Member = { id: string; name: string; relationship: string };
 type Household = { name: string; id: string; street: string; barangay: string; contact: string; head: string; members: Member[] };
 type ViewState = 'landing' | 'join' | 'create' | 'dashboard';
 
-let mockHousehold: Household | null = null;
-
-const createMockId = () => `H-${Math.floor(10000 + Math.random() * 89999)}`;
-
 export function HouseholdScreen() {
-  const [view, setView] = useState<ViewState>(mockHousehold ? 'dashboard' : 'landing');
-  const [household, setHousehold] = useState<Household | null>(mockHousehold);
-  const showDashboard = (nextHousehold: Household) => { mockHousehold = nextHousehold; setHousehold(nextHousehold); setView('dashboard'); };
+  const [view, setView] = useState<ViewState>('landing');
+  const [household, setHousehold] = useState<Household | null>(null);
+  const showDashboard = (nextHousehold: Household) => { setHousehold(nextHousehold); setView('dashboard'); };
 
   return (
     <ScreenContainer header={<AppHeader />} scrollable contentContainerStyle={styles.content} backgroundColor="#F8FAFC">
@@ -39,10 +36,12 @@ function Landing({ onCreate, onJoin }: { onCreate: () => void; onJoin: () => voi
 function JoinHousehold({ onBack, onJoin }: { onBack: () => void; onJoin: (household: Household) => void }) {
   const [householdId, setHouseholdId] = useState('');
   const [error, setError] = useState('');
-  const join = () => {
+  const join = async () => {
     const id = householdId.trim().toUpperCase();
     if (!/^H-\d{5}$/.test(id)) { setError('Enter a valid Household ID, e.g. H-10293.'); return; }
-    onJoin({ name: 'Dela Cruz Household', id, street: 'Purok 4, San Roque', barangay: 'Barangay San Roque', contact: '0917 123 4567', head: 'Juan Dela Cruz', members: [{ id: '1', name: 'Juan Dela Cruz', relationship: 'Head of Household' }, { id: '2', name: 'Maria Dela Cruz', relationship: 'Spouse' }, { id: '3', name: 'Ana Dela Cruz', relationship: 'Daughter' }] });
+    const household = await getHousehold(id);
+    if (!household) { setError('Household ID was not found in Firestore.'); return; }
+    onJoin(household);
   };
   return <View><BackButton onPress={onBack} /><Text style={styles.pageTitle}>Join Household</Text><Text style={styles.pageSubtitle}>Enter the Household ID shared by your household head.</Text><BaseCard style={styles.formCard}><Text style={styles.label}>Household ID</Text><TextInput value={householdId} onChangeText={(value) => { setHouseholdId(value); setError(''); }} placeholder="e.g. H-10293" placeholderTextColor={colors.text.disabled} autoCapitalize="characters" style={[styles.input, error && styles.inputError]} /><Text style={styles.helper}>Ask your household head for the registered Household ID.</Text>{error ? <Text style={styles.error}>{error}</Text> : null}</BaseCard><PrimaryButton title="Join Household" onPress={join} style={styles.bottomAction} textStyle={styles.actionText} /></View>;
 }
@@ -51,10 +50,15 @@ function CreateHousehold({ onBack, onCreate }: { onBack: () => void; onCreate: (
   const [name, setName] = useState(''); const [street, setStreet] = useState(''); const [barangay, setBarangay] = useState(''); const [contact, setContact] = useState(''); const [head, setHead] = useState('');
   const [memberName, setMemberName] = useState(''); const [relationship, setRelationship] = useState(''); const [members, setMembers] = useState<Member[]>([]); const [error, setError] = useState('');
   const addMember = () => { if (!memberName.trim() || !relationship.trim()) return; setMembers((current) => [...current, { id: `${Date.now()}`, name: memberName.trim(), relationship: relationship.trim() }]); setMemberName(''); setRelationship(''); };
-  const create = () => {
+  const create = async () => {
     if (!name.trim() || !street.trim() || !barangay.trim() || !contact.trim() || !head.trim()) { setError('Complete all Household Info fields before creating your household.'); return; }
     const headMember: Member = { id: 'head', name: head.trim(), relationship: 'Head of Household' };
-    onCreate({ name: name.trim(), id: createMockId(), street: street.trim(), barangay: barangay.trim(), contact: contact.trim(), head: head.trim(), members: [headMember, ...members.filter((member) => member.name !== headMember.name)] });
+    try {
+      const household = await createHousehold({ name: name.trim(), street: street.trim(), barangay: barangay.trim(), contact: contact.trim(), head: head.trim(), members: [headMember, ...members.filter((member) => member.name !== headMember.name)] });
+      onCreate(household);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to create household.');
+    }
   };
   return <View><BackButton onPress={onBack} /><Text style={styles.pageTitle}>Create Household</Text><Text style={styles.pageSubtitle}>Register your household details for evacuation check-in.</Text><Text style={styles.sectionTitle}>Household Info</Text><BaseCard style={styles.formCard}>{[{ label: 'Household Name', value: name, setValue: setName, placeholder: 'e.g. Dela Cruz Household' }, { label: 'House No. / Street', value: street, setValue: setStreet, placeholder: 'e.g. 24 Rizal Street' }, { label: 'Barangay', value: barangay, setValue: setBarangay, placeholder: 'e.g. Barangay San Roque' }, { label: 'Contact Number', value: contact, setValue: setContact, placeholder: 'e.g. 0917 123 4567', keyboardType: 'phone-pad' as const }, { label: 'Head of Household', value: head, setValue: setHead, placeholder: 'Full name' }].map((field) => <FormField key={field.label} {...field} />)}</BaseCard><Text style={styles.sectionTitle}>Household Members</Text><BaseCard style={styles.formCard}>{members.length ? members.map((member) => <MemberRow key={member.id} member={member} onRemove={() => setMembers((current) => current.filter((item) => item.id !== member.id))} />) : <Text style={styles.emptyMembers}>Add the people who live in this household.</Text>}<View style={styles.addMemberForm}><TextInput value={memberName} onChangeText={setMemberName} placeholder="Member name" placeholderTextColor={colors.text.disabled} style={styles.input} /><TextInput value={relationship} onChangeText={setRelationship} placeholder="Relationship" placeholderTextColor={colors.text.disabled} style={styles.input} /><Pressable style={styles.addMemberButton} onPress={addMember}><Ionicons name="add" size={19} color={colors.primary} /><Text style={styles.addMemberText}>Add Member</Text></Pressable></View></BaseCard>{error ? <Text style={styles.error}>{error}</Text> : null}<PrimaryButton title="Create Household" onPress={create} style={styles.bottomAction} textStyle={styles.actionText} /></View>;
 }
