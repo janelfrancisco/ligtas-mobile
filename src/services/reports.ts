@@ -247,6 +247,33 @@ export async function submitFloodReport(input: FloodReportInput) {
   });
 }
 
+export async function submitOfficialFloodReport(input: FloodReportInput) {
+  const user = auth.currentUser;
+  const photoUrl = await uploadReportPhoto(input.photoUri);
+  const mapPoint = reportCoordinates(input.location, input.description);
+
+  await addDoc(collection(db, 'reports'), {
+    type: 'flood',
+    reportType: 'flood',
+    waterLevel: input.waterLevel,
+    location: input.location,
+    description: input.description,
+    status: 'Verified',
+    verification: 'Verified',
+    submittedByOfficial: true,
+    reporterId: user?.uid ?? null,
+    reporterName: user?.displayName ?? user?.email ?? 'Barangay Official',
+    createdByRole: 'BARANGAY_OFFICIAL',
+    verifiedBy: user?.uid ?? null,
+    photoUrl,
+    latitude: mapPoint.latitude,
+    longitude: mapPoint.longitude,
+    createdAt: serverTimestamp(),
+    verifiedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+}
+
 export async function submitRoadReport(input: RoadReportInput) {
   const user = auth.currentUser;
   const photoUrl = await uploadReportPhoto(input.photoUri);
@@ -302,6 +329,72 @@ export async function submitRoadReport(input: RoadReportInput) {
     longitude: mapPoint.longitude,
     path: matchedRoad?.path ?? null,
     createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+}
+
+export async function submitOfficialRoadReport(input: RoadReportInput) {
+  const user = auth.currentUser;
+  const photoUrl = await uploadReportPhoto(input.photoUri);
+  const mapPoint = reportCoordinates(input.location, input.description, input.latitude, input.longitude);
+  const matchedRoad = matchBalagtasRoad({
+    latitude: mapPoint.latitude,
+    longitude: mapPoint.longitude,
+    location: input.location,
+    description: input.description,
+  });
+  const roadName = matchedRoad?.name ?? input.location;
+
+  const roadConditionRef = await addDoc(collection(db, 'roadConditions'), {
+    name: roadName,
+    roadName,
+    matchedRoadId: matchedRoad?.id ?? null,
+    matchSource: matchedRoad?.matchSource ?? 'unmatched',
+    location: input.location,
+    description: input.description,
+    status: input.roadStatus,
+    roadStatus: input.roadStatus,
+    floodingLevel: input.floodingLevel,
+    reason: input.cause,
+    source: 'official_report',
+    verification: 'Verified',
+    reportStatus: 'Verified',
+    reporterId: user?.uid ?? null,
+    submittedByOfficial: true,
+    createdByRole: 'BARANGAY_OFFICIAL',
+    photoUrl,
+    latitude: mapPoint.latitude,
+    longitude: mapPoint.longitude,
+    path: matchedRoad?.path ?? null,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+
+  await addDoc(collection(db, 'reports'), {
+    type: 'road',
+    reportType: 'road',
+    roadStatus: input.roadStatus,
+    floodingLevel: input.floodingLevel,
+    cause: input.cause,
+    location: input.location,
+    description: input.description,
+    status: 'Verified',
+    verification: 'Verified',
+    submittedByOfficial: true,
+    roadConditionId: roadConditionRef.id,
+    roadName,
+    matchedRoadId: matchedRoad?.id ?? null,
+    matchSource: matchedRoad?.matchSource ?? 'unmatched',
+    reporterId: user?.uid ?? null,
+    reporterName: user?.displayName ?? user?.email ?? 'Barangay Official',
+    createdByRole: 'BARANGAY_OFFICIAL',
+    verifiedBy: user?.uid ?? null,
+    photoUrl,
+    latitude: mapPoint.latitude,
+    longitude: mapPoint.longitude,
+    path: matchedRoad?.path ?? null,
+    createdAt: serverTimestamp(),
+    verifiedAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
 }

@@ -1,42 +1,243 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { ButtonBase } from '@/components/buttons/ButtonBase';
 import { PrimaryButton } from '@/components/buttons/PrimaryButton';
 import { BarangayOfficialHeader } from '@/components/layout/BarangayOfficialHeader';
 import { ScreenContainer } from '@/components/layout/ScreenContainer';
+import type { EvacuationCenter } from '@/components/map/EvacuationCenterCard';
 import { useEvacuationCheckins } from '@/contexts/EvacuationCheckinsContext';
+import { getHousehold, type HouseholdRecord } from '@/services/households';
+import { watchEvacuationCenters } from '@/services/mapData';
 import { colors, fontFamily, radius, spacing, typography } from '@/theme';
 
-type Center = { id: string; name: string; address: string; occupancy: string };
-type Household = { id: string; name: string; head: string; members: { id: string; name: string }[] };
-type Stage = 'center' | 'scanner' | 'household' | 'success';
-const centers: Center[] = [{ id: 'san-roque', name: 'San Roque Evac Center', address: 'San Roque, Tarlac City', occupancy: '45 / 100 capacity' }, { id: 'sto-cristo', name: 'Sto. Cristo Covered Court', address: 'Sto. Cristo, Tarlac City', occupancy: '23 / 150 capacity' }];
-const households: Household[] = [{ id: 'H-10293', name: 'Rivera Family', head: 'Juan Rivera', members: [{ id: 'juan-rivera', name: 'Juan Rivera' }, { id: 'ana-rivera', name: 'Ana Rivera' }] }, { id: 'H-10421', name: 'Santos Family', head: 'Liza Santos', members: [{ id: 'liza-santos', name: 'Liza Santos' }, { id: 'paolo-santos', name: 'Paolo Santos' }, { id: 'mika-santos', name: 'Mika Santos' }] }];
+type Stage = 'center' | 'lookup' | 'household' | 'success';
 
 export default function OfficialQrScan() {
   const { hasCheckin, recordCheckin } = useEvacuationCheckins();
-  const [stage, setStage] = useState<Stage>('center'); const [center, setCenter] = useState<Center | null>(null); const [householdId, setHouseholdId] = useState(''); const [found, setFound] = useState<Household | null>(null); const [selected, setSelected] = useState<string[]>([]); const [error, setError] = useState(''); const [manualOpen, setManualOpen] = useState(false); const [householdName, setHouseholdName] = useState(''); const [headName, setHeadName] = useState(''); const [memberLines, setMemberLines] = useState(''); const [manualErrors, setManualErrors] = useState({ household: '', head: '', members: '' });
-  const showHousehold = (item: Household) => { if (!center) return; setFound(item); setSelected(item.members.map((m) => m.id)); setError(''); setStage('household'); };
-  const find = () => { const item = households.find((h) => h.id === householdId.trim().toUpperCase()); if (item) showHousehold(item); else setError('Household not found.'); };
-  const reset = () => { setStage('scanner'); setHouseholdId(''); setFound(null); setSelected([]); setError(''); setManualOpen(false); setHouseholdName(''); setHeadName(''); setMemberLines(''); setManualErrors({ household: '', head: '', members: '' }); };
-  const confirm = (id: string, members: string[]) => { if (!center) return; if (hasCheckin(id, center.name)) { setError('Household already checked in.'); return; } Alert.alert('Confirm Check-in?', `Record this household at ${center.name}?`, [{ text: 'Cancel', style: 'cancel' }, { text: 'Confirm', onPress: () => recordCheckin({ householdId: id, evacuationCenter: center.name, memberIds: members }) ? setStage('success') : setError('Household already checked in.') }]); };
-  const submitFound = () => { if (!found) return; if (!selected.length) { setError('Select at least one household member.'); return; } confirm(found.id, selected); };
-  const submitManual = () => { const members = memberLines.split('\n').map((m) => m.trim()).filter(Boolean); const errors = { household: householdName.trim() ? '' : 'Household name is required.', head: headName.trim() ? '' : 'Head of household is required.', members: members.length ? '' : 'Enter at least one household member.' }; setManualErrors(errors); if (errors.household || errors.head || errors.members) return; confirm(`MANUAL-${householdName.trim().toUpperCase().replace(/[^A-Z0-9]+/g, '-')}`, members); };
-  return <ScreenContainer header={<BarangayOfficialHeader />} scrollable contentContainerStyle={s.content}><View style={s.inner}>
-    {stage === 'center' ? <><Text style={s.title}>Select Evacuation Center</Text><Text style={s.subtitle}>Choose the center where you are currently assigned.</Text><View style={s.centerList}>{centers.map((item) => <Pressable key={item.id} onPress={() => { setCenter(item); setError(''); setStage('scanner'); }} style={({ pressed }) => [s.centerCard, pressed && s.pressed]}><View style={s.pin}><Ionicons name="location" size={21} color={colors.primary} /></View><View style={s.centerCopy}><Text style={s.centerName}>{item.name}</Text><Text style={s.centerAddress}>{item.address}</Text><Text style={s.capacity}>{item.occupancy}</Text></View><Ionicons name="chevron-forward" size={19} color={colors.text.secondary} /></Pressable>)}</View></> : null}
-    {stage === 'scanner' && center ? <><View style={s.activeCenter}><View><Text style={s.eyebrow}>EVACUATION CENTER</Text><Text style={s.activeCenterName}>{center.name}</Text></View><ButtonBase title="Change" variant="text" onPress={() => { setStage('center'); setError(''); }} style={s.change} textStyle={s.changeText} /></View><Text style={s.title}>Scan Household QR</Text><Text style={s.subtitle}>Scan the household QR code to record evacuation check-in.</Text><Pressable style={s.scanner} onPress={() => showHousehold(households[0])} accessibilityRole="button" accessibilityLabel="Mock scan household QR code"><View style={s.scanFrame}><View style={[s.corner, s.tl]} /><View style={[s.corner, s.tr]} /><View style={[s.corner, s.bl]} /><View style={[s.corner, s.br]} /><Ionicons name="qr-code-outline" size={62} color="#DCEEFF" /></View><Text style={s.scannerText}>Point camera at household QR code</Text></Pressable><Text style={s.orLabel}>OR enter Household ID</Text><View style={s.idRow}><TextInput value={householdId} onChangeText={(value) => { setHouseholdId(value); setError(''); }} placeholder="e.g. H-10293" placeholderTextColor={colors.text.secondary} autoCapitalize="characters" style={s.input} /><ButtonBase title="Find" variant="outline" onPress={find} style={s.findButton} /></View>{error ? <Notice text={error} /> : null}<Pressable onPress={() => setManualOpen((open) => !open)} style={s.collapsible} accessibilityState={{ expanded: manualOpen }}><Text style={s.collapsibleText}>Can't scan? Enter details manually</Text><Ionicons name={manualOpen ? 'chevron-up' : 'chevron-down'} size={20} color={colors.primary} /></Pressable>{manualOpen ? <View style={s.manualForm}><Text style={s.manualTitle}>Manual Registration</Text><Field label="HOUSEHOLD NAME" value={householdName} placeholder="e.g. Rivera Family" error={manualErrors.household} onChange={setHouseholdName} /><Field label="HEAD OF HOUSEHOLD" value={headName} placeholder="e.g. Juan Rivera" error={manualErrors.head} onChange={setHeadName} /><Field label="PRESENT MEMBERS (ONE PER LINE)" value={memberLines} placeholder={'Juan Rivera\nAna Rivera'} error={manualErrors.members} onChange={setMemberLines} multiline /><PrimaryButton title="Submit Check-in" fullWidth onPress={submitManual} style={s.submit} /></View> : null}</> : null}
-    {stage === 'household' && center && found ? <><ButtonBase title="Back to scanner" variant="text" onPress={reset} leftIcon={<Ionicons name="arrow-back" size={17} color={colors.primary} />} style={s.back} /><Text style={s.title}>Household Information</Text><View style={s.householdCard}><Info label="HOUSEHOLD NAME" value={found.name} /><Info label="HEAD OF HOUSEHOLD" value={found.head} /><Info label="HOUSEHOLD ID" value={found.id} last /></View><Text style={s.sectionTitle}>Present Members</Text><Text style={s.memberHint}>All members are selected. Uncheck anyone not present.</Text><View style={s.membersCard}>{found.members.map((member, index) => <Pressable key={member.id} onPress={() => setSelected((current) => current.includes(member.id) ? current.filter((id) => id !== member.id) : [...current, member.id])} style={[s.memberRow, index > 0 && s.divider]} accessibilityRole="checkbox" accessibilityState={{ checked: selected.includes(member.id) }}><Check checked={selected.includes(member.id)} /><Text style={s.memberName}>{member.name}</Text><Text style={[s.memberStatus, !selected.includes(member.id) && s.absent]}>{selected.includes(member.id) ? 'Present' : 'Absent'}</Text></Pressable>)}</View><View style={s.summary}><Text style={s.summaryLabel}>EVACUATION CENTER</Text><Text style={s.summaryValue}>{center.name}</Text><Text style={s.summaryMembers}>{selected.length} member{selected.length === 1 ? '' : 's'} present</Text></View>{error ? <Notice text={error} /> : null}<PrimaryButton title="Check in household" fullWidth onPress={submitFound} style={s.submit} /></> : null}
-    {stage === 'success' && center ? <View style={s.success}><View style={s.successIcon}><Ionicons name="checkmark" size={38} color="#15803D" /></View><Text style={s.successTitle}>Evacuation check-in recorded.</Text><Text style={s.successText}>The household has been recorded at {center.name}.</Text><PrimaryButton title="Done" fullWidth onPress={reset} style={s.done} /></View> : null}
-  </View></ScreenContainer>;
+  const [centers, setCenters] = useState<EvacuationCenter[]>([]);
+  const [stage, setStage] = useState<Stage>('center');
+  const [center, setCenter] = useState<EvacuationCenter | null>(null);
+  const [householdId, setHouseholdId] = useState('');
+  const [household, setHousehold] = useState<HouseholdRecord | null>(null);
+  const [selectedMembers, setSelectedMembers] = useState<string[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => watchEvacuationCenters(setCenters, () => setError('Unable to load evacuation centers.')), []);
+
+  const selectCenter = (item: EvacuationCenter) => {
+    setCenter(item);
+    setStage('lookup');
+    setError('');
+  };
+
+  const findHousehold = async () => {
+    const id = householdId.trim().toUpperCase();
+    if (!id) {
+      setError('Enter the household QR value or household ID.');
+      return;
+    }
+
+    setLoading(true);
+    setError('');
+    try {
+      const record = await getHousehold(id);
+      if (!record) {
+        setError('Household not found in Firebase.');
+        return;
+      }
+
+      setHousehold(record);
+      setSelectedMembers(record.members.map((member) => member.id));
+      setStage('household');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to read household record.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const submitCheckin = () => {
+    if (!center || !household) return;
+    if (!selectedMembers.length) {
+      setError('Select at least one present household member.');
+      return;
+    }
+    if (hasCheckin(household.id, center.name)) {
+      setError('This household is already checked in at this center.');
+      return;
+    }
+
+    Alert.alert('Confirm check-in?', `Record ${household.name} at ${center.name}?`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Confirm',
+        onPress: async () => {
+          setLoading(true);
+          const memberNames = household.members.filter((member) => selectedMembers.includes(member.id)).map((member) => member.name);
+          const saved = await recordCheckin({
+            householdId: household.id,
+            householdName: household.name,
+            evacuationCenterId: center.id,
+            evacuationCenter: center.name,
+            memberIds: selectedMembers,
+            memberNames,
+          });
+          setLoading(false);
+          saved ? setStage('success') : setError('This household is already checked in at this center.');
+        },
+      },
+    ]);
+  };
+
+  const resetLookup = () => {
+    setHouseholdId('');
+    setHousehold(null);
+    setSelectedMembers([]);
+    setError('');
+    setStage('lookup');
+  };
+
+  return (
+    <ScreenContainer header={<BarangayOfficialHeader />} scrollable contentContainerStyle={styles.content} backgroundColor={colors.background.default}>
+      <View style={styles.inner}>
+        {stage === 'center' ? (
+          <>
+            <Text style={styles.title}>Evacuation Check-in</Text>
+            <Text style={styles.subtitle}>Select the evacuation center where the household will be recorded.</Text>
+            <View style={styles.list}>
+              {centers.map((item) => (
+                <Pressable key={item.id} accessibilityRole="button" style={({ pressed }) => [styles.centerCard, pressed && styles.pressed]} onPress={() => selectCenter(item)}>
+                  <View style={styles.centerIcon}><Ionicons name="home" size={21} color={colors.primary} /></View>
+                  <View style={styles.centerCopy}>
+                    <Text style={styles.centerName}>{item.name}</Text>
+                    <Text style={styles.centerAddress}>{item.address}</Text>
+                    <Text style={styles.capacity}>{item.occupancy} capacity</Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={19} color={colors.text.secondary} />
+                </Pressable>
+              ))}
+              {!centers.length ? <Notice text="No evacuation centers found in Firebase yet." /> : null}
+            </View>
+          </>
+        ) : null}
+
+        {stage === 'lookup' && center ? (
+          <>
+            <ActiveCenter center={center} onChange={() => setStage('center')} />
+            <Text style={styles.title}>Scan Household QR</Text>
+            <Text style={styles.subtitle}>Paste or type the QR household ID, then verify the members present.</Text>
+            <View style={styles.scannerCard}>
+              <Ionicons name="qr-code-outline" size={58} color={colors.primary} />
+              <Text style={styles.scannerTitle}>QR value / Household ID</Text>
+              <TextInput value={householdId} onChangeText={(value) => { setHouseholdId(value); setError(''); }} placeholder="e.g. H-10293" placeholderTextColor={colors.text.secondary} autoCapitalize="characters" style={styles.input} />
+              <PrimaryButton title={loading ? 'Checking...' : 'Find Household'} fullWidth disabled={loading} onPress={findHousehold} style={styles.find} />
+            </View>
+            {error ? <Notice text={error} /> : null}
+          </>
+        ) : null}
+
+        {stage === 'household' && center && household ? (
+          <>
+            <ButtonBase title="Back to lookup" variant="text" onPress={resetLookup} leftIcon={<Ionicons name="arrow-back" size={17} color={colors.primary} />} style={styles.back} />
+            <ActiveCenter center={center} onChange={() => setStage('center')} />
+            <Text style={styles.title}>{household.name}</Text>
+            <View style={styles.infoCard}>
+              <Info label="Household ID" value={household.id} />
+              <Info label="Head" value={household.head || 'Not provided'} />
+              <Info label="Barangay" value={household.barangay || 'Not provided'} last />
+            </View>
+            <Text style={styles.sectionTitle}>Present Members</Text>
+            <View style={styles.infoCard}>
+              {household.members.map((member, index) => (
+                <Pressable key={member.id} accessibilityRole="checkbox" accessibilityState={{ checked: selectedMembers.includes(member.id) }} style={[styles.memberRow, index > 0 && styles.divider]} onPress={() => setSelectedMembers((current) => current.includes(member.id) ? current.filter((id) => id !== member.id) : [...current, member.id])}>
+                  <View style={[styles.check, selectedMembers.includes(member.id) && styles.checkOn]}>{selectedMembers.includes(member.id) ? <Ionicons name="checkmark" size={15} color={colors.text.inverse} /> : null}</View>
+                  <Text style={styles.memberName}>{member.name || 'Unnamed member'}</Text>
+                  <Text style={styles.memberRelation}>{member.relationship}</Text>
+                </Pressable>
+              ))}
+              {!household.members.length ? <Text style={styles.emptyText}>No members listed for this household.</Text> : null}
+            </View>
+            {error ? <Notice text={error} /> : null}
+            <PrimaryButton title={loading ? 'Saving...' : 'Check In Household'} fullWidth disabled={loading} onPress={submitCheckin} style={styles.submit} />
+          </>
+        ) : null}
+
+        {stage === 'success' && center ? (
+          <View style={styles.success}>
+            <View style={styles.successIcon}><Ionicons name="checkmark" size={38} color="#15803D" /></View>
+            <Text style={styles.successTitle}>Check-in recorded.</Text>
+            <Text style={styles.successText}>The evacuation record was saved to Firebase for LGU/barangay monitoring.</Text>
+            <PrimaryButton title="Scan another household" fullWidth onPress={resetLookup} style={styles.submit} />
+          </View>
+        ) : null}
+      </View>
+    </ScreenContainer>
+  );
 }
 
-function Field({ label, value, placeholder, error, onChange, multiline = false }: { label: string; value: string; placeholder: string; error: string; onChange: (value: string) => void; multiline?: boolean }) { return <View style={s.field}><Text style={s.fieldLabel}>{label}</Text><TextInput value={value} onChangeText={onChange} placeholder={placeholder} placeholderTextColor={colors.text.secondary} style={[s.fieldInput, multiline && s.multiline, error && s.inputError]} multiline={multiline} textAlignVertical={multiline ? 'top' : 'center'} />{error ? <Text style={s.fieldError}>{error}</Text> : null}</View>; }
-function Info({ label, value, last = false }: { label: string; value: string; last?: boolean }) { return <View style={[s.info, !last && s.divider]}><Text style={s.infoLabel}>{label}</Text><Text style={s.infoValue}>{value}</Text></View>; }
-function Check({ checked }: { checked: boolean }) { return <View style={[s.check, checked && s.checkOn]}>{checked ? <Ionicons name="checkmark" size={15} color="white" /> : null}</View>; }
-function Notice({ text }: { text: string }) { return <View style={s.notice}><Ionicons name="alert-circle-outline" size={18} color="#B91C1C" /><Text style={s.noticeText}>{text}</Text></View>; }
+function ActiveCenter({ center, onChange }: { center: EvacuationCenter; onChange: () => void }) {
+  return (
+    <View style={styles.activeCenter}>
+      <View style={styles.centerCopy}>
+        <Text style={styles.eyebrow}>EVACUATION CENTER</Text>
+        <Text style={styles.activeCenterName}>{center.name}</Text>
+      </View>
+      <ButtonBase title="Change" variant="text" onPress={onChange} style={styles.change} textStyle={styles.changeText} />
+    </View>
+  );
+}
 
-const s = StyleSheet.create({
-  content: { paddingHorizontal: 18, paddingTop: spacing.lg, paddingBottom: 116 }, inner: { width: '100%', maxWidth: 560, alignSelf: 'center' }, title: { ...typography.styles.title, fontFamily: fontFamily.bold, fontSize: 25, lineHeight: 32, color: colors.text.primary }, subtitle: { ...typography.styles.body, color: colors.text.secondary, fontSize: 14, lineHeight: 21, marginTop: 5, marginBottom: 19 }, centerList: { gap: 11 }, centerCard: { flexDirection: 'row', alignItems: 'center', minHeight: 104, padding: 14, borderWidth: 1, borderColor: colors.border.default, borderRadius: radius.lg, backgroundColor: colors.surface.default }, pin: { width: 43, height: 43, borderRadius: 22, backgroundColor: '#EAF3FF', justifyContent: 'center', alignItems: 'center', marginRight: 12 }, centerCopy: { flex: 1, minWidth: 0 }, centerName: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 16, lineHeight: 22, color: colors.text.primary }, centerAddress: { ...typography.styles.body, fontSize: 13, lineHeight: 18, color: colors.text.secondary, marginTop: 2 }, capacity: { ...typography.styles.caption, fontFamily: fontFamily.medium, fontSize: 12, lineHeight: 17, color: '#15803D', marginTop: 6 }, activeCenter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderWidth: 1, borderColor: '#BFDBFE', borderRadius: radius.md, backgroundColor: '#F0F7FF', paddingLeft: 13, paddingVertical: 10, marginBottom: 20 }, eyebrow: { ...typography.styles.caption, fontFamily: fontFamily.bold, fontSize: 10, lineHeight: 14, letterSpacing: .6, color: colors.primary }, activeCenterName: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 14, lineHeight: 20, color: colors.text.primary, marginTop: 2 }, change: { minHeight: 36, paddingHorizontal: 12, marginRight: 3 }, changeText: { fontFamily: fontFamily.semibold, fontSize: 13 }, scanner: { height: 244, borderRadius: radius.lg, backgroundColor: '#102A43', alignItems: 'center', justifyContent: 'center' }, scanFrame: { width: 156, height: 156, alignItems: 'center', justifyContent: 'center', position: 'relative' }, corner: { width: 34, height: 34, borderColor: 'white', position: 'absolute' }, tl: { top: 0, left: 0, borderTopWidth: 3, borderLeftWidth: 3, borderTopLeftRadius: 8 }, tr: { top: 0, right: 0, borderTopWidth: 3, borderRightWidth: 3, borderTopRightRadius: 8 }, bl: { bottom: 0, left: 0, borderBottomWidth: 3, borderLeftWidth: 3, borderBottomLeftRadius: 8 }, br: { bottom: 0, right: 0, borderBottomWidth: 3, borderRightWidth: 3, borderBottomRightRadius: 8 }, scannerText: { ...typography.styles.body, fontFamily: fontFamily.medium, fontSize: 14, color: colors.text.inverse, marginTop: 15 }, orLabel: { ...typography.styles.body, fontFamily: fontFamily.medium, fontSize: 14, color: colors.text.primary, marginTop: 20, marginBottom: 8 }, idRow: { flexDirection: 'row', gap: 8 }, input: { flex: 1, minWidth: 0, height: 48, borderWidth: 1, borderColor: colors.border.default, backgroundColor: colors.surface.default, borderRadius: radius.md, paddingHorizontal: 12, ...typography.styles.body, color: colors.text.primary }, findButton: { minWidth: 72 }, notice: { flexDirection: 'row', alignItems: 'center', gap: 7, borderWidth: 1, borderColor: '#FECACA', backgroundColor: '#FEF2F2', borderRadius: radius.md, padding: 10, marginTop: 12 }, noticeText: { flex: 1, ...typography.styles.body, fontFamily: fontFamily.medium, fontSize: 13, color: '#B91C1C' }, collapsible: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 58, marginTop: 16, paddingHorizontal: 13, borderWidth: 1, borderColor: '#BFDBFE', borderRadius: radius.md, backgroundColor: '#F8FBFF' }, collapsibleText: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 14, color: colors.primary }, manualForm: { paddingTop: 18 }, manualTitle: { ...typography.styles.body, fontFamily: fontFamily.bold, fontSize: 19, lineHeight: 25, color: colors.text.primary, marginBottom: 4 }, field: { marginTop: 15 }, fieldLabel: { ...typography.styles.caption, fontFamily: fontFamily.bold, fontSize: 11, lineHeight: 16, letterSpacing: .35, color: colors.text.secondary, marginBottom: 6 }, fieldInput: { minHeight: 48, borderWidth: 1, borderColor: colors.border.default, backgroundColor: colors.surface.default, borderRadius: radius.md, paddingHorizontal: 12, ...typography.styles.body, fontSize: 14, color: colors.text.primary }, multiline: { height: 100, paddingTop: 11, paddingBottom: 11 }, inputError: { borderColor: '#DC2626' }, fieldError: { ...typography.styles.caption, fontFamily: fontFamily.medium, fontSize: 12, color: '#B91C1C', marginTop: 5 }, back: { alignSelf: 'flex-start', minHeight: 38, paddingHorizontal: 0, marginBottom: 7 }, householdCard: { paddingHorizontal: 14, borderWidth: 1, borderColor: colors.border.default, borderRadius: radius.lg, backgroundColor: colors.surface.default, marginTop: 14 }, info: { paddingVertical: 11 }, divider: { borderBottomWidth: 1, borderBottomColor: colors.border.default }, infoLabel: { ...typography.styles.caption, fontFamily: fontFamily.bold, fontSize: 10, letterSpacing: .4, color: colors.text.secondary }, infoValue: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 14, lineHeight: 20, color: colors.text.primary, marginTop: 3 }, sectionTitle: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 17, color: colors.text.primary, marginTop: 22 }, memberHint: { ...typography.styles.body, fontSize: 13, lineHeight: 19, color: colors.text.secondary, marginTop: 3, marginBottom: 9 }, membersCard: { paddingHorizontal: 14, borderWidth: 1, borderColor: colors.border.default, borderRadius: radius.lg, backgroundColor: colors.surface.default }, memberRow: { minHeight: 57, flexDirection: 'row', alignItems: 'center', gap: 10 }, check: { width: 23, height: 23, borderRadius: 6, borderWidth: 1.5, borderColor: colors.border.default, alignItems: 'center', justifyContent: 'center' }, checkOn: { backgroundColor: colors.primary, borderColor: colors.primary }, memberName: { flex: 1, ...typography.styles.body, fontFamily: fontFamily.medium, fontSize: 14, color: colors.text.primary }, memberStatus: { ...typography.styles.caption, fontFamily: fontFamily.medium, fontSize: 12, color: '#15803D' }, absent: { color: colors.text.secondary }, summary: { borderWidth: 1, borderColor: '#BFDBFE', borderRadius: radius.lg, backgroundColor: '#F0F7FF', padding: 14, marginTop: 17 }, summaryLabel: { ...typography.styles.caption, fontFamily: fontFamily.bold, fontSize: 10, letterSpacing: .45, color: colors.primary }, summaryValue: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 15, lineHeight: 21, color: colors.text.primary, marginTop: 3 }, summaryMembers: { ...typography.styles.caption, fontFamily: fontFamily.medium, fontSize: 12, color: '#15803D', marginTop: 7 }, submit: { marginTop: 17 }, success: { alignItems: 'center', paddingTop: 65 }, successIcon: { width: 76, height: 76, borderRadius: 38, backgroundColor: '#DCFCE7', alignItems: 'center', justifyContent: 'center' }, successTitle: { ...typography.styles.title, fontFamily: fontFamily.bold, fontSize: 22, lineHeight: 29, color: colors.text.primary, textAlign: 'center', marginTop: 20 }, successText: { ...typography.styles.body, fontSize: 14, lineHeight: 21, color: colors.text.secondary, textAlign: 'center', marginTop: 8 }, done: { alignSelf: 'stretch', marginTop: 28 }, pressed: { opacity: .76 },
+function Info({ label, value, last = false }: { label: string; value: string; last?: boolean }) {
+  return <View style={[styles.infoRow, !last && styles.divider]}><Text style={styles.infoLabel}>{label}</Text><Text style={styles.infoValue}>{value}</Text></View>;
+}
+
+function Notice({ text }: { text: string }) {
+  return <View style={styles.notice}><Ionicons name="alert-circle-outline" size={18} color="#B91C1C" /><Text style={styles.noticeText}>{text}</Text></View>;
+}
+
+const styles = StyleSheet.create({
+  content: { paddingHorizontal: 18, paddingTop: spacing.lg, paddingBottom: 116 },
+  inner: { width: '100%', maxWidth: 560, alignSelf: 'center' },
+  title: { ...typography.styles.title, fontFamily: fontFamily.bold, fontSize: 25, lineHeight: 32, color: colors.text.primary },
+  subtitle: { ...typography.styles.body, color: colors.text.secondary, fontSize: 14, lineHeight: 21, marginTop: 5, marginBottom: 19 },
+  list: { gap: 11 },
+  centerCard: { flexDirection: 'row', alignItems: 'center', minHeight: 104, padding: 14, borderWidth: 1, borderColor: colors.border.default, borderRadius: radius.lg, backgroundColor: colors.surface.default },
+  centerIcon: { width: 43, height: 43, borderRadius: 22, backgroundColor: '#EAF3FF', justifyContent: 'center', alignItems: 'center', marginRight: 12 },
+  centerCopy: { flex: 1, minWidth: 0 },
+  centerName: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 16, lineHeight: 22, color: colors.text.primary },
+  centerAddress: { ...typography.styles.body, fontSize: 13, lineHeight: 18, color: colors.text.secondary, marginTop: 2 },
+  capacity: { ...typography.styles.caption, fontFamily: fontFamily.medium, fontSize: 12, lineHeight: 17, color: '#15803D', marginTop: 6 },
+  activeCenter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderWidth: 1, borderColor: '#BFDBFE', borderRadius: radius.md, backgroundColor: '#F0F7FF', paddingLeft: 13, paddingVertical: 10, marginBottom: 20 },
+  eyebrow: { ...typography.styles.caption, fontFamily: fontFamily.bold, fontSize: 10, lineHeight: 14, letterSpacing: .6, color: colors.primary },
+  activeCenterName: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 14, lineHeight: 20, color: colors.text.primary, marginTop: 2 },
+  change: { minHeight: 36, paddingHorizontal: 12, marginRight: 3 },
+  changeText: { fontFamily: fontFamily.semibold, fontSize: 13 },
+  scannerCard: { alignItems: 'center', borderWidth: 1, borderColor: colors.border.default, borderRadius: radius.lg, backgroundColor: colors.surface.default, padding: spacing.lg },
+  scannerTitle: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 16, color: colors.text.primary, marginTop: 10, marginBottom: 12 },
+  input: { alignSelf: 'stretch', height: 48, borderWidth: 1, borderColor: colors.border.default, backgroundColor: colors.surface.elevated, borderRadius: radius.md, paddingHorizontal: 12, ...typography.styles.body, color: colors.text.primary },
+  find: { marginTop: 13 },
+  notice: { flexDirection: 'row', alignItems: 'center', gap: 7, borderWidth: 1, borderColor: '#FECACA', backgroundColor: '#FEF2F2', borderRadius: radius.md, padding: 10, marginTop: 12 },
+  noticeText: { flex: 1, ...typography.styles.body, fontFamily: fontFamily.medium, fontSize: 13, color: '#B91C1C' },
+  back: { alignSelf: 'flex-start', minHeight: 38, paddingHorizontal: 0, marginBottom: 7 },
+  infoCard: { paddingHorizontal: 14, borderWidth: 1, borderColor: colors.border.default, borderRadius: radius.lg, backgroundColor: colors.surface.default, marginTop: 14 },
+  infoRow: { paddingVertical: 11 },
+  divider: { borderBottomWidth: 1, borderBottomColor: colors.border.default },
+  infoLabel: { ...typography.styles.caption, fontFamily: fontFamily.bold, fontSize: 10, letterSpacing: .4, color: colors.text.secondary, textTransform: 'uppercase' },
+  infoValue: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 14, lineHeight: 20, color: colors.text.primary, marginTop: 3 },
+  sectionTitle: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 17, color: colors.text.primary, marginTop: 22 },
+  memberRow: { minHeight: 57, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  check: { width: 23, height: 23, borderRadius: 6, borderWidth: 1.5, borderColor: colors.border.default, alignItems: 'center', justifyContent: 'center' },
+  checkOn: { backgroundColor: colors.primary, borderColor: colors.primary },
+  memberName: { flex: 1, ...typography.styles.body, fontFamily: fontFamily.medium, fontSize: 14, color: colors.text.primary },
+  memberRelation: { ...typography.styles.caption, fontFamily: fontFamily.medium, fontSize: 12, color: colors.text.secondary },
+  emptyText: { ...typography.styles.body, color: colors.text.secondary, paddingVertical: 18, textAlign: 'center' },
+  submit: { marginTop: 17 },
+  success: { alignItems: 'center', paddingTop: 65 },
+  successIcon: { width: 76, height: 76, borderRadius: 38, backgroundColor: '#DCFCE7', alignItems: 'center', justifyContent: 'center' },
+  successTitle: { ...typography.styles.title, fontFamily: fontFamily.bold, fontSize: 22, lineHeight: 29, color: colors.text.primary, textAlign: 'center', marginTop: 20 },
+  successText: { ...typography.styles.body, fontSize: 14, lineHeight: 21, color: colors.text.secondary, textAlign: 'center', marginTop: 8 },
+  pressed: { opacity: .76 },
 });

@@ -1,24 +1,95 @@
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { collection, onSnapshot, orderBy, query } from 'firebase/firestore';
+
+import { db } from '@/services/firebase';
+import { timestampText } from '@/services/firestoreMappers';
 
 export type OfficialAlertPriority = 'Critical' | 'High' | 'Normal';
 export type OfficialAlertCategory = 'Flood Warning' | 'Evacuation Notice' | 'Road Advisory' | 'Weather Advisory' | 'General Announcement' | 'Operations';
-export type OfficialAlert = { id: string; category: OfficialAlertCategory; priority: OfficialAlertPriority; title: string; description: string; message: string; date: string; timeAgo: string; issuedBy: string; isRead: boolean };
+export type OfficialAlert = {
+  id: string;
+  category: OfficialAlertCategory;
+  priority: OfficialAlertPriority;
+  title: string;
+  description: string;
+  message: string;
+  date: string;
+  timeAgo: string;
+  issuedBy: string;
+  isRead: boolean;
+};
 
-const initialAlerts: OfficialAlert[] = [
-  { id: 'evacuation-notice', category: 'Evacuation Notice', priority: 'Critical', title: 'Evacuation notice for riverbank areas', description: 'Residents near the riverbanks are advised to evacuate.', message: 'Residents in flood-prone areas near the riverbanks are advised to proceed to the nearest designated evacuation center and follow instructions from barangay officials.', date: 'August 27, 2026 · 5:00 AM', timeAgo: '5 hours ago', issuedBy: 'MDRRMO', isRead: false },
-  { id: 'flood-warning', category: 'Flood Warning', priority: 'High', title: 'Flooding possible in low-lying areas', description: 'Heavy rainfall may cause flooding in low-lying areas.', message: 'Heavy rainfall may cause flooding in low-lying areas. Monitor local conditions, share verified updates, and assist residents who may need evacuation support.', date: 'August 27, 2026 · 8:00 AM', timeAgo: '2 hours ago', issuedBy: 'MDRRMO', isRead: false },
-  { id: 'road-advisory', category: 'Road Advisory', priority: 'Normal', title: 'San Vicente Road temporarily closed', description: 'Temporary road closure reported along San Vicente Road.', message: 'A temporary road closure has been reported along San Vicente Road while clearing operations are underway. Use alternate routes until a further advisory is issued.', date: 'August 26, 2026 · 4:30 PM', timeAgo: 'Yesterday', issuedBy: 'LGU', isRead: true },
-  { id: 'weather-advisory', category: 'Weather Advisory', priority: 'High', title: 'Moderate to heavy rainfall expected', description: 'Moderate to heavy rainfall is expected.', message: 'Moderate to heavy rainfall is expected in the area. Barangay officials are advised to monitor local conditions and coordinate with emergency responders when needed.', date: 'August 26, 2026 · 2:00 PM', timeAgo: 'Yesterday', issuedBy: 'PAGASA', isRead: true },
-  { id: 'general-announcement', category: 'General Announcement', priority: 'Normal', title: 'Continue monitoring local conditions', description: 'Officials are reminded to report significant changes.', message: 'Barangay officials are reminded to monitor local conditions and report significant changes through the established reporting channels.', date: 'August 25, 2026 · 9:00 AM', timeAgo: '2 days ago', issuedBy: 'LGU', isRead: true },
-];
+type Value = {
+  alerts: OfficialAlert[];
+  unreadCount: number;
+  getAlert: (id: string) => OfficialAlert | undefined;
+  markAsRead: (id: string) => void;
+};
 
-type Value = { alerts: OfficialAlert[]; unreadCount: number; getAlert: (id: string) => OfficialAlert | undefined; markAsRead: (id: string) => void };
 const Context = createContext<Value | undefined>(undefined);
 
 export function OfficialAlertsProvider({ children }: { children: ReactNode }) {
-  const [alerts, setAlerts] = useState(initialAlerts);
-  const value = useMemo(() => ({ alerts, unreadCount: alerts.filter((alert) => !alert.isRead).length, getAlert: (id: string) => alerts.find((alert) => alert.id === id), markAsRead: (id: string) => setAlerts((current) => current.map((alert) => alert.id === id ? { ...alert, isRead: true } : alert)) }), [alerts]);
+  const [alerts, setAlerts] = useState<OfficialAlert[]>([]);
+  const [readIds, setReadIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    const alertsQuery = query(collection(db, 'alerts'), orderBy('createdAt', 'desc'));
+    return onSnapshot(alertsQuery, (snapshot) => {
+      setAlerts(snapshot.docs.map((item) => alertFromDoc(item.id, item.data(), readIds.includes(item.id))));
+    }, (error) => {
+      console.error('Official alerts sync failed:', error);
+      setAlerts([]);
+    });
+  }, [readIds]);
+
+  const value = useMemo(() => ({
+    alerts,
+    unreadCount: alerts.filter((alert) => !alert.isRead).length,
+    getAlert: (id: string) => alerts.find((alert) => alert.id === id),
+    markAsRead: (id: string) => setReadIds((current) => current.includes(id) ? current : [...current, id]),
+  }), [alerts]);
+
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 
-export function useOfficialAlerts() { const context = useContext(Context); if (!context) throw new Error('useOfficialAlerts must be used within OfficialAlertsProvider'); return context; }
+export function useOfficialAlerts() {
+  const context = useContext(Context);
+  if (!context) throw new Error('useOfficialAlerts must be used within OfficialAlertsProvider');
+  return context;
+}
+
+function alertFromDoc(id: string, data: any, isRead: boolean): OfficialAlert {
+  const title = String(data.title ?? data.alertType ?? 'Flood alert');
+  const message = String(data.message ?? data.description ?? 'No details provided.');
+  const status = String(data.status ?? '').toLowerCase();
+
+  return {
+    id,
+    category: categoryFromData(data),
+    priority: priorityFromData(data),
+    title,
+    description: message,
+    message,
+    date: status === 'draft' ? 'Draft' : timestampText(data.publishedAt ?? data.createdAt, 'Recently'),
+    timeAgo: timestampText(data.createdAt ?? data.updatedAt, 'Recently'),
+    issuedBy: String(data.source ?? data.issuedBy ?? (String(data.createdBy ?? '').includes('lgu') ? 'LGU' : 'MDRRMO')),
+    isRead,
+  };
+}
+
+function priorityFromData(data: any): OfficialAlertPriority {
+  const raw = String(data.priority ?? data.severityLevel ?? data.severity ?? '').toLowerCase();
+  if (raw.includes('critical')) return 'Critical';
+  if (raw.includes('high') || raw.includes('severe')) return 'High';
+  return 'Normal';
+}
+
+function categoryFromData(data: any): OfficialAlertCategory {
+  const raw = String(data.category ?? data.alertType ?? data.type ?? '').toLowerCase();
+  if (raw.includes('evac')) return 'Evacuation Notice';
+  if (raw.includes('road')) return 'Road Advisory';
+  if (raw.includes('weather') || raw.includes('rain')) return 'Weather Advisory';
+  if (raw.includes('flood')) return 'Flood Warning';
+  if (raw.includes('operation')) return 'Operations';
+  return 'General Announcement';
+}
