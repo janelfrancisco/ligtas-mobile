@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { BaseCard } from '@/components/cards/BaseCard';
@@ -7,13 +7,10 @@ import { BarangayOfficialHeader } from '@/components/layout/BarangayOfficialHead
 import { ScreenContainer } from '@/components/layout/ScreenContainer';
 import { useOfficialReports } from '@/contexts/OfficialReportsContext';
 import { useEvacuationCheckins } from '@/contexts/EvacuationCheckinsContext';
+import { useOfficialAlerts } from '@/contexts/OfficialAlertsContext';
 import { colors, fontFamily, radius, spacing, typography } from '@/theme';
 
 const dashboardData = {
-  priorityFeed: [
-    { id: 'evacuation', category: 'EVACUATION NOTICE', message: 'Mandatory evacuation for all residents near the riverbanks. Proceed to San Roque National High School.', time: '3 days ago', icon: 'megaphone-outline' as const, pinned: true },
-    { id: 'flood', category: 'FLOOD ALERT', message: 'Heavy to intense rainfall is expected within the next 3 hours. Possible flooding in low-lying areas.', time: '3 days ago', icon: 'water-outline' as const, pinned: false },
-  ],
   recentActivity: [
     { id: 'macarthur', location: 'MacArthur Highway near Jolibee', time: 'Verified 15 mins ago' },
     { id: 'san-vicente', location: 'San Vicente Barangay Hall', time: 'Verified 1 hour ago' },
@@ -26,6 +23,7 @@ export default function OfficialDashboard() {
   const router = useRouter();
   const { pendingCount, verifiedTodayCount } = useOfficialReports();
   const { checkinsToday } = useEvacuationCheckins();
+  const { alerts } = useOfficialAlerts();
   const goTo = (route: Route) => router.push(route);
   const summary = [
     { label: 'Pending Reports', value: pendingCount, icon: 'document-text-outline' as const, route: '/official/reports' as const },
@@ -49,7 +47,7 @@ export default function OfficialDashboard() {
 
         <SectionTitle title="Priority Feed" />
         <View style={styles.feedList}>
-          {dashboardData.priorityFeed.map((item) => <Pressable key={item.id} accessibilityRole="button" style={({ pressed }) => [styles.feedCard, item.pinned && styles.pinnedFeedCard, pressed && styles.pressed]} onPress={() => goTo('/official/alerts')}><View style={[styles.feedIcon, item.pinned && styles.pinnedFeedIcon]}><Ionicons name={item.icon} size={20} color={item.pinned ? '#B45309' : colors.primary} /></View><View style={styles.feedCopy}><View style={styles.feedLabelRow}><Text style={[styles.feedCategory, item.pinned && styles.pinnedFeedCategory]}>{item.category}</Text>{item.pinned ? <View style={styles.pinnedBadge}><Ionicons name="pin" size={10} color="#92400E" /><Text style={styles.pinnedText}>Pinned</Text></View> : null}</View><Text style={styles.feedMessage}>{item.message}</Text><Text style={styles.feedTime}>{item.time}</Text></View></Pressable>)}
+          {alerts.slice(0, 2).map((item) => <Pressable key={item.id} accessibilityRole="button" style={({ pressed }) => [styles.feedCard, item.priority === 'Critical' && styles.pinnedFeedCard, pressed && styles.pressed]} onPress={() => router.push(`/official/alert-details?alertId=${item.id}` as Href)}><View style={[styles.feedIcon, item.priority === 'Critical' && styles.pinnedFeedIcon]}><Ionicons name={item.priority === 'Critical' ? 'megaphone-outline' : 'water-outline'} size={20} color={item.priority === 'Critical' ? '#B45309' : colors.primary} /></View><View style={styles.feedCopy}><View style={styles.feedLabelRow}><Text style={[styles.feedCategory, item.priority === 'Critical' && styles.pinnedFeedCategory]}>{item.category.toUpperCase()}</Text>{item.priority === 'Critical' ? <View style={styles.pinnedBadge}><Ionicons name="pin" size={10} color="#92400E" /><Text style={styles.pinnedText}>Critical</Text></View> : null}</View><Text style={styles.feedMessage}>{item.description}</Text><Text style={styles.feedTime}>{item.timeAgo}</Text></View></Pressable>)}
         </View>
 
         <SectionTitle title="Quick Actions" />
