@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { EvacuationCenterStatus } from '@/components/map/EvacuationCenterCard';
 import type { RoadStatus } from '@/components/map/RoadCard';
 import { colors, fontFamily, radius, spacing, typography } from '@/theme';
+import { roadStatusColors } from './mapStatusColors';
 
 type StatusBadgeProps = { status: EvacuationCenterStatus | RoadStatus };
 
@@ -10,10 +11,9 @@ const appearance: Record<EvacuationCenterStatus | RoadStatus, { background: stri
   OPEN: { background: '#EAF9EF', text: colors.success },
   FULL: { background: '#FDEEEE', text: colors.danger },
   CLOSED: { background: '#F3F4F6', text: colors.text.secondary },
-  PASSABLE: { background: '#EAF9EF', text: colors.success },
-  LIMITED: { background: '#FFF4E5', text: '#D97706' },
-  'NOT PASSABLE': { background: '#FDEEEE', text: colors.danger },
-  FLOODED: { background: '#EAF3FF', text: colors.primary },
+  PASSABLE: { background: '#EAF9EF', text: roadStatusColors.PASSABLE },
+  LIMITED: { background: '#FFF4E5', text: roadStatusColors.LIMITED },
+  'NOT PASSABLE': { background: '#FDEEEE', text: roadStatusColors['NOT PASSABLE'] },
 };
 
 export function StatusBadge({ status }: StatusBadgeProps) {

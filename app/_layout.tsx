@@ -8,6 +8,8 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { NotificationsProvider } from '@/contexts/NotificationsContext';
 import { EmergencyModeProvider } from '@/contexts/EmergencyModeContext';
 import { OfficialReportsProvider } from '@/contexts/OfficialReportsContext';
+import { EvacuationCheckinsProvider } from '@/contexts/EvacuationCheckinsContext';
+import { OfficialAlertsProvider } from '@/contexts/OfficialAlertsContext';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
@@ -31,10 +33,14 @@ export default function RootLayout() {
       <EmergencyModeProvider>
       <NotificationsProvider>
       <OfficialReportsProvider>
+      <OfficialAlertsProvider>
+      <EvacuationCheckinsProvider>
         <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
           <Stack screenOptions={{ headerShown: false }} />
           <StatusBar style="auto" />
         </ThemeProvider>
+      </EvacuationCheckinsProvider>
+      </OfficialAlertsProvider>
       </OfficialReportsProvider>
       </NotificationsProvider>
       </EmergencyModeProvider>

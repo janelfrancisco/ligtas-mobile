@@ -12,9 +12,10 @@ export default function OfficialLayout() {
     <Tabs.Screen name="dashboard" options={{ title: 'Home', tabBarIcon: ({ color, size }) => <Ionicons name="home" color={color} size={size} /> }} />
     <Tabs.Screen name="reports" options={{ title: 'Reports', tabBarIcon: ({ color, size }) => <Ionicons name="document-text" color={color} size={size} /> }} />
     <Tabs.Screen name="qr-scan" options={{ title: 'QR Scan', tabBarIcon: ({ color, size }) => <Ionicons name="qr-code" color={color} size={size} /> }} />
+    <Tabs.Screen name="evacuation" options={{ title: 'Evacuation', tabBarIcon: ({ color, size }) => <Ionicons name="home" color={color} size={size} /> }} />
     <Tabs.Screen name="alerts" options={{ title: 'Alerts', tabBarIcon: ({ color, size }) => <Ionicons name="notifications" color={color} size={size} /> }} />
+    <Tabs.Screen name="alert-details" options={{ href: null }} />
     <Tabs.Screen name="submit-report" options={{ href: null }} />
-    <Tabs.Screen name="evacuation" options={{ href: null }} />
     <Tabs.Screen name="profile" options={{ href: null }} />
   </Tabs>;
 }

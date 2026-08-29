@@ -10,6 +10,7 @@ import { MapBottomSheet } from '@/components/map/MapBottomSheet';
 import { MapDetailBottomSheet } from '@/components/map/MapDetailBottomSheet';
 import { MapLegend } from '@/components/map/MapLegend';
 import { MapSegmentControl, type MapTab } from '@/components/map/MapSegmentControl';
+import { evacuationCenterColor, roadStatusColors } from '@/components/map/mapStatusColors';
 import { RoadCard, type Road } from '@/components/map/RoadCard';
 import { RoadDetails } from '@/components/map/RoadDetails';
 import { AppHeader } from '@/components/layout/AppHeader';

@@ -3,6 +3,7 @@ import { Tabs } from 'expo-router';
 import { StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AnimatedTabBarButton } from '@/components/navigation/AnimatedTabBarButton';
 import { colors, fontFamily, spacing } from '@/theme';
 
 export default function TabsLayout() {
@@ -29,6 +30,7 @@ export default function TabsLayout() {
         options={{
           title: 'Home',
           tabBarIcon: ({ color, size }) => <Ionicons name="home" size={size} color={color} />,
+          tabBarButton: (props) => <AnimatedTabBarButton {...props} icon="home" label="Home" routeName="home" />,
         }}
       />
       <Tabs.Screen
@@ -36,6 +38,7 @@ export default function TabsLayout() {
         options={{
           title: 'Map',
           tabBarIcon: ({ color, size }) => <Ionicons name="map" size={size} color={color} />,
+          tabBarButton: (props) => <AnimatedTabBarButton {...props} icon="map" label="Map" routeName="map" />,
         }}
       />
       <Tabs.Screen
@@ -43,6 +46,7 @@ export default function TabsLayout() {
         options={{
           title: 'Alerts',
           tabBarIcon: ({ color, size }) => <Ionicons name="notifications" size={size} color={color} />,
+          tabBarButton: (props) => <AnimatedTabBarButton {...props} icon="notifications" label="Alerts" routeName="alerts" />,
         }}
       />
       <Tabs.Screen
@@ -50,6 +54,7 @@ export default function TabsLayout() {
         options={{
           title: 'Reports',
           tabBarIcon: ({ color, size }) => <Ionicons name="document-text" size={size} color={color} />,
+          tabBarButton: (props) => <AnimatedTabBarButton {...props} icon="document-text" label="Reports" routeName="reports" />,
         }}
       />
       <Tabs.Screen
@@ -57,6 +62,7 @@ export default function TabsLayout() {
         options={{
           title: 'Prepared',
           tabBarIcon: ({ color, size }) => <Ionicons name="shield-checkmark" size={size} color={color} />,
+          tabBarButton: (props) => <AnimatedTabBarButton {...props} icon="shield-checkmark" label="Prepared" routeName="preparedness" />,
         }}
       />
       <Tabs.Screen name="household" options={{ href: null }} />

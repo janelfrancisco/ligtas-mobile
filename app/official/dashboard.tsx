@@ -1,35 +1,31 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { BaseCard } from '@/components/cards/BaseCard';
 import { BarangayOfficialHeader } from '@/components/layout/BarangayOfficialHeader';
 import { ScreenContainer } from '@/components/layout/ScreenContainer';
 import { useOfficialReports } from '@/contexts/OfficialReportsContext';
+import { useEvacuationCheckins } from '@/contexts/EvacuationCheckinsContext';
+import { useOfficialAlerts } from '@/contexts/OfficialAlertsContext';
 import { colors, fontFamily, radius, spacing, typography } from '@/theme';
 
-const dashboardData = {
-  priorityFeed: [
-    { id: 'evacuation', category: 'EVACUATION NOTICE', message: 'Mandatory evacuation for all residents near the riverbanks. Proceed to San Roque National High School.', time: '3 days ago', icon: 'megaphone-outline' as const, pinned: true },
-    { id: 'flood', category: 'FLOOD ALERT', message: 'Heavy to intense rainfall is expected within the next 3 hours. Possible flooding in low-lying areas.', time: '3 days ago', icon: 'water-outline' as const, pinned: false },
-  ],
-  recentActivity: [
-    { id: 'macarthur', location: 'MacArthur Highway near Jolibee', time: 'Verified 15 mins ago' },
-    { id: 'san-vicente', location: 'San Vicente Barangay Hall', time: 'Verified 1 hour ago' },
-  ],
-};
-
-type Route = '/official/reports' | '/official/submit-report' | '/official/qr-scan' | '/official/alerts';
+type Route = '/official/reports' | '/official/submit-report' | '/official/qr-scan' | '/official/alerts' | '/official/evacuation';
 
 export default function OfficialDashboard() {
   const router = useRouter();
-  const { pendingCount, verifiedTodayCount } = useOfficialReports();
+  const { reports, pendingCount, verifiedTodayCount } = useOfficialReports();
+  const { checkinsToday } = useEvacuationCheckins();
+  const { alerts } = useOfficialAlerts();
   const goTo = (route: Route) => router.push(route);
   const summary = [
     { label: 'Pending Reports', value: pendingCount, icon: 'document-text-outline' as const, route: '/official/reports' as const },
     { label: 'Verified Today', value: verifiedTodayCount, icon: 'checkmark-circle-outline' as const, route: '/official/reports' as const },
-    { label: 'Check-ins Today', value: 0, icon: 'qr-code-outline' as const, route: '/official/qr-scan' as const },
+    { label: 'Check-ins Today', value: checkinsToday, icon: 'qr-code-outline' as const, route: '/official/evacuation' as const },
   ];
+  const recentActivity = reports
+    .filter((report) => report.status !== 'Pending')
+    .slice(0, 3);
 
   return (
     <ScreenContainer
@@ -47,18 +43,19 @@ export default function OfficialDashboard() {
 
         <SectionTitle title="Priority Feed" />
         <View style={styles.feedList}>
-          {dashboardData.priorityFeed.map((item) => <Pressable key={item.id} accessibilityRole="button" style={({ pressed }) => [styles.feedCard, item.pinned && styles.pinnedFeedCard, pressed && styles.pressed]} onPress={() => goTo('/official/alerts')}><View style={[styles.feedIcon, item.pinned && styles.pinnedFeedIcon]}><Ionicons name={item.icon} size={20} color={item.pinned ? '#B45309' : colors.primary} /></View><View style={styles.feedCopy}><View style={styles.feedLabelRow}><Text style={[styles.feedCategory, item.pinned && styles.pinnedFeedCategory]}>{item.category}</Text>{item.pinned ? <View style={styles.pinnedBadge}><Ionicons name="pin" size={10} color="#92400E" /><Text style={styles.pinnedText}>Pinned</Text></View> : null}</View><Text style={styles.feedMessage}>{item.message}</Text><Text style={styles.feedTime}>{item.time}</Text></View></Pressable>)}
+          {alerts.slice(0, 2).map((item) => <Pressable key={item.id} accessibilityRole="button" style={({ pressed }) => [styles.feedCard, item.priority === 'Critical' && styles.pinnedFeedCard, pressed && styles.pressed]} onPress={() => router.push(`/official/alert-details?alertId=${item.id}` as Href)}><View style={[styles.feedIcon, item.priority === 'Critical' && styles.pinnedFeedIcon]}><Ionicons name={item.priority === 'Critical' ? 'megaphone-outline' : 'water-outline'} size={20} color={item.priority === 'Critical' ? '#B45309' : colors.primary} /></View><View style={styles.feedCopy}><View style={styles.feedLabelRow}><Text style={[styles.feedCategory, item.priority === 'Critical' && styles.pinnedFeedCategory]}>{item.category.toUpperCase()}</Text>{item.priority === 'Critical' ? <View style={styles.pinnedBadge}><Ionicons name="pin" size={10} color="#92400E" /><Text style={styles.pinnedText}>Critical</Text></View> : null}</View><Text style={styles.feedMessage}>{item.description}</Text><Text style={styles.feedTime}>{item.timeAgo}</Text></View></Pressable>)}
         </View>
 
         <SectionTitle title="Quick Actions" />
         <View style={styles.actionsRow}>
           <QuickAction label="Verify Reports" icon="checkmark-done-outline" onPress={() => goTo('/official/reports')} />
           <QuickAction label="Submit Report" icon="create-outline" onPress={() => goTo('/official/submit-report')} />
+          <QuickAction label="Evac Monitor" icon="home-outline" onPress={() => goTo('/official/evacuation')} />
         </View>
 
         <SectionTitle title="Recent Activity" />
         <BaseCard style={styles.activityCard}>
-          {dashboardData.recentActivity.map((item, index) => <Pressable key={item.id} accessibilityRole="button" style={({ pressed }) => [styles.activityRow, index > 0 && styles.rowDivider, pressed && styles.pressed]} onPress={() => goTo('/official/reports')}><View style={styles.activityIcon}><Ionicons name="checkmark-circle-outline" size={19} color="#15803D" /></View><View style={styles.activityCopy}><Text style={styles.activityType}>REPORT VERIFIED</Text><Text style={styles.activityLocation}>{item.location}</Text><Text style={styles.activityTime}>{item.time}</Text></View><Ionicons name="chevron-forward" size={17} color={colors.text.secondary} /></Pressable>)}
+          {recentActivity.length ? recentActivity.map((item, index) => <Pressable key={item.id} accessibilityRole="button" style={({ pressed }) => [styles.activityRow, index > 0 && styles.rowDivider, pressed && styles.pressed]} onPress={() => goTo('/official/reports')}><View style={styles.activityIcon}><Ionicons name={item.status === 'Verified' ? 'checkmark-circle-outline' : 'close-circle-outline'} size={19} color={item.status === 'Verified' ? '#15803D' : colors.danger} /></View><View style={styles.activityCopy}><Text style={styles.activityType}>REPORT {item.status.toUpperCase()}</Text><Text style={styles.activityLocation}>{item.location}</Text><Text style={styles.activityTime}>{item.verifiedAt ?? item.submittedAt}</Text></View><Ionicons name="chevron-forward" size={17} color={colors.text.secondary} /></Pressable>) : <View style={styles.emptyActivity}><Text style={styles.emptyActivityText}>No verified or rejected reports yet.</Text></View>}
         </BaseCard>
       </View>
     </ScreenContainer>
@@ -104,6 +101,8 @@ const styles = StyleSheet.create({
   activityType: { ...typography.styles.caption, fontFamily: fontFamily.bold, fontSize: 10, lineHeight: 14, letterSpacing: 0.4, color: '#15803D' },
   activityLocation: { ...typography.styles.body, fontFamily: fontFamily.medium, fontSize: 13, lineHeight: 18, color: colors.text.primary, marginTop: 1 },
   activityTime: { ...typography.styles.caption, fontSize: 12, lineHeight: 16, color: colors.text.secondary, marginTop: 2 },
+  emptyActivity: { minHeight: 72, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.md },
+  emptyActivityText: { ...typography.styles.body, fontSize: 14, lineHeight: 20, color: colors.text.secondary, textAlign: 'center' },
   rowDivider: { borderTopWidth: 1, borderTopColor: colors.border.default },
   qrFab: { flexDirection: 'row', alignItems: 'center', gap: 7, marginRight: 18, marginBottom: 16, paddingHorizontal: 17, height: 52, borderRadius: radius.full, backgroundColor: colors.primary, shadowColor: '#0F172A', shadowOpacity: 0.2, shadowOffset: { width: 0, height: 5 }, shadowRadius: 8, elevation: 6 },
   qrFabText: { ...typography.styles.button, fontSize: 14, lineHeight: 20, color: colors.text.inverse },

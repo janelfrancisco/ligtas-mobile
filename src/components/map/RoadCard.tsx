@@ -1,8 +1,9 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors, fontFamily, radius, spacing, typography } from '@/theme';
+import { roadStatusColors, type RoadStatus } from './mapStatusColors';
 
-export type RoadStatus = 'PASSABLE' | 'LIMITED' | 'NOT PASSABLE' | 'FLOODED';
+export type { RoadStatus } from './mapStatusColors';
 
 export type Road = {
   id: string;
@@ -19,10 +20,9 @@ export type Road = {
 type RoadCardProps = Road & { onPress?: (road: Road) => void };
 
 const statusColors: Record<RoadStatus, { background: string; text: string }> = {
-  PASSABLE: { background: '#EAF9EF', text: colors.success },
-  LIMITED: { background: '#FFF4E5', text: '#D97706' },
-  'NOT PASSABLE': { background: '#FDEEEE', text: colors.danger },
-  FLOODED: { background: '#EAF3FF', text: colors.primary },
+  PASSABLE: { background: '#EAF9EF', text: roadStatusColors.PASSABLE },
+  LIMITED: { background: '#FFF4E5', text: roadStatusColors.LIMITED },
+  'NOT PASSABLE': { background: '#FDEEEE', text: roadStatusColors['NOT PASSABLE'] },
 };
 
 export function RoadCard({ id, name, description, status, reason, lastUpdated, location, latitude, longitude, path, onPress }: RoadCardProps) {

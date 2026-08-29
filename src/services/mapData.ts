@@ -31,7 +31,7 @@ function roadStatus(data: any): RoadStatus {
   const raw = String(data.status ?? data.roadStatus ?? data.condition ?? '').trim().toUpperCase();
   if (raw.includes('NOT') || raw.includes('CLOSED')) return 'NOT PASSABLE';
   if (raw.includes('LIMIT')) return 'LIMITED';
-  if (raw.includes('FLOOD')) return 'FLOODED';
+  if (raw.includes('FLOOD')) return 'LIMITED';
   return 'PASSABLE';
 }
 

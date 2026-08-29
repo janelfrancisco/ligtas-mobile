@@ -2,14 +2,13 @@ import { useRef, useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors, fontFamily, radius, shadows, spacing, typography } from '@/theme';
+import { evacuationCenterColor, roadStatusColors } from './mapStatusColors';
 
 const legendItems = [
-  { label: 'Passable', color: colors.success },
-  { label: 'Not Passable', color: colors.danger },
-  { label: 'Limited', color: colors.warning },
-  { label: 'Flooded road', color: colors.primary },
-  { label: 'Evac Center', color: colors.primary },
-  { label: 'Your location', color: colors.primary },
+  { label: 'Passable', color: roadStatusColors.PASSABLE },
+  { label: 'Limited', color: roadStatusColors.LIMITED },
+  { label: 'Not Passable', color: roadStatusColors['NOT PASSABLE'] },
+  { label: 'Evac Center', color: evacuationCenterColor },
 ] as const;
 
 /** A retractable map key that keeps the map unobstructed by default. */
