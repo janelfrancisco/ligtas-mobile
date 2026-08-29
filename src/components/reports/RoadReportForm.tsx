@@ -1,31 +1,72 @@
-import { useState } from 'react';
-import * as ImagePicker from 'expo-image-picker';
-import * as Location from 'expo-location';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import * as ImagePicker from "expo-image-picker";
+import * as Location from "expo-location";
+import { useState } from "react";
+import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
-import { PrimaryButton } from '@/components/buttons/PrimaryButton';
-import { UploadPhotoCard } from '@/components/reports/UploadPhotoCard';
-import type { RoadReportInput } from '@/services/reports';
-import { colors, fontFamily, radius, spacing, typography } from '@/theme';
+import { PrimaryButton } from "@/components/buttons/PrimaryButton";
+import { UploadPhotoCard } from "@/components/reports/UploadPhotoCard";
+import type { RoadReportInput } from "@/services/reports";
+import { colors, fontFamily, radius, spacing, typography } from "@/theme";
 
-type Props = { onBack: () => void; onSubmit: (payload: RoadReportInput) => void; submitting?: boolean };
-const statuses = ['Passable', 'Limited Access', 'Not Passable'];
-const floodLevels = ['None', 'Gutter Level', 'Gutter Deep', 'Knee Level', 'Above Knee Level'];
-const causes = ['Flooding', 'Fallen Tree', 'Debris', 'Other'];
-export function RoadReportForm({ onBack, onSubmit, submitting = false }: Props) {
-  const [status, setStatus] = useState(''); const [cause, setCause] = useState('');
-  const [floodingLevel, setFloodingLevel] = useState('');
-  const [location, setLocation] = useState('');
-  const [description, setDescription] = useState('');
+type Props = {
+  onBack: () => void;
+  onSubmit: (payload: RoadReportInput) => void;
+  submitting?: boolean;
+};
+const statuses = ["Passable", "Limited Access", "Not Passable"];
+const floodLevels = [
+  "None",
+  "Gutter Level",
+  "Gutter Deep",
+  "Knee Level",
+  "Above Knee Level",
+];
+const causes = ["Flooding", "Fallen Tree", "Debris", "Other"];
+export function RoadReportForm({
+  onBack,
+  onSubmit,
+  submitting = false,
+}: Props) {
+  const [status, setStatus] = useState("");
+  const [cause, setCause] = useState("");
+  const [floodingLevel, setFloodingLevel] = useState("");
+  const [location, setLocation] = useState("");
+  const [description, setDescription] = useState("");
   const [photoUri, setPhotoUri] = useState<string | null>(null);
-  const [reportPoint, setReportPoint] = useState<{ latitude: number; longitude: number } | null>(null);
-  const canSubmit = Boolean(status && floodingLevel && cause && location.trim() && description.trim());
+  const [reportPoint, setReportPoint] = useState<{
+    latitude: number;
+    longitude: number;
+  } | null>(null);
+  // ⚠️ TEMPORARY — para lang sa testing sa iba't ibang lokasyon sa Balagtas
+  // nang hindi kailangang pisikal na pumunta doon. TANGGALIN ITO bago
+  // i-submit/deploy ang final na app sa grupo/thesis panel.
+  const [testCoords, setTestCoords] = useState("");
+  const canSubmit = Boolean(
+    status && floodingLevel && cause && location.trim() && description.trim(),
+  );
 
   const captureLocation = async () => {
-    const permission = await Location.requestForegroundPermissionsAsync();
-    if (permission.status !== 'granted') return null;
+    // ⚠️ TEMPORARY: kung may laman ang testCoords field (format: "lat,lng"),
+    // gamitin ito sa halip na totoong GPS ng device.
+    if (testCoords.trim()) {
+      const parts = testCoords.split(",").map((value) => Number(value.trim()));
+      if (
+        parts.length === 2 &&
+        !Number.isNaN(parts[0]) &&
+        !Number.isNaN(parts[1])
+      ) {
+        const point = { latitude: parts[0], longitude: parts[1] };
+        setReportPoint(point);
+        return point;
+      }
+    }
 
-    const current = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+    const permission = await Location.requestForegroundPermissionsAsync();
+    if (permission.status !== "granted") return null;
+
+    const current = await Location.getCurrentPositionAsync({
+      accuracy: Location.Accuracy.Balanced,
+    });
     const point = {
       latitude: current.coords.latitude,
       longitude: current.coords.longitude,
@@ -39,7 +80,7 @@ export function RoadReportForm({ onBack, onSubmit, submitting = false }: Props) 
     if (!permission.granted) return;
 
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
+      mediaTypes: ["images"],
       quality: 0.82,
       allowsEditing: false,
     });
@@ -48,7 +89,7 @@ export function RoadReportForm({ onBack, onSubmit, submitting = false }: Props) 
   };
 
   const submit = async () => {
-    const point = reportPoint ?? await captureLocation();
+    const point = reportPoint ?? (await captureLocation());
     onSubmit({
       roadStatus: status,
       floodingLevel,
@@ -61,8 +102,191 @@ export function RoadReportForm({ onBack, onSubmit, submitting = false }: Props) 
     });
   };
 
-  return <View style={styles.form}><View style={styles.top}><Pressable onPress={onBack}><Text style={styles.back}>‹ Back</Text></Pressable><View style={styles.badge}><Text style={styles.badgeText}>ROAD UPDATE</Text></View></View><Choice label="Road Status" options={statuses} value={status} onChange={setStatus} /><Choice label="Flooding Level" options={floodLevels} value={floodingLevel} onChange={setFloodingLevel} /><Choice label="Cause" options={causes} value={cause} onChange={setCause} /><Field label="Location" placeholder="e.g. McArthur Highway to Guiguinto" value={location} onChangeText={setLocation} /><Field label="Description" placeholder="Describe what you see..." value={description} onChangeText={setDescription} multiline /><Text style={styles.label}>Photo (optional)</Text><UploadPhotoCard photoUri={photoUri} onPress={pickPhoto} /><PrimaryButton title={submitting ? 'Submitting...' : 'Submit Report'} onPress={submit} disabled={!canSubmit || submitting} style={styles.submit} textStyle={styles.submitText} /></View>;
+  return (
+    <View style={styles.form}>
+      <View style={styles.top}>
+        <Pressable onPress={onBack}>
+          <Text style={styles.back}>‹ Back</Text>
+        </Pressable>
+        <View style={styles.badge}>
+          <Text style={styles.badgeText}>ROAD UPDATE</Text>
+        </View>
+      </View>
+      <Choice
+        label="Road Status"
+        options={statuses}
+        value={status}
+        onChange={setStatus}
+      />
+      <Choice
+        label="Flooding Level"
+        options={floodLevels}
+        value={floodingLevel}
+        onChange={setFloodingLevel}
+      />
+      <Choice
+        label="Cause"
+        options={causes}
+        value={cause}
+        onChange={setCause}
+      />
+      <Field
+        label="Location"
+        placeholder="e.g. McArthur Highway to Guiguinto"
+        value={location}
+        onChangeText={setLocation}
+      />
+      <Field
+        label="Description"
+        placeholder="Describe what you see..."
+        value={description}
+        onChangeText={setDescription}
+        multiline
+      />
+      <Field
+        label="⚠️ TEST COORDINATES (dev only, tanggalin bago i-deploy) — format: lat,lng"
+        placeholder="e.g. 14.8203,120.9091"
+        value={testCoords}
+        onChangeText={setTestCoords}
+      />
+      <Text style={styles.label}>Photo (optional)</Text>
+      <UploadPhotoCard photoUri={photoUri} onPress={pickPhoto} />
+      <PrimaryButton
+        title={submitting ? "Submitting..." : "Submit Report"}
+        onPress={submit}
+        disabled={!canSubmit || submitting}
+        style={styles.submit}
+        textStyle={styles.submitText}
+      />
+    </View>
+  );
 }
-function Choice({ label, options, value, onChange }: { label: string; options: string[]; value: string; onChange: (value: string) => void }) { return <View><Text style={styles.label}>{label}</Text><View style={styles.options}>{options.map((item) => <Pressable key={item} onPress={() => onChange(item)} style={[styles.option, value === item && styles.selected]}><Text style={styles.optionText}>{item}</Text></Pressable>)}</View></View>; }
-function Field({ label, placeholder, value, onChangeText, multiline = false }: { label: string; placeholder: string; value: string; onChangeText: (value: string) => void; multiline?: boolean }) { return <View><Text style={styles.label}>{label}</Text><TextInput placeholder={placeholder} placeholderTextColor={colors.text.disabled} value={value} onChangeText={onChangeText} multiline={multiline} style={[styles.input, multiline && styles.textarea]} /></View>; }
-const styles = StyleSheet.create({ form: { gap: spacing.sm, paddingTop: spacing.lg }, top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.xs }, back: { ...typography.styles.button, fontSize: 15, lineHeight: 21, color: colors.primary }, badge: { backgroundColor: '#F97316', borderRadius: radius.full, paddingHorizontal: spacing.sm, paddingVertical: 5 }, badgeText: { ...typography.styles.caption, fontFamily: fontFamily.semibold, fontSize: 12, lineHeight: 16, color: colors.text.inverse }, label: { ...typography.styles.caption, fontFamily: fontFamily.semibold, fontSize: 14, lineHeight: 19, color: colors.text.primary, marginTop: spacing.xs }, options: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.xs }, option: { minHeight: 47, flexGrow: 1, paddingHorizontal: spacing.sm, borderWidth: 1, borderColor: '#D6E3FB', borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' }, selected: { borderColor: colors.primary, backgroundColor: '#EAF3FF' }, optionText: { ...typography.styles.caption, fontFamily: fontFamily.medium, fontSize: 13, lineHeight: 18, textAlign: 'center', color: colors.text.primary }, input: { height: 46, borderRadius: radius.md, backgroundColor: colors.surface.elevated, paddingHorizontal: spacing.sm, ...typography.styles.body, fontSize: 13, lineHeight: 18, color: colors.text.primary }, textarea: { height: 86, paddingTop: spacing.sm, textAlignVertical: 'top' }, submit: { marginTop: spacing.sm, minHeight: 50 }, submitText: { fontSize: 16, lineHeight: 22 } });
+function Choice({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: string[];
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <View>
+      <Text style={styles.label}>{label}</Text>
+      <View style={styles.options}>
+        {options.map((item) => (
+          <Pressable
+            key={item}
+            onPress={() => onChange(item)}
+            style={[styles.option, value === item && styles.selected]}
+          >
+            <Text style={styles.optionText}>{item}</Text>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+}
+function Field({
+  label,
+  placeholder,
+  value,
+  onChangeText,
+  multiline = false,
+}: {
+  label: string;
+  placeholder: string;
+  value: string;
+  onChangeText: (value: string) => void;
+  multiline?: boolean;
+}) {
+  return (
+    <View>
+      <Text style={styles.label}>{label}</Text>
+      <TextInput
+        placeholder={placeholder}
+        placeholderTextColor={colors.text.disabled}
+        value={value}
+        onChangeText={onChangeText}
+        multiline={multiline}
+        style={[styles.input, multiline && styles.textarea]}
+      />
+    </View>
+  );
+}
+const styles = StyleSheet.create({
+  form: { gap: spacing.sm, paddingTop: spacing.lg },
+  top: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: spacing.xs,
+  },
+  back: {
+    ...typography.styles.button,
+    fontSize: 15,
+    lineHeight: 21,
+    color: colors.primary,
+  },
+  badge: {
+    backgroundColor: "#F97316",
+    borderRadius: radius.full,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 5,
+  },
+  badgeText: {
+    ...typography.styles.caption,
+    fontFamily: fontFamily.semibold,
+    fontSize: 12,
+    lineHeight: 16,
+    color: colors.text.inverse,
+  },
+  label: {
+    ...typography.styles.caption,
+    fontFamily: fontFamily.semibold,
+    fontSize: 14,
+    lineHeight: 19,
+    color: colors.text.primary,
+    marginTop: spacing.xs,
+  },
+  options: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.sm,
+    marginTop: spacing.xs,
+  },
+  option: {
+    minHeight: 47,
+    flexGrow: 1,
+    paddingHorizontal: spacing.sm,
+    borderWidth: 1,
+    borderColor: "#D6E3FB",
+    borderRadius: radius.md,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  selected: { borderColor: colors.primary, backgroundColor: "#EAF3FF" },
+  optionText: {
+    ...typography.styles.caption,
+    fontFamily: fontFamily.medium,
+    fontSize: 13,
+    lineHeight: 18,
+    textAlign: "center",
+    color: colors.text.primary,
+  },
+  input: {
+    height: 46,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface.elevated,
+    paddingHorizontal: spacing.sm,
+    ...typography.styles.body,
+    fontSize: 13,
+    lineHeight: 18,
+    color: colors.text.primary,
+  },
+  textarea: { height: 86, paddingTop: spacing.sm, textAlignVertical: "top" },
+  submit: { marginTop: spacing.sm, minHeight: 50 },
+  submitText: { fontSize: 16, lineHeight: 22 },
+});

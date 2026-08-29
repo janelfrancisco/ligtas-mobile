@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import MapView, { Marker, Polyline, PROVIDER_GOOGLE, type LatLng } from 'react-native-maps';
+import MapView, { Marker, Polygon, Polyline, UrlTile, type LatLng } from 'react-native-maps';
 
 import { EvacuationCenterCard, type EvacuationCenter } from '@/components/map/EvacuationCenterCard';
 import { EvacuationCenterDetails } from '@/components/map/EvacuationCenterDetails';
@@ -14,6 +14,7 @@ import { RoadCard, type Road } from '@/components/map/RoadCard';
 import { RoadDetails } from '@/components/map/RoadDetails';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { BALAGTAS_LIMITS, BALAGTAS_REGION, clampToBalagtas } from '@/services/balagtasLocations';
+import { BALAGTAS_BOUNDARY, MASK_OUTER, getBalagtasRoadSegmentsPolygon } from '@/services/balagtasBoundary';
 import { watchEvacuationCenters, watchRoads } from '@/services/mapData';
 import { colors, fontFamily, shadows, spacing, typography } from '@/theme';
 
@@ -39,9 +40,9 @@ function roadColor(status: Road['status']) {
   return colors.primary;
 }
 
-function roadPath(road: Road): LatLng[] | null {
-  if (road.path?.length) return road.path.map(clampToBalagtas);
-  return null;
+function roadSegments(road: Road): LatLng[][] {
+  if (!road.path?.length) return [];
+  return getBalagtasRoadSegmentsPolygon(road.path);
 }
 
 export default function MapTabScreen() {
@@ -96,8 +97,8 @@ export default function MapTabScreen() {
   const roadMarkers = useMemo(() => roads.map((road, index) => ({
     road,
     coordinate: markerCoordinate(road, index),
-    path: roadPath(road),
-  })).filter((item) => item.path), [roads]);
+    segments: roadSegments(road),
+  })).filter((item) => item.segments.length > 0), [roads]);
 
   const centerMarkers = useMemo(() => evacuationCenters.map((center, index) => ({
     center,
@@ -117,7 +118,6 @@ export default function MapTabScreen() {
       <AppHeader />
       <View style={styles.map} accessibilityLabel="Live Balagtas map from Firestore records">
         <MapView
-          provider={PROVIDER_GOOGLE}
           style={StyleSheet.absoluteFill}
           region={region}
           minZoomLevel={13}
@@ -136,6 +136,26 @@ export default function MapTabScreen() {
           showsUserLocation={false}
           showsMyLocationButton
         >
+          {/* OpenStreetMap tiles — libre, walang kailangang API key, at ito
+              rin ang data source ng ating na-snap na road coordinates, kaya
+              tugma ang linya sa mapa. */}
+          <UrlTile
+            urlTemplate="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+            maximumZ={19}
+            flipY={false}
+          />
+          {/* Mask: tinatakpan ang LAHAT maliban sa tunay na hugis ng
+              Balagtas. Ang "coordinates" ay isang malaking parisukat na
+              sumasakop sa Gitnang Bulacan, at ang "holes" ay ang eksaktong
+              polygon ng Balagtas (kaya doon lang "may butas" — makikita
+              ang mapa sa loob lang ng hugis na iyon). */}
+          <Polygon
+            coordinates={MASK_OUTER}
+            holes={[BALAGTAS_BOUNDARY]}
+            fillColor="rgba(230, 232, 230, 0.94)"
+            strokeColor="rgba(37, 99, 235, 0.6)"
+            strokeWidth={2}
+          />
           {currentLocation ? (
             <Marker coordinate={currentLocation} title="You are here" description="Current device location">
               <View style={styles.currentMarker}>
@@ -143,10 +163,10 @@ export default function MapTabScreen() {
               </View>
             </Marker>
           ) : null}
-          {selectedTab === 'roads' ? roadMarkers.map(({ road, path }) => (
+          {selectedTab === 'roads' ? roadMarkers.flatMap(({ road, segments }) => segments.map((segment, segmentIndex) => (
             <Polyline
-              key={road.id}
-              coordinates={path ?? []}
+              key={`${road.id}-${segmentIndex}`}
+              coordinates={segment}
               strokeColor={roadColor(road.status)}
               strokeWidth={7}
               lineCap="round"
@@ -154,7 +174,7 @@ export default function MapTabScreen() {
               tappable
               onPress={() => showRoadDetails(road.id)}
             />
-          )) : null}
+          ))) : null}
           {selectedTab === 'evacuation-centers' ? centerMarkers.map(({ center, coordinate }) => (
             <Marker key={center.id} coordinate={coordinate} title={center.name} description={`${center.status} - ${center.occupancy}`} onPress={() => showCenterDetails(center.id)}>
               <View style={styles.evacMarker}>
