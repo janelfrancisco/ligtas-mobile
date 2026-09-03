@@ -1,16 +1,20 @@
+import type { LatLng } from "react-native-maps";
+
 export type RoadNetworkEntry = {
   id: string;
   name: string;
   coordinates: LatLng[];
 };
 
-// Buong road network ng Balagtas, Bulacan — 1,107 streets/roads,
-// kinuha mula sa OpenStreetMap via Overpass API (Aug 2026).
-// Kasama dito ang mga major highways HANGGANG sa subdivision streets.
+// Road network ng Balagtas, Bulacan — 618 streets/roads. Ang mga TOTOONG
+// pangalan mula sa OpenStreetMap ay hindi ginalaw. Ang mga WALANG pangalan
+// ay na-label gamit ang TUNAY na barangay boundary polygons (hindi lang
+// pinakamalapit na tuldok), kaya tama na ang barangay assignment kahit
+// malapit sa hangganan ng dalawang magkatabing barangay.
 export const ROAD_NETWORK: RoadNetworkEntry[] = [
   {
-    id: 'way/24578139',
-    name: 'Bantayan Street',
+    id: "way/24578139",
+    name: "Bantayan Street",
     coordinates: [
       { latitude: 14.817904, longitude: 120.905649 },
       { latitude: 14.817899, longitude: 120.905676 },
@@ -19,8 +23,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/29465140',
-    name: '',
+    id: "way/29465140",
+    name: "Daan sa Panginay (walang pangalan #1)",
     coordinates: [
       { latitude: 14.825948, longitude: 120.900006 },
       { latitude: 14.826155, longitude: 120.89975 },
@@ -34,8 +38,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/29465150',
-    name: 'L. Galvez Street',
+    id: "way/29465150",
+    name: "L. Galvez Street",
     coordinates: [
       { latitude: 14.81548, longitude: 120.906406 },
       { latitude: 14.815611, longitude: 120.906501 },
@@ -47,8 +51,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/29465164',
-    name: '',
+    id: "way/29465164",
+    name: "Daan sa San Juan (walang pangalan #1)",
     coordinates: [
       { latitude: 14.81048, longitude: 120.904694 },
       { latitude: 14.810604, longitude: 120.905433 },
@@ -79,8 +83,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/29478432',
-    name: '',
+    id: "way/29478432",
+    name: "Daan sa Dalig (walang pangalan #1)",
     coordinates: [
       { latitude: 14.828951, longitude: 120.920376 },
       { latitude: 14.831843, longitude: 120.920862 },
@@ -113,8 +117,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/29478444',
-    name: '',
+    id: "way/29478444",
+    name: "Daan (walang pangalan, hindi matukoy ang barangay)",
     coordinates: [
       { latitude: 14.860764, longitude: 120.905037 },
       { latitude: 14.859311, longitude: 120.902497 },
@@ -135,8 +139,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/30176893',
-    name: '',
+    id: "way/30176893",
+    name: "Daan sa Borol 1st (walang pangalan #1)",
     coordinates: [
       { latitude: 14.833073, longitude: 120.905025 },
       { latitude: 14.833052, longitude: 120.905069 },
@@ -198,8 +202,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/30176903',
-    name: 'Celia Street',
+    id: "way/30176903",
+    name: "Celia Street",
     coordinates: [
       { latitude: 14.817921, longitude: 120.894475 },
       { latitude: 14.817827, longitude: 120.8948 },
@@ -219,8 +223,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/30176932',
-    name: 'Florante Street',
+    id: "way/30176932",
+    name: "Florante Street",
     coordinates: [
       { latitude: 14.818555, longitude: 120.893534 },
       { latitude: 14.818186, longitude: 120.893533 },
@@ -275,16 +279,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/33048734',
-    name: 'Mariano Jose Street',
+    id: "way/33048734",
+    name: "Mariano Jose Street",
     coordinates: [
       { latitude: 14.816419, longitude: 120.909274 },
       { latitude: 14.816453, longitude: 120.909279 },
     ],
   },
   {
-    id: 'way/33049287',
-    name: 'G. Atienza Street',
+    id: "way/33049287",
+    name: "G. Atienza Street",
     coordinates: [
       { latitude: 14.818468, longitude: 120.908638 },
       { latitude: 14.818921, longitude: 120.909861 },
@@ -295,16 +299,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/33049725',
-    name: '',
+    id: "way/33049725",
+    name: "Daan sa San Juan (walang pangalan #2)",
     coordinates: [
       { latitude: 14.814586, longitude: 120.911223 },
       { latitude: 14.814548, longitude: 120.911182 },
     ],
   },
   {
-    id: 'way/33077745',
-    name: 'Florida Street',
+    id: "way/33077745",
+    name: "Florida Street",
     coordinates: [
       { latitude: 14.823758, longitude: 120.900115 },
       { latitude: 14.823788, longitude: 120.900137 },
@@ -316,8 +320,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/33077767',
-    name: 'Tennessee Street',
+    id: "way/33077767",
+    name: "Tennessee Street",
     coordinates: [
       { latitude: 14.824396, longitude: 120.900439 },
       { latitude: 14.824298, longitude: 120.900784 },
@@ -377,8 +381,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/33077788',
-    name: '',
+    id: "way/33077788",
+    name: "Daan sa Panginay (walang pangalan #2)",
     coordinates: [
       { latitude: 14.824093, longitude: 120.901415 },
       { latitude: 14.82449, longitude: 120.901607 },
@@ -389,8 +393,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/33077876',
-    name: '',
+    id: "way/33077876",
+    name: "Daan sa Panginay (walang pangalan #3)",
     coordinates: [
       { latitude: 14.828527, longitude: 120.902442 },
       { latitude: 14.827657, longitude: 120.902227 },
@@ -398,16 +402,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/33077893',
-    name: 'Maryland Street',
+    id: "way/33077893",
+    name: "Maryland Street",
     coordinates: [
       { latitude: 14.826548, longitude: 120.901656 },
       { latitude: 14.825753, longitude: 120.901318 },
     ],
   },
   {
-    id: 'way/33077911',
-    name: 'Colorado Street',
+    id: "way/33077911",
+    name: "Colorado Street",
     coordinates: [
       { latitude: 14.824212, longitude: 120.90107 },
       { latitude: 14.824997, longitude: 120.901522 },
@@ -424,8 +428,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/33077921',
-    name: '',
+    id: "way/33077921",
+    name: "Daan sa Panginay (walang pangalan #4)",
     coordinates: [
       { latitude: 14.826366, longitude: 120.901936 },
       { latitude: 14.825794, longitude: 120.901664 },
@@ -433,8 +437,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/33077946',
-    name: '',
+    id: "way/33077946",
+    name: "Daan sa Panginay (walang pangalan #5)",
     coordinates: [
       { latitude: 14.824864, longitude: 120.904619 },
       { latitude: 14.824775, longitude: 120.904489 },
@@ -444,8 +448,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/33078010',
-    name: '',
+    id: "way/33078010",
+    name: "Daan sa Wawa (walang pangalan #1)",
     coordinates: [
       { latitude: 14.823352, longitude: 120.905662 },
       { latitude: 14.823411, longitude: 120.905876 },
@@ -453,8 +457,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/33078236',
-    name: '',
+    id: "way/33078236",
+    name: "Daan sa San Juan (walang pangalan #3)",
     coordinates: [
       { latitude: 14.815794, longitude: 120.913216 },
       { latitude: 14.815977, longitude: 120.913359 },
@@ -473,8 +477,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/33078297',
-    name: '',
+    id: "way/33078297",
+    name: "Daan sa San Juan (walang pangalan #4)",
     coordinates: [
       { latitude: 14.815913, longitude: 120.914521 },
       { latitude: 14.815908, longitude: 120.914918 },
@@ -486,8 +490,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/33078333',
-    name: '',
+    id: "way/33078333",
+    name: "Daan sa San Juan (walang pangalan #5)",
     coordinates: [
       { latitude: 14.816738, longitude: 120.914443 },
       { latitude: 14.816759, longitude: 120.914401 },
@@ -503,8 +507,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/33078364',
-    name: '',
+    id: "way/33078364",
+    name: "Daan sa Panginay (walang pangalan #6)",
     coordinates: [
       { latitude: 14.824759, longitude: 120.904987 },
       { latitude: 14.824864, longitude: 120.904619 },
@@ -513,8 +517,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/33078797',
-    name: 'Washington Street',
+    id: "way/33078797",
+    name: "Washington Street",
     coordinates: [
       { latitude: 14.825441, longitude: 120.900495 },
       { latitude: 14.825903, longitude: 120.90091 },
@@ -526,8 +530,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/33079667',
-    name: '',
+    id: "way/33079667",
+    name: "Daan sa Pulong Gubat (walang pangalan #1)",
     coordinates: [
       { latitude: 14.860213, longitude: 120.905265 },
       { latitude: 14.860619, longitude: 120.905983 },
@@ -574,8 +578,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/33080218',
-    name: '',
+    id: "way/33080218",
+    name: "Daan sa Panginay (walang pangalan #7)",
     coordinates: [
       { latitude: 14.822734, longitude: 120.90326 },
       { latitude: 14.822679, longitude: 120.903259 },
@@ -587,8 +591,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/33174757',
-    name: '',
+    id: "way/33174757",
+    name: "Daan sa Panginay (walang pangalan #8)",
     coordinates: [
       { latitude: 14.817756, longitude: 120.899727 },
       { latitude: 14.817553, longitude: 120.899845 },
@@ -597,8 +601,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/33174819',
-    name: '',
+    id: "way/33174819",
+    name: "Daan sa Panginay (walang pangalan #9)",
     coordinates: [
       { latitude: 14.821359, longitude: 120.899207 },
       { latitude: 14.821021, longitude: 120.898934 },
@@ -606,8 +610,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/33174845',
-    name: '',
+    id: "way/33174845",
+    name: "Daan sa Panginay (walang pangalan #10)",
     coordinates: [
       { latitude: 14.818375, longitude: 120.898421 },
       { latitude: 14.819123, longitude: 120.898332 },
@@ -624,8 +628,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/33174874',
-    name: '',
+    id: "way/33174874",
+    name: "Daan sa Panginay (walang pangalan #11)",
     coordinates: [
       { latitude: 14.819165, longitude: 120.898975 },
       { latitude: 14.819162, longitude: 120.89889 },
@@ -634,91 +638,24 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/33174975',
-    name: '',
-    coordinates: [
-      { latitude: 14.819818, longitude: 120.900186 },
-      { latitude: 14.819783, longitude: 120.900005 },
-      { latitude: 14.819731, longitude: 120.899783 },
-    ],
-  },
-  {
-    id: 'way/33175007',
-    name: '',
+    id: "way/33175007",
+    name: "Daan sa Panginay (walang pangalan #12)",
     coordinates: [
       { latitude: 14.817111, longitude: 120.897345 },
       { latitude: 14.8178, longitude: 120.897373 },
     ],
   },
   {
-    id: 'way/33175281',
-    name: '',
+    id: "way/33175281",
+    name: "Daan sa Wawa (walang pangalan #2)",
     coordinates: [
       { latitude: 14.82135, longitude: 120.905382 },
       { latitude: 14.821649, longitude: 120.906116 },
     ],
   },
   {
-    id: 'way/33176127',
-    name: '',
-    coordinates: [
-      { latitude: 14.805265, longitude: 120.913244 },
-      { latitude: 14.806222, longitude: 120.913401 },
-      { latitude: 14.807452, longitude: 120.913566 },
-      { latitude: 14.807635, longitude: 120.913169 },
-      { latitude: 14.808026, longitude: 120.912295 },
-      { latitude: 14.808557, longitude: 120.912463 },
-      { latitude: 14.808475, longitude: 120.913158 },
-      { latitude: 14.808609, longitude: 120.913372 },
-      { latitude: 14.808819, longitude: 120.913666 },
-      { latitude: 14.808865, longitude: 120.913695 },
-      { latitude: 14.809192, longitude: 120.913771 },
-      { latitude: 14.810481, longitude: 120.914129 },
-      { latitude: 14.810515, longitude: 120.91417 },
-      { latitude: 14.810517, longitude: 120.914218 },
-      { latitude: 14.810325, longitude: 120.91486 },
-      { latitude: 14.810328, longitude: 120.914916 },
-      { latitude: 14.810365, longitude: 120.915094 },
-    ],
-  },
-  {
-    id: 'way/33176203',
-    name: '',
-    coordinates: [
-      { latitude: 14.80763, longitude: 120.914986 },
-      { latitude: 14.807145, longitude: 120.915028 },
-      { latitude: 14.807107, longitude: 120.915039 },
-      { latitude: 14.806861, longitude: 120.915237 },
-      { latitude: 14.806806, longitude: 120.915248 },
-      { latitude: 14.806125, longitude: 120.915243 },
-      { latitude: 14.806133, longitude: 120.915576 },
-    ],
-  },
-  {
-    id: 'way/33176262',
-    name: '',
-    coordinates: [
-      { latitude: 14.806131, longitude: 120.914017 },
-      { latitude: 14.805191, longitude: 120.913855 },
-    ],
-  },
-  {
-    id: 'way/33176312',
-    name: '',
-    coordinates: [
-      { latitude: 14.805027, longitude: 120.910788 },
-      { latitude: 14.804701, longitude: 120.911437 },
-      { latitude: 14.805164, longitude: 120.911721 },
-      { latitude: 14.805342, longitude: 120.911834 },
-      { latitude: 14.805581, longitude: 120.911986 },
-      { latitude: 14.806069, longitude: 120.912306 },
-      { latitude: 14.807024, longitude: 120.912864 },
-      { latitude: 14.807635, longitude: 120.913169 },
-    ],
-  },
-  {
-    id: 'way/33176366',
-    name: '',
+    id: "way/33176366",
+    name: "Daan sa San Juan (walang pangalan #6)",
     coordinates: [
       { latitude: 14.813166, longitude: 120.9121 },
       { latitude: 14.812996, longitude: 120.912122 },
@@ -737,8 +674,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/33176391',
-    name: '',
+    id: "way/33176391",
+    name: "Daan sa San Juan (walang pangalan #7)",
     coordinates: [
       { latitude: 14.811312, longitude: 120.909975 },
       { latitude: 14.811402, longitude: 120.90996 },
@@ -764,8 +701,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/33176660',
-    name: '',
+    id: "way/33176660",
+    name: "Daan sa Borol 1st (walang pangalan #2)",
     coordinates: [
       { latitude: 14.828936, longitude: 120.907719 },
       { latitude: 14.828799, longitude: 120.907439 },
@@ -775,8 +712,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/33176707',
-    name: '',
+    id: "way/33176707",
+    name: "Daan sa Borol 2nd (walang pangalan #1)",
     coordinates: [
       { latitude: 14.829459, longitude: 120.905204 },
       { latitude: 14.829484, longitude: 120.904152 },
@@ -794,16 +731,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/33176746',
-    name: '',
+    id: "way/33176746",
+    name: "Daan sa Borol 2nd (walang pangalan #2)",
     coordinates: [
       { latitude: 14.830478, longitude: 120.90273 },
       { latitude: 14.829677, longitude: 120.902907 },
     ],
   },
   {
-    id: 'way/33206560',
-    name: '',
+    id: "way/33206560",
+    name: "Daan sa Wawa (walang pangalan #3)",
     coordinates: [
       { latitude: 14.814397, longitude: 120.903176 },
       { latitude: 14.814417, longitude: 120.903166 },
@@ -822,8 +759,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/33206616',
-    name: '',
+    id: "way/33206616",
+    name: "Daan sa Wawa (walang pangalan #4)",
     coordinates: [
       { latitude: 14.815124, longitude: 120.902804 },
       { latitude: 14.815174, longitude: 120.902664 },
@@ -831,8 +768,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/33206640',
-    name: '',
+    id: "way/33206640",
+    name: "Daan sa Wawa (walang pangalan #5)",
     coordinates: [
       { latitude: 14.816394, longitude: 120.90222 },
       { latitude: 14.816293, longitude: 120.902429 },
@@ -847,8 +784,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/33206912',
-    name: 'P. Galvez Street',
+    id: "way/33206912",
+    name: "P. Galvez Street",
     coordinates: [
       { latitude: 14.821898, longitude: 120.909239 },
       { latitude: 14.821536, longitude: 120.909631 },
@@ -887,8 +824,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/33285237',
-    name: '',
+    id: "way/33285237",
+    name: "Daan sa Borol 1st (walang pangalan #3)",
     coordinates: [
       { latitude: 14.826949, longitude: 120.906801 },
       { latitude: 14.826875, longitude: 120.90598 },
@@ -896,8 +833,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/33285245',
-    name: '',
+    id: "way/33285245",
+    name: "Daan sa Borol 2nd (walang pangalan #3)",
     coordinates: [
       { latitude: 14.829636, longitude: 120.902304 },
       { latitude: 14.829636, longitude: 120.902527 },
@@ -910,8 +847,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/33285259',
-    name: '',
+    id: "way/33285259",
+    name: "Daan sa Borol 2nd (walang pangalan #4)",
     coordinates: [
       { latitude: 14.831645, longitude: 120.903022 },
       { latitude: 14.831547, longitude: 120.902606 },
@@ -920,8 +857,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/33285273',
-    name: '',
+    id: "way/33285273",
+    name: "Daan sa Borol 2nd (walang pangalan #5)",
     coordinates: [
       { latitude: 14.831006, longitude: 120.903477 },
       { latitude: 14.830274, longitude: 120.903764 },
@@ -929,8 +866,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/33286286',
-    name: '',
+    id: "way/33286286",
+    name: "Daan sa Wawa (walang pangalan #6)",
     coordinates: [
       { latitude: 14.822822, longitude: 120.905865 },
       { latitude: 14.823045, longitude: 120.905793 },
@@ -939,8 +876,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/33286320',
-    name: '',
+    id: "way/33286320",
+    name: "Daan sa Panginay (walang pangalan #13)",
     coordinates: [
       { latitude: 14.828087, longitude: 120.902888 },
       { latitude: 14.827573, longitude: 120.902726 },
@@ -948,24 +885,24 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/33300389',
-    name: '',
+    id: "way/33300389",
+    name: "Daan sa Borol 2nd (walang pangalan #6)",
     coordinates: [
       { latitude: 14.839913, longitude: 120.905873 },
       { latitude: 14.839082, longitude: 120.905885 },
     ],
   },
   {
-    id: 'way/33300392',
-    name: '',
+    id: "way/33300392",
+    name: "Daan sa Borol 2nd (walang pangalan #7)",
     coordinates: [
       { latitude: 14.839918, longitude: 120.90556 },
       { latitude: 14.838876, longitude: 120.90553 },
     ],
   },
   {
-    id: 'way/33329020',
-    name: '',
+    id: "way/33329020",
+    name: "Daan sa Longos (walang pangalan #1)",
     coordinates: [
       { latitude: 14.819858, longitude: 120.912595 },
       { latitude: 14.819769, longitude: 120.91234 },
@@ -975,16 +912,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/33532724',
-    name: '',
+    id: "way/33532724",
+    name: "Daan sa Wawa (walang pangalan #7)",
     coordinates: [
       { latitude: 14.817778, longitude: 120.903943 },
       { latitude: 14.817675, longitude: 120.904579 },
     ],
   },
   {
-    id: 'way/33542980',
-    name: '',
+    id: "way/33542980",
+    name: "Daan sa Borol 1st (walang pangalan #4)",
     coordinates: [
       { latitude: 14.830029, longitude: 120.905202 },
       { latitude: 14.830215, longitude: 120.906211 },
@@ -992,16 +929,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/33543004',
-    name: '',
+    id: "way/33543004",
+    name: "Daan sa Borol 1st (walang pangalan #5)",
     coordinates: [
       { latitude: 14.829712, longitude: 120.906378 },
       { latitude: 14.830215, longitude: 120.906211 },
     ],
   },
   {
-    id: 'way/33543189',
-    name: '',
+    id: "way/33543189",
+    name: "Daan sa Santol (walang pangalan #1)",
     coordinates: [
       { latitude: 14.861482, longitude: 120.907222 },
       { latitude: 14.861006, longitude: 120.907622 },
@@ -1039,8 +976,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/33740725',
-    name: 'P. Castro Street',
+    id: "way/33740725",
+    name: "P. Castro Street",
     coordinates: [
       { latitude: 14.818853, longitude: 120.908338 },
       { latitude: 14.819326, longitude: 120.907949 },
@@ -1057,8 +994,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/33740737',
-    name: '',
+    id: "way/33740737",
+    name: "Daan sa Wawa (walang pangalan #8)",
     coordinates: [
       { latitude: 14.817118, longitude: 120.908017 },
       { latitude: 14.817232, longitude: 120.908105 },
@@ -1069,8 +1006,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/33740885',
-    name: '',
+    id: "way/33740885",
+    name: "Daan sa Panginay (walang pangalan #14)",
     coordinates: [
       { latitude: 14.824797, longitude: 120.898988 },
       { latitude: 14.824734, longitude: 120.898945 },
@@ -1085,8 +1022,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/33917500',
-    name: '',
+    id: "way/33917500",
+    name: "Daan sa Panginay (walang pangalan #15)",
     coordinates: [
       { latitude: 14.82651, longitude: 120.899885 },
       { latitude: 14.826432, longitude: 120.899984 },
@@ -1095,8 +1032,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/33917563',
-    name: '',
+    id: "way/33917563",
+    name: "Daan sa Panginay (walang pangalan #16)",
     coordinates: [
       { latitude: 14.821192, longitude: 120.89489 },
       { latitude: 14.821176, longitude: 120.894889 },
@@ -1120,8 +1057,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/33917567',
-    name: '',
+    id: "way/33917567",
+    name: "Daan sa Panginay (walang pangalan #17)",
     coordinates: [
       { latitude: 14.819845, longitude: 120.895247 },
       { latitude: 14.819813, longitude: 120.895232 },
@@ -1142,8 +1079,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/33917589',
-    name: '',
+    id: "way/33917589",
+    name: "Daan sa Panginay (walang pangalan #18)",
     coordinates: [
       { latitude: 14.820686, longitude: 120.896302 },
       { latitude: 14.820494, longitude: 120.896524 },
@@ -1161,8 +1098,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/33917727',
-    name: '',
+    id: "way/33917727",
+    name: "Daan sa Panginay (walang pangalan #19)",
     coordinates: [
       { latitude: 14.818438, longitude: 120.900096 },
       { latitude: 14.818663, longitude: 120.900086 },
@@ -1176,8 +1113,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/33917869',
-    name: 'Windmill Street',
+    id: "way/33917869",
+    name: "Windmill Street",
     coordinates: [
       { latitude: 14.834961, longitude: 120.902902 },
       { latitude: 14.835757, longitude: 120.9029 },
@@ -1188,8 +1125,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/33917942',
-    name: '',
+    id: "way/33917942",
+    name: "Daan sa Borol 2nd (walang pangalan #8)",
     coordinates: [
       { latitude: 14.846527, longitude: 120.906924 },
       { latitude: 14.84655, longitude: 120.906928 },
@@ -1201,8 +1138,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/33918004',
-    name: '',
+    id: "way/33918004",
+    name: "Daan sa Borol 2nd (walang pangalan #9)",
     coordinates: [
       { latitude: 14.839907, longitude: 120.905314 },
       { latitude: 14.839649, longitude: 120.90531 },
@@ -1211,35 +1148,24 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/33918007',
-    name: '',
-    coordinates: [
-      { latitude: 14.835976, longitude: 120.904273 },
-      { latitude: 14.835988, longitude: 120.904031 },
-      { latitude: 14.835943, longitude: 120.904037 },
-      { latitude: 14.835805, longitude: 120.904053 },
-      { latitude: 14.83548, longitude: 120.904119 },
-    ],
-  },
-  {
-    id: 'way/34156022',
-    name: 'MacArthur Highway',
+    id: "way/34156022",
+    name: "MacArthur Highway",
     coordinates: [
       { latitude: 14.816894, longitude: 120.908494 },
       { latitude: 14.817088, longitude: 120.908079 },
     ],
   },
   {
-    id: 'way/34156053',
-    name: 'MacArthur Highway',
+    id: "way/34156053",
+    name: "MacArthur Highway",
     coordinates: [
       { latitude: 14.826123, longitude: 120.896786 },
       { latitude: 14.826204, longitude: 120.896576 },
     ],
   },
   {
-    id: 'way/37372104',
-    name: 'Bulihan Road',
+    id: "way/37372104",
+    name: "Bulihan Road",
     coordinates: [
       { latitude: 14.860213, longitude: 120.905265 },
       { latitude: 14.860359, longitude: 120.905204 },
@@ -1280,8 +1206,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/37372107',
-    name: '',
+    id: "way/37372107",
+    name: "Daan sa San Juan (walang pangalan #8)",
     coordinates: [
       { latitude: 14.816457, longitude: 120.911968 },
       { latitude: 14.816776, longitude: 120.912216 },
@@ -1302,16 +1228,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/42058212',
-    name: 'Provincial Road',
+    id: "way/42058212",
+    name: "Provincial Road",
     coordinates: [
       { latitude: 14.831791, longitude: 120.905126 },
       { latitude: 14.832275, longitude: 120.905095 },
     ],
   },
   {
-    id: 'way/42058239',
-    name: 'Pulong Gubat Road',
+    id: "way/42058239",
+    name: "Pulong Gubat Road",
     coordinates: [
       { latitude: 14.833073, longitude: 120.905025 },
       { latitude: 14.833096, longitude: 120.905024 },
@@ -1372,8 +1298,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/43948393',
-    name: '',
+    id: "way/43948393",
+    name: "Daan sa Panginay (walang pangalan #20)",
     coordinates: [
       { latitude: 14.818403, longitude: 120.899155 },
       { latitude: 14.818246, longitude: 120.899132 },
@@ -1386,8 +1312,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/47149479',
-    name: '',
+    id: "way/47149479",
+    name: "Daan sa San Juan (walang pangalan #9)",
     coordinates: [
       { latitude: 14.813317, longitude: 120.912562 },
       { latitude: 14.813339, longitude: 120.912627 },
@@ -1414,56 +1340,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/47149748',
-    name: '',
-    coordinates: [
-      { latitude: 14.809472, longitude: 120.915815 },
-      { latitude: 14.809192, longitude: 120.915766 },
-      { latitude: 14.809062, longitude: 120.915753 },
-      { latitude: 14.808899, longitude: 120.915747 },
-      { latitude: 14.808787, longitude: 120.915764 },
-      { latitude: 14.808602, longitude: 120.915811 },
-      { latitude: 14.808479, longitude: 120.915837 },
-      { latitude: 14.80824, longitude: 120.915876 },
-      { latitude: 14.808022, longitude: 120.915908 },
-      { latitude: 14.807986, longitude: 120.915914 },
-      { latitude: 14.807859, longitude: 120.915916 },
-      { latitude: 14.807789, longitude: 120.915898 },
-      { latitude: 14.807738, longitude: 120.91586 },
-      { latitude: 14.807668, longitude: 120.915753 },
-      { latitude: 14.80763, longitude: 120.914986 },
-      { latitude: 14.807652, longitude: 120.914717 },
-      { latitude: 14.807705, longitude: 120.914548 },
-      { latitude: 14.80777, longitude: 120.914485 },
-      { latitude: 14.80782, longitude: 120.914468 },
-      { latitude: 14.808228, longitude: 120.914382 },
-      { latitude: 14.808551, longitude: 120.914336 },
-    ],
-  },
-  {
-    id: 'way/47149749',
-    name: '',
-    coordinates: [
-      { latitude: 14.808609, longitude: 120.913372 },
-      { latitude: 14.808123, longitude: 120.913666 },
-    ],
-  },
-  {
-    id: 'way/47149852',
-    name: '',
-    coordinates: [
-      { latitude: 14.806125, longitude: 120.915243 },
-      { latitude: 14.806098, longitude: 120.9149 },
-      { latitude: 14.806096, longitude: 120.914589 },
-      { latitude: 14.806103, longitude: 120.914366 },
-      { latitude: 14.806131, longitude: 120.914017 },
-      { latitude: 14.806222, longitude: 120.913401 },
-      { latitude: 14.806279, longitude: 120.913022 },
-    ],
-  },
-  {
-    id: 'way/47150094',
-    name: 'San Luis Street',
+    id: "way/47150094",
+    name: "San Luis Street",
     coordinates: [
       { latitude: 14.827471, longitude: 120.892095 },
       { latitude: 14.82742, longitude: 120.8921 },
@@ -1487,8 +1365,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/47368630',
-    name: 'Provincial Road',
+    id: "way/47368630",
+    name: "Provincial Road",
     coordinates: [
       { latitude: 14.831791, longitude: 120.905126 },
       { latitude: 14.830029, longitude: 120.905202 },
@@ -1509,8 +1387,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/47374108',
-    name: '',
+    id: "way/47374108",
+    name: "Daan sa Panginay (walang pangalan #21)",
     coordinates: [
       { latitude: 14.807638, longitude: 120.895993 },
       { latitude: 14.807654, longitude: 120.896159 },
@@ -1531,24 +1409,24 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/47374110',
-    name: '',
+    id: "way/47374110",
+    name: "Daan sa Panginay (walang pangalan #22)",
     coordinates: [
       { latitude: 14.808535, longitude: 120.896228 },
       { latitude: 14.80779, longitude: 120.896835 },
     ],
   },
   {
-    id: 'way/47374111',
-    name: '',
+    id: "way/47374111",
+    name: "Daan sa Panginay (walang pangalan #23)",
     coordinates: [
       { latitude: 14.808813, longitude: 120.896556 },
       { latitude: 14.807898, longitude: 120.897216 },
     ],
   },
   {
-    id: 'way/47374505',
-    name: '',
+    id: "way/47374505",
+    name: "Daan sa Panginay (walang pangalan #24)",
     coordinates: [
       { latitude: 14.817036, longitude: 120.896869 },
       { latitude: 14.817179, longitude: 120.896449 },
@@ -1557,8 +1435,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/47374506',
-    name: 'Celia Street',
+    id: "way/47374506",
+    name: "Celia Street",
     coordinates: [
       { latitude: 14.818364, longitude: 120.898144 },
       { latitude: 14.818235, longitude: 120.898152 },
@@ -1567,8 +1445,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/47374663',
-    name: 'M. Galvez Street',
+    id: "way/47374663",
+    name: "M. Galvez Street",
     coordinates: [
       { latitude: 14.816712, longitude: 120.907782 },
       { latitude: 14.81607, longitude: 120.907355 },
@@ -1579,8 +1457,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/47374792',
-    name: '',
+    id: "way/47374792",
+    name: "Daan sa San Juan (walang pangalan #10)",
     coordinates: [
       { latitude: 14.817222, longitude: 120.911245 },
       { latitude: 14.816953, longitude: 120.910911 },
@@ -1591,60 +1469,24 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/47375676',
-    name: '',
+    id: "way/47375676",
+    name: "Daan sa San Juan (walang pangalan #11)",
     coordinates: [
       { latitude: 14.817329, longitude: 120.913301 },
       { latitude: 14.816293, longitude: 120.912445 },
     ],
   },
   {
-    id: 'way/47376328',
-    name: '',
-    coordinates: [
-      { latitude: 14.808228, longitude: 120.914382 },
-      { latitude: 14.808123, longitude: 120.913666 },
-      { latitude: 14.808088, longitude: 120.913596 },
-      { latitude: 14.808, longitude: 120.913585 },
-      { latitude: 14.807768, longitude: 120.913583 },
-      { latitude: 14.807452, longitude: 120.913566 },
-    ],
-  },
-  {
-    id: 'way/47376329',
-    name: '',
-    coordinates: [
-      { latitude: 14.806098, longitude: 120.9149 },
-      { latitude: 14.805899, longitude: 120.914894 },
-      { latitude: 14.805717, longitude: 120.9149 },
-      { latitude: 14.805366, longitude: 120.914929 },
-      { latitude: 14.804485, longitude: 120.915037 },
-    ],
-  },
-  {
-    id: 'way/47376330',
-    name: '',
-    coordinates: [
-      { latitude: 14.804676, longitude: 120.917193 },
-      { latitude: 14.805323, longitude: 120.917255 },
-      { latitude: 14.805364, longitude: 120.917225 },
-      { latitude: 14.805408, longitude: 120.917035 },
-      { latitude: 14.805461, longitude: 120.915618 },
-      { latitude: 14.80545, longitude: 120.915503 },
-      { latitude: 14.805366, longitude: 120.914929 },
-    ],
-  },
-  {
-    id: 'way/47376335',
-    name: '',
+    id: "way/47376335",
+    name: "Daan sa San Juan (walang pangalan #12)",
     coordinates: [
       { latitude: 14.813845, longitude: 120.910658 },
       { latitude: 14.81396, longitude: 120.910146 },
     ],
   },
   {
-    id: 'way/47498738',
-    name: '',
+    id: "way/47498738",
+    name: "Daan sa Borol 2nd (walang pangalan #10)",
     coordinates: [
       { latitude: 14.838497, longitude: 120.90477 },
       { latitude: 14.83843, longitude: 120.903947 },
@@ -1652,8 +1494,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/47498988',
-    name: '',
+    id: "way/47498988",
+    name: "Daan sa Borol 2nd (walang pangalan #11)",
     coordinates: [
       { latitude: 14.846993, longitude: 120.906895 },
       { latitude: 14.847016, longitude: 120.907162 },
@@ -1676,8 +1518,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/47499577',
-    name: 'F. Sison Street',
+    id: "way/47499577",
+    name: "F. Sison Street",
     coordinates: [
       { latitude: 14.817578, longitude: 120.907104 },
       { latitude: 14.817662, longitude: 120.907145 },
@@ -1690,8 +1532,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/47499955',
-    name: '',
+    id: "way/47499955",
+    name: "Daan sa Wawa (walang pangalan #9)",
     coordinates: [
       { latitude: 14.818167, longitude: 120.907545 },
       { latitude: 14.817933, longitude: 120.907815 },
@@ -1699,8 +1541,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/47500193',
-    name: '',
+    id: "way/47500193",
+    name: "Daan sa Borol 1st (walang pangalan #6)",
     coordinates: [
       { latitude: 14.828254, longitude: 120.905199 },
       { latitude: 14.828363, longitude: 120.905823 },
@@ -1710,8 +1552,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/47500987',
-    name: '',
+    id: "way/47500987",
+    name: "Daan sa Borol 2nd (walang pangalan #12)",
     coordinates: [
       { latitude: 14.835444, longitude: 120.903701 },
       { latitude: 14.835473, longitude: 120.904004 },
@@ -1720,8 +1562,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/47500991',
-    name: '',
+    id: "way/47500991",
+    name: "Daan sa Borol 2nd (walang pangalan #13)",
     coordinates: [
       { latitude: 14.835473, longitude: 120.904004 },
       { latitude: 14.834435, longitude: 120.904169 },
@@ -1730,8 +1572,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/47503392',
-    name: '',
+    id: "way/47503392",
+    name: "Daan sa Wawa (walang pangalan #10)",
     coordinates: [
       { latitude: 14.815261, longitude: 120.906761 },
       { latitude: 14.81548, longitude: 120.906406 },
@@ -1739,8 +1581,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/47503394',
-    name: 'F. L. Santos Street',
+    id: "way/47503394",
+    name: "F. L. Santos Street",
     coordinates: [
       { latitude: 14.815755, longitude: 120.905971 },
       { latitude: 14.815943, longitude: 120.90613 },
@@ -1750,32 +1592,24 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/47506171',
-    name: '',
+    id: "way/47506171",
+    name: "Daan sa Panginay (walang pangalan #25)",
     coordinates: [
       { latitude: 14.825148, longitude: 120.902744 },
       { latitude: 14.824489, longitude: 120.903052 },
     ],
   },
   {
-    id: 'way/47513286',
-    name: '',
-    coordinates: [
-      { latitude: 14.817489, longitude: 120.907966 },
-      { latitude: 14.817357, longitude: 120.908179 },
-    ],
-  },
-  {
-    id: 'way/47586678',
-    name: '',
+    id: "way/47586678",
+    name: "Daan sa Panginay (walang pangalan #26)",
     coordinates: [
       { latitude: 14.819118, longitude: 120.896653 },
       { latitude: 14.819042, longitude: 120.89731 },
     ],
   },
   {
-    id: 'way/47674016',
-    name: '',
+    id: "way/47674016",
+    name: "Daan sa San Juan (walang pangalan #13)",
     coordinates: [
       { latitude: 14.813679, longitude: 120.913727 },
       { latitude: 14.813734, longitude: 120.913664 },
@@ -1788,8 +1622,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/47674089',
-    name: 'Pitong Gatang Street',
+    id: "way/47674089",
+    name: "Pitong Gatang Street",
     coordinates: [
       { latitude: 14.816406, longitude: 120.905688 },
       { latitude: 14.816189, longitude: 120.905848 },
@@ -1798,8 +1632,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/47677450',
-    name: 'Bantayan Street',
+    id: "way/47677450",
+    name: "Bantayan Street",
     coordinates: [
       { latitude: 14.81859, longitude: 120.901319 },
       { latitude: 14.818561, longitude: 120.901201 },
@@ -1829,16 +1663,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/47677454',
-    name: 'Bantayan Street',
+    id: "way/47677454",
+    name: "Bantayan Street",
     coordinates: [
       { latitude: 14.818609, longitude: 120.901438 },
       { latitude: 14.81859, longitude: 120.901319 },
     ],
   },
   {
-    id: 'way/47801167',
-    name: '',
+    id: "way/47801167",
+    name: "Daan sa Panginay (walang pangalan #27)",
     coordinates: [
       { latitude: 14.807772, longitude: 120.895684 },
       { latitude: 14.807644, longitude: 120.895704 },
@@ -1851,24 +1685,24 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/47801168',
-    name: '',
+    id: "way/47801168",
+    name: "Daan sa Panginay (walang pangalan #28)",
     coordinates: [
       { latitude: 14.808182, longitude: 120.895587 },
       { latitude: 14.807772, longitude: 120.895684 },
     ],
   },
   {
-    id: 'way/47801259',
-    name: 'Bantayan Street',
+    id: "way/47801259",
+    name: "Bantayan Street",
     coordinates: [
       { latitude: 14.818583, longitude: 120.893 },
       { latitude: 14.818581, longitude: 120.892862 },
     ],
   },
   {
-    id: 'way/47853130',
-    name: 'Texas Street',
+    id: "way/47853130",
+    name: "Texas Street",
     coordinates: [
       { latitude: 14.827508, longitude: 120.900688 },
       { latitude: 14.827386, longitude: 120.90069 },
@@ -1884,8 +1718,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/47853644',
-    name: '',
+    id: "way/47853644",
+    name: "Daan sa Borol 1st (walang pangalan #7)",
     coordinates: [
       { latitude: 14.827809, longitude: 120.90578 },
       { latitude: 14.827881, longitude: 120.906195 },
@@ -1895,8 +1729,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/47853645',
-    name: '',
+    id: "way/47853645",
+    name: "Daan sa Borol 1st (walang pangalan #8)",
     coordinates: [
       { latitude: 14.828936, longitude: 120.908801 },
       { latitude: 14.828671, longitude: 120.908973 },
@@ -1904,29 +1738,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/47853646',
-    name: '',
-    coordinates: [
-      { latitude: 14.825996, longitude: 120.9064 },
-      { latitude: 14.826703, longitude: 120.906196 },
-      { latitude: 14.82666, longitude: 120.905928 },
-      { latitude: 14.826631, longitude: 120.905861 },
-      { latitude: 14.826593, longitude: 120.905835 },
-      { latitude: 14.826425, longitude: 120.905756 },
-      { latitude: 14.826301, longitude: 120.905305 },
-    ],
-  },
-  {
-    id: 'way/47853648',
-    name: '',
+    id: "way/47853648",
+    name: "Daan sa Wawa (walang pangalan #11)",
     coordinates: [
       { latitude: 14.81999, longitude: 120.910433 },
       { latitude: 14.819752, longitude: 120.910104 },
     ],
   },
   {
-    id: 'way/47853649',
-    name: '',
+    id: "way/47853649",
+    name: "Daan sa Wawa (walang pangalan #12)",
     coordinates: [
       { latitude: 14.819621, longitude: 120.910189 },
       { latitude: 14.819752, longitude: 120.910104 },
@@ -1941,8 +1762,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/47853652',
-    name: '',
+    id: "way/47853652",
+    name: "Daan sa Borol 1st (walang pangalan #9)",
     coordinates: [
       { latitude: 14.82704, longitude: 120.907076 },
       { latitude: 14.827228, longitude: 120.906967 },
@@ -1953,8 +1774,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/47854183',
-    name: '',
+    id: "way/47854183",
+    name: "Daan sa Panginay (walang pangalan #29)",
     coordinates: [
       { latitude: 14.811514, longitude: 120.895774 },
       { latitude: 14.811522, longitude: 120.89573 },
@@ -1966,8 +1787,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/47854185',
-    name: '',
+    id: "way/47854185",
+    name: "Daan sa Panginay (walang pangalan #30)",
     coordinates: [
       { latitude: 14.811078, longitude: 120.8955 },
       { latitude: 14.811115, longitude: 120.895508 },
@@ -1977,16 +1798,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/47888879',
-    name: '',
+    id: "way/47888879",
+    name: "Daan sa Wawa (walang pangalan #13)",
     coordinates: [
       { latitude: 14.822768, longitude: 120.90509 },
       { latitude: 14.823113, longitude: 120.905767 },
     ],
   },
   {
-    id: 'way/47986188',
-    name: '',
+    id: "way/47986188",
+    name: "Daan (walang pangalan, hindi matukoy ang barangay)",
     coordinates: [
       { latitude: 14.843056, longitude: 120.905315 },
       { latitude: 14.843164, longitude: 120.904975 },
@@ -2014,8 +1835,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/48124402',
-    name: '',
+    id: "way/48124402",
+    name: "Daan sa Santol (walang pangalan #2)",
     coordinates: [
       { latitude: 14.853339, longitude: 120.916179 },
       { latitude: 14.853474, longitude: 120.915995 },
@@ -2029,8 +1850,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/48124403',
-    name: '',
+    id: "way/48124403",
+    name: "Daan sa Santol (walang pangalan #3)",
     coordinates: [
       { latitude: 14.853145, longitude: 120.914032 },
       { latitude: 14.853256, longitude: 120.914854 },
@@ -2039,8 +1860,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/48124404',
-    name: '',
+    id: "way/48124404",
+    name: "Daan sa Santol (walang pangalan #4)",
     coordinates: [
       { latitude: 14.852718, longitude: 120.914261 },
       { latitude: 14.852948, longitude: 120.915187 },
@@ -2050,8 +1871,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/48124405',
-    name: 'Balagtas-Pandi Road',
+    id: "way/48124405",
+    name: "Balagtas-Pandi Road",
     coordinates: [
       { latitude: 14.856291, longitude: 120.922807 },
       { latitude: 14.856254, longitude: 120.922662 },
@@ -2104,8 +1925,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/48125389',
-    name: '',
+    id: "way/48125389",
+    name: "Daan sa Santol (walang pangalan #5)",
     coordinates: [
       { latitude: 14.851348, longitude: 120.913863 },
       { latitude: 14.8508, longitude: 120.914047 },
@@ -2116,8 +1937,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/48126276',
-    name: '',
+    id: "way/48126276",
+    name: "Daan sa Dalig (walang pangalan #2)",
     coordinates: [
       { latitude: 14.844854, longitude: 120.919708 },
       { latitude: 14.844895, longitude: 120.919894 },
@@ -2153,8 +1974,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/48133065',
-    name: '',
+    id: "way/48133065",
+    name: "Daan sa Wawa (walang pangalan #14)",
     coordinates: [
       { latitude: 14.815755, longitude: 120.905971 },
       { latitude: 14.815675, longitude: 120.905884 },
@@ -2163,8 +1984,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/48229412',
-    name: '',
+    id: "way/48229412",
+    name: "Daan sa Borol 2nd (walang pangalan #14)",
     coordinates: [
       { latitude: 14.837812, longitude: 120.904738 },
       { latitude: 14.83782, longitude: 120.90547 },
@@ -2177,18 +1998,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/48229414',
-    name: '',
-    coordinates: [
-      { latitude: 14.836638, longitude: 120.904907 },
-      { latitude: 14.836676, longitude: 120.905186 },
-      { latitude: 14.836826, longitude: 120.906274 },
-      { latitude: 14.836877, longitude: 120.90659 },
-    ],
-  },
-  {
-    id: 'way/48236744',
-    name: '',
+    id: "way/48236744",
+    name: "Daan (walang pangalan, hindi matukoy ang barangay)",
     coordinates: [
       { latitude: 14.810403, longitude: 120.925035 },
       { latitude: 14.811304, longitude: 120.923257 },
@@ -2204,17 +2015,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/48246335',
-    name: '',
-    coordinates: [
-      { latitude: 14.81548, longitude: 120.906406 },
-      { latitude: 14.81517, longitude: 120.906156 },
-      { latitude: 14.815055, longitude: 120.906078 },
-    ],
-  },
-  {
-    id: 'way/48273782',
-    name: '',
+    id: "way/48273782",
+    name: "Daan sa Wawa (walang pangalan #15)",
     coordinates: [
       { latitude: 14.815968, longitude: 120.905443 },
       { latitude: 14.816097, longitude: 120.9055 },
@@ -2231,16 +2033,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/48275344',
-    name: '',
+    id: "way/48275344",
+    name: "Daan sa Wawa (walang pangalan #16)",
     coordinates: [
       { latitude: 14.820761, longitude: 120.908989 },
       { latitude: 14.821162, longitude: 120.909527 },
     ],
   },
   {
-    id: 'way/48275345',
-    name: '',
+    id: "way/48275345",
+    name: "Daan sa Wawa (walang pangalan #17)",
     coordinates: [
       { latitude: 14.821363, longitude: 120.90939 },
       { latitude: 14.821162, longitude: 120.909527 },
@@ -2250,16 +2052,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/48275496',
-    name: '',
+    id: "way/48275496",
+    name: "Daan sa Borol 2nd (walang pangalan #15)",
     coordinates: [
       { latitude: 14.831543, longitude: 120.902589 },
       { latitude: 14.830864, longitude: 120.902759 },
     ],
   },
   {
-    id: 'way/48275497',
-    name: '',
+    id: "way/48275497",
+    name: "Daan sa Borol 2nd (walang pangalan #16)",
     coordinates: [
       { latitude: 14.828945, longitude: 120.9029 },
       { latitude: 14.82908, longitude: 120.90291 },
@@ -2269,8 +2071,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/48275498',
-    name: '',
+    id: "way/48275498",
+    name: "Daan sa Borol 2nd (walang pangalan #17)",
     coordinates: [
       { latitude: 14.828474, longitude: 120.903963 },
       { latitude: 14.828758, longitude: 120.903989 },
@@ -2280,8 +2082,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/48275499',
-    name: '',
+    id: "way/48275499",
+    name: "Daan sa Borol 2nd (walang pangalan #18)",
     coordinates: [
       { latitude: 14.82909, longitude: 120.905206 },
       { latitude: 14.829126, longitude: 120.904597 },
@@ -2289,8 +2091,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/48358067',
-    name: '',
+    id: "way/48358067",
+    name: "Daan sa Borol 2nd (walang pangalan #19)",
     coordinates: [
       { latitude: 14.834905, longitude: 120.910078 },
       { latitude: 14.834969, longitude: 120.91003 },
@@ -2303,29 +2105,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/48358068',
-    name: '',
+    id: "way/48358068",
+    name: "Daan sa Borol 2nd (walang pangalan #20)",
     coordinates: [
       { latitude: 14.836101, longitude: 120.90968 },
       { latitude: 14.83499, longitude: 120.909587 },
     ],
   },
   {
-    id: 'way/48358069',
-    name: '',
-    coordinates: [
-      { latitude: 14.835556, longitude: 120.911357 },
-      { latitude: 14.835582, longitude: 120.911355 },
-      { latitude: 14.835609, longitude: 120.911349 },
-      { latitude: 14.835631, longitude: 120.911322 },
-      { latitude: 14.835641, longitude: 120.911264 },
-      { latitude: 14.835649, longitude: 120.911216 },
-      { latitude: 14.835733, longitude: 120.911094 },
-    ],
-  },
-  {
-    id: 'way/48358070',
-    name: '',
+    id: "way/48358070",
+    name: "Daan sa Borol 2nd (walang pangalan #21)",
     coordinates: [
       { latitude: 14.830748, longitude: 120.901986 },
       { latitude: 14.830719, longitude: 120.902039 },
@@ -2338,25 +2127,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/48358075',
-    name: '',
-    coordinates: [
-      { latitude: 14.839559, longitude: 120.900909 },
-      { latitude: 14.83961, longitude: 120.901194 },
-      { latitude: 14.839606, longitude: 120.901232 },
-      { latitude: 14.839426, longitude: 120.901619 },
-      { latitude: 14.839408, longitude: 120.901693 },
-      { latitude: 14.839405, longitude: 120.901769 },
-      { latitude: 14.839409, longitude: 120.901931 },
-      { latitude: 14.83943, longitude: 120.902513 },
-      { latitude: 14.839425, longitude: 120.902616 },
-      { latitude: 14.8394, longitude: 120.9028 },
-      { latitude: 14.839342, longitude: 120.9031 },
-    ],
-  },
-  {
-    id: 'way/48358080',
-    name: '',
+    id: "way/48358080",
+    name: "Daan sa Borol 2nd (walang pangalan #22)",
     coordinates: [
       { latitude: 14.838306, longitude: 120.90885 },
       { latitude: 14.838031, longitude: 120.90667 },
@@ -2364,16 +2136,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/48358090',
-    name: '',
+    id: "way/48358090",
+    name: "Daan sa Pulong Gubat (walang pangalan #2)",
     coordinates: [
       { latitude: 14.861418, longitude: 120.905755 },
       { latitude: 14.86115, longitude: 120.905923 },
     ],
   },
   {
-    id: 'way/48358091',
-    name: '',
+    id: "way/48358091",
+    name: "Daan sa Pulong Gubat (walang pangalan #3)",
     coordinates: [
       { latitude: 14.862029, longitude: 120.906929 },
       { latitude: 14.862357, longitude: 120.907288 },
@@ -2384,24 +2156,24 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/48358092',
-    name: '',
+    id: "way/48358092",
+    name: "Daan sa Pulong Gubat (walang pangalan #4)",
     coordinates: [
       { latitude: 14.859029, longitude: 120.90545 },
       { latitude: 14.859371, longitude: 120.906215 },
     ],
   },
   {
-    id: 'way/48358093',
-    name: '',
+    id: "way/48358093",
+    name: "Daan sa Pulong Gubat (walang pangalan #5)",
     coordinates: [
       { latitude: 14.859078, longitude: 120.906478 },
       { latitude: 14.859215, longitude: 120.90676 },
     ],
   },
   {
-    id: 'way/48358095',
-    name: '',
+    id: "way/48358095",
+    name: "Daan sa Pulong Gubat (walang pangalan #6)",
     coordinates: [
       { latitude: 14.860607, longitude: 120.905107 },
       { latitude: 14.860784, longitude: 120.905404 },
@@ -2413,16 +2185,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/48358097',
-    name: '',
+    id: "way/48358097",
+    name: "Daan sa Pulong Gubat (walang pangalan #7)",
     coordinates: [
       { latitude: 14.861244, longitude: 120.906043 },
       { latitude: 14.860803, longitude: 120.906323 },
     ],
   },
   {
-    id: 'way/48358098',
-    name: '',
+    id: "way/48358098",
+    name: "Daan sa Pulong Gubat (walang pangalan #8)",
     coordinates: [
       { latitude: 14.860942, longitude: 120.904976 },
       { latitude: 14.861105, longitude: 120.905242 },
@@ -2434,24 +2206,24 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/48358099',
-    name: '',
+    id: "way/48358099",
+    name: "Daan sa Pulong Gubat (walang pangalan #9)",
     coordinates: [
       { latitude: 14.861105, longitude: 120.905242 },
       { latitude: 14.860784, longitude: 120.905404 },
     ],
   },
   {
-    id: 'way/48358100',
-    name: '',
+    id: "way/48358100",
+    name: "Daan sa Pulong Gubat (walang pangalan #10)",
     coordinates: [
       { latitude: 14.86127, longitude: 120.905512 },
       { latitude: 14.860983, longitude: 120.905721 },
     ],
   },
   {
-    id: 'way/48358883',
-    name: '',
+    id: "way/48358883",
+    name: "Daan sa Panginay (walang pangalan #31)",
     coordinates: [
       { latitude: 14.819903, longitude: 120.898937 },
       { latitude: 14.819885, longitude: 120.898935 },
@@ -2468,8 +2240,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/48358885',
-    name: '',
+    id: "way/48358885",
+    name: "Daan sa Panginay (walang pangalan #32)",
     coordinates: [
       { latitude: 14.818454, longitude: 120.896194 },
       { latitude: 14.819129, longitude: 120.89622 },
@@ -2493,8 +2265,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/48358886',
-    name: '',
+    id: "way/48358886",
+    name: "Daan sa Panginay (walang pangalan #33)",
     coordinates: [
       { latitude: 14.820916, longitude: 120.898839 },
       { latitude: 14.820834, longitude: 120.898771 },
@@ -2508,8 +2280,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/48358887',
-    name: '',
+    id: "way/48358887",
+    name: "Daan sa Panginay (walang pangalan #34)",
     coordinates: [
       { latitude: 14.820437, longitude: 120.893675 },
       { latitude: 14.820549, longitude: 120.894014 },
@@ -2522,16 +2294,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/48358888',
-    name: '',
+    id: "way/48358888",
+    name: "Daan sa Panginay (walang pangalan #35)",
     coordinates: [
       { latitude: 14.820265, longitude: 120.894483 },
       { latitude: 14.82049, longitude: 120.894379 },
     ],
   },
   {
-    id: 'way/48358891',
-    name: '',
+    id: "way/48358891",
+    name: "Daan sa Panginay (walang pangalan #36)",
     coordinates: [
       { latitude: 14.820655, longitude: 120.891552 },
       { latitude: 14.820452, longitude: 120.891712 },
@@ -2546,8 +2318,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/48358892',
-    name: '',
+    id: "way/48358892",
+    name: "Daan sa Panginay (walang pangalan #37)",
     coordinates: [
       { latitude: 14.820113, longitude: 120.895114 },
       { latitude: 14.820044, longitude: 120.895149 },
@@ -2563,8 +2335,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/48358902',
-    name: '',
+    id: "way/48358902",
+    name: "Daan sa Panginay (walang pangalan #38)",
     coordinates: [
       { latitude: 14.821687, longitude: 120.897259 },
       { latitude: 14.821666, longitude: 120.897295 },
@@ -2583,16 +2355,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/48358907',
-    name: '',
+    id: "way/48358907",
+    name: "Daan sa Panginay (walang pangalan #39)",
     coordinates: [
       { latitude: 14.820644, longitude: 120.895935 },
       { latitude: 14.82013, longitude: 120.896493 },
     ],
   },
   {
-    id: 'way/48358911',
-    name: '',
+    id: "way/48358911",
+    name: "Daan sa Panginay (walang pangalan #40)",
     coordinates: [
       { latitude: 14.820458, longitude: 120.895724 },
       { latitude: 14.820134, longitude: 120.896103 },
@@ -2600,8 +2372,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/48358953',
-    name: '',
+    id: "way/48358953",
+    name: "Daan sa Panginay (walang pangalan #41)",
     coordinates: [
       { latitude: 14.821688, longitude: 120.892629 },
       { latitude: 14.821779, longitude: 120.893278 },
@@ -2620,16 +2392,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/48358959',
-    name: '',
+    id: "way/48358959",
+    name: "Daan sa Panginay (walang pangalan #42)",
     coordinates: [
       { latitude: 14.821773, longitude: 120.893442 },
       { latitude: 14.822304, longitude: 120.893328 },
     ],
   },
   {
-    id: 'way/48358962',
-    name: '',
+    id: "way/48358962",
+    name: "Daan sa San Juan (walang pangalan #14)",
     coordinates: [
       { latitude: 14.81538, longitude: 120.908571 },
       { latitude: 14.815252, longitude: 120.908834 },
@@ -2638,16 +2410,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/48358964',
-    name: '',
+    id: "way/48358964",
+    name: "Daan sa Wawa (walang pangalan #18)",
     coordinates: [
       { latitude: 14.82233, longitude: 120.906495 },
       { latitude: 14.822149, longitude: 120.906027 },
     ],
   },
   {
-    id: 'way/48358965',
-    name: '',
+    id: "way/48358965",
+    name: "Daan sa Borol 1st (walang pangalan #10)",
     coordinates: [
       { latitude: 14.826044, longitude: 120.907673 },
       { latitude: 14.826157, longitude: 120.907648 },
@@ -2656,8 +2428,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/48358966',
-    name: '',
+    id: "way/48358966",
+    name: "Daan sa Borol 1st (walang pangalan #11)",
     coordinates: [
       { latitude: 14.825752, longitude: 120.906413 },
       { latitude: 14.825659, longitude: 120.906152 },
@@ -2671,8 +2443,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/48359083',
-    name: '',
+    id: "way/48359083",
+    name: "Daan sa Panginay (walang pangalan #43)",
     coordinates: [
       { latitude: 14.817697, longitude: 120.899258 },
       { latitude: 14.817737, longitude: 120.899463 },
@@ -2683,8 +2455,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/48359084',
-    name: '',
+    id: "way/48359084",
+    name: "Daan sa Panginay (walang pangalan #44)",
     coordinates: [
       { latitude: 14.817282, longitude: 120.898865 },
       { latitude: 14.81727, longitude: 120.898438 },
@@ -2695,55 +2467,32 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/48359395',
-    name: '',
+    id: "way/48359395",
+    name: "Daan sa Wawa (walang pangalan #19)",
     coordinates: [
       { latitude: 14.819207, longitude: 120.91219 },
       { latitude: 14.81957, longitude: 120.911788 },
     ],
   },
   {
-    id: 'way/48360848',
-    name: '',
-    coordinates: [
-      { latitude: 14.815628, longitude: 120.895018 },
-      { latitude: 14.815644, longitude: 120.895194 },
-      { latitude: 14.815686, longitude: 120.895672 },
-      { latitude: 14.815697, longitude: 120.895797 },
-      { latitude: 14.815724, longitude: 120.895799 },
-      { latitude: 14.816197, longitude: 120.895814 },
-      { latitude: 14.816603, longitude: 120.895831 },
-      { latitude: 14.816594, longitude: 120.895669 },
-      { latitude: 14.816541, longitude: 120.895098 },
-      { latitude: 14.816499, longitude: 120.894544 },
-      { latitude: 14.816382, longitude: 120.893717 },
-      { latitude: 14.81641, longitude: 120.893659 },
-      { latitude: 14.816458, longitude: 120.893618 },
-      { latitude: 14.816622, longitude: 120.893653 },
-      { latitude: 14.816691, longitude: 120.893658 },
-      { latitude: 14.816751, longitude: 120.893626 },
-      { latitude: 14.81704, longitude: 120.892955 },
-    ],
-  },
-  {
-    id: 'way/48361021',
-    name: '',
+    id: "way/48361021",
+    name: "Daan sa Panginay (walang pangalan #45)",
     coordinates: [
       { latitude: 14.808129, longitude: 120.896067 },
       { latitude: 14.807684, longitude: 120.896386 },
     ],
   },
   {
-    id: 'way/48361022',
-    name: '',
+    id: "way/48361022",
+    name: "Daan sa Panginay (walang pangalan #46)",
     coordinates: [
       { latitude: 14.807806, longitude: 120.897837 },
       { latitude: 14.808008, longitude: 120.897601 },
     ],
   },
   {
-    id: 'way/48361026',
-    name: '',
+    id: "way/48361026",
+    name: "Daan sa Panginay (walang pangalan #47)",
     coordinates: [
       { latitude: 14.810358, longitude: 120.895537 },
       { latitude: 14.810355, longitude: 120.895222 },
@@ -2756,8 +2505,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/48361028',
-    name: '',
+    id: "way/48361028",
+    name: "Daan sa Panginay (walang pangalan #48)",
     coordinates: [
       { latitude: 14.809397, longitude: 120.896292 },
       { latitude: 14.809328, longitude: 120.896055 },
@@ -2768,36 +2517,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/48554984',
-    name: '',
-    coordinates: [
-      { latitude: 14.812076, longitude: 120.910734 },
-      { latitude: 14.812049, longitude: 120.910901 },
-      { latitude: 14.812033, longitude: 120.911014 },
-    ],
-  },
-  {
-    id: 'way/48845418',
-    name: '',
-    coordinates: [
-      { latitude: 14.804676, longitude: 120.917193 },
-      { latitude: 14.804485, longitude: 120.915037 },
-      { latitude: 14.804445, longitude: 120.914636 },
-      { latitude: 14.804709, longitude: 120.914599 },
-      { latitude: 14.80476, longitude: 120.914575 },
-      { latitude: 14.804914, longitude: 120.914324 },
-      { latitude: 14.80496, longitude: 120.914267 },
-      { latitude: 14.805059, longitude: 120.914181 },
-      { latitude: 14.805124, longitude: 120.914109 },
-      { latitude: 14.80516, longitude: 120.914012 },
-      { latitude: 14.805191, longitude: 120.913855 },
-      { latitude: 14.805265, longitude: 120.913244 },
-      { latitude: 14.8053, longitude: 120.91301 },
-    ],
-  },
-  {
-    id: 'way/48845419',
-    name: '',
+    id: "way/48845419",
+    name: "Daan sa San Juan (walang pangalan #15)",
     coordinates: [
       { latitude: 14.813845, longitude: 120.910658 },
       { latitude: 14.813757, longitude: 120.910541 },
@@ -2812,8 +2533,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/48845421',
-    name: '',
+    id: "way/48845421",
+    name: "Daan sa San Juan (walang pangalan #16)",
     coordinates: [
       { latitude: 14.814325, longitude: 120.91009 },
       { latitude: 14.814361, longitude: 120.910088 },
@@ -2829,8 +2550,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/48845423',
-    name: 'Milagrosa Street',
+    id: "way/48845423",
+    name: "Milagrosa Street",
     coordinates: [
       { latitude: 14.820909, longitude: 120.904466 },
       { latitude: 14.820772, longitude: 120.905287 },
@@ -2845,8 +2566,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/48990623',
-    name: '',
+    id: "way/48990623",
+    name: "Daan sa Panginay (walang pangalan #49)",
     coordinates: [
       { latitude: 14.827089, longitude: 120.901543 },
       { latitude: 14.827113, longitude: 120.901529 },
@@ -2856,8 +2577,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/48990624',
-    name: '',
+    id: "way/48990624",
+    name: "Daan sa Panginay (walang pangalan #50)",
     coordinates: [
       { latitude: 14.825941, longitude: 120.902885 },
       { latitude: 14.826064, longitude: 120.902914 },
@@ -2872,8 +2593,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/49476908',
-    name: '',
+    id: "way/49476908",
+    name: "Daan sa Panginay (walang pangalan #51)",
     coordinates: [
       { latitude: 14.826257, longitude: 120.902332 },
       { latitude: 14.826088, longitude: 120.902708 },
@@ -2884,8 +2605,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/49695408',
-    name: '',
+    id: "way/49695408",
+    name: "Daan sa Borol 2nd (walang pangalan #23)",
     coordinates: [
       { latitude: 14.849457, longitude: 120.908692 },
       { latitude: 14.849133, longitude: 120.908586 },
@@ -2923,8 +2644,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/53368240',
-    name: '',
+    id: "way/53368240",
+    name: "Daan sa Panginay (walang pangalan #52)",
     coordinates: [
       { latitude: 14.824982, longitude: 120.902402 },
       { latitude: 14.825035, longitude: 120.902452 },
@@ -2936,8 +2657,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/53368241',
-    name: '',
+    id: "way/53368241",
+    name: "Daan sa Panginay (walang pangalan #53)",
     coordinates: [
       { latitude: 14.824323, longitude: 120.902711 },
       { latitude: 14.824489, longitude: 120.903052 },
@@ -2947,8 +2668,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/53368242',
-    name: '',
+    id: "way/53368242",
+    name: "Daan sa Panginay (walang pangalan #54)",
     coordinates: [
       { latitude: 14.824982, longitude: 120.902402 },
       { latitude: 14.824943, longitude: 120.902389 },
@@ -2962,25 +2683,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/53368519',
-    name: '',
+    id: "way/53368519",
+    name: "Daan sa Panginay (walang pangalan #55)",
     coordinates: [
       { latitude: 14.827255, longitude: 120.900682 },
       { latitude: 14.827199, longitude: 120.900627 },
     ],
   },
   {
-    id: 'way/53654755',
-    name: '',
-    coordinates: [
-      { latitude: 14.817757, longitude: 120.897756 },
-      { latitude: 14.818324, longitude: 120.897775 },
-      { latitude: 14.818386, longitude: 120.897781 },
-    ],
-  },
-  {
-    id: 'way/53657108',
-    name: '',
+    id: "way/53657108",
+    name: "Daan sa Wawa (walang pangalan #20)",
     coordinates: [
       { latitude: 14.819463, longitude: 120.909705 },
       { latitude: 14.819449, longitude: 120.909736 },
@@ -2991,8 +2703,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/53657111',
-    name: '',
+    id: "way/53657111",
+    name: "Daan sa Wawa (walang pangalan #21)",
     coordinates: [
       { latitude: 14.819207, longitude: 120.91219 },
       { latitude: 14.819042, longitude: 120.911622 },
@@ -3005,8 +2717,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/53657284',
-    name: '',
+    id: "way/53657284",
+    name: "Daan sa Panginay (walang pangalan #56)",
     coordinates: [
       { latitude: 14.823521, longitude: 120.90457 },
       { latitude: 14.823577, longitude: 120.904419 },
@@ -3024,8 +2736,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/53657287',
-    name: '',
+    id: "way/53657287",
+    name: "Daan sa Wawa (walang pangalan #22)",
     coordinates: [
       { latitude: 14.823432, longitude: 120.905075 },
       { latitude: 14.823266, longitude: 120.905026 },
@@ -3037,16 +2749,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/53657930',
-    name: '',
+    id: "way/53657930",
+    name: "Daan sa Panginay (walang pangalan #57)",
     coordinates: [
       { latitude: 14.826718, longitude: 120.900154 },
       { latitude: 14.826443, longitude: 120.900437 },
     ],
   },
   {
-    id: 'way/54029926',
-    name: '',
+    id: "way/54029926",
+    name: "Daan sa Wawa (walang pangalan #23)",
     coordinates: [
       { latitude: 14.822198, longitude: 120.905038 },
       { latitude: 14.822166, longitude: 120.905021 },
@@ -3056,16 +2768,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/54683350',
-    name: '',
+    id: "way/54683350",
+    name: "Daan sa Panginay (walang pangalan #58)",
     coordinates: [
       { latitude: 14.822886, longitude: 120.902705 },
       { latitude: 14.822516, longitude: 120.902874 },
     ],
   },
   {
-    id: 'way/54683351',
-    name: '',
+    id: "way/54683351",
+    name: "Daan sa Panginay (walang pangalan #59)",
     coordinates: [
       { latitude: 14.823533, longitude: 120.903333 },
       { latitude: 14.823893, longitude: 120.903895 },
@@ -3078,8 +2790,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/63513922',
-    name: 'FEBC Drive',
+    id: "way/63513922",
+    name: "FEBC Drive",
     coordinates: [
       { latitude: 14.800932, longitude: 120.911095 },
       { latitude: 14.801047, longitude: 120.910835 },
@@ -3142,8 +2854,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/84560126',
-    name: '',
+    id: "way/84560126",
+    name: "Daan sa Wawa (walang pangalan #24)",
     coordinates: [
       { latitude: 14.817232, longitude: 120.907762 },
       { latitude: 14.817332, longitude: 120.907842 },
@@ -3152,8 +2864,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/89470918',
-    name: 'Bantayan Street',
+    id: "way/89470918",
+    name: "Bantayan Street",
     coordinates: [
       { latitude: 14.818609, longitude: 120.901438 },
       { latitude: 14.818617, longitude: 120.901508 },
@@ -3173,16 +2885,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/89471064',
-    name: 'Bantayan Street',
+    id: "way/89471064",
+    name: "Bantayan Street",
     coordinates: [
       { latitude: 14.817773, longitude: 120.906498 },
       { latitude: 14.817844, longitude: 120.906531 },
     ],
   },
   {
-    id: 'way/99555365',
-    name: 'Windmill Street',
+    id: "way/99555365",
+    name: "Windmill Street",
     coordinates: [
       { latitude: 14.839622, longitude: 120.903116 },
       { latitude: 14.840123, longitude: 120.903151 },
@@ -3197,8 +2909,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/114654816',
-    name: '',
+    id: "way/114654816",
+    name: "Daan sa Borol 2nd (walang pangalan #24)",
     coordinates: [
       { latitude: 14.84028, longitude: 120.906512 },
       { latitude: 14.83989, longitude: 120.906538 },
@@ -3211,8 +2923,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/114670373',
-    name: '',
+    id: "way/114670373",
+    name: "Daan sa Wawa (walang pangalan #25)",
     coordinates: [
       { latitude: 14.815516, longitude: 120.905646 },
       { latitude: 14.815729, longitude: 120.905489 },
@@ -3223,8 +2935,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/114670374',
-    name: '',
+    id: "way/114670374",
+    name: "Daan sa Wawa (walang pangalan #26)",
     coordinates: [
       { latitude: 14.815048, longitude: 120.905971 },
       { latitude: 14.815249, longitude: 120.905822 },
@@ -3232,8 +2944,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/114672831',
-    name: '',
+    id: "way/114672831",
+    name: "Daan sa Panginay (walang pangalan #60)",
     coordinates: [
       { latitude: 14.825855, longitude: 120.90245 },
       { latitude: 14.825736, longitude: 120.902418 },
@@ -3248,17 +2960,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/115527431',
-    name: '',
-    coordinates: [
-      { latitude: 14.811229, longitude: 120.894817 },
-      { latitude: 14.811426, longitude: 120.894823 },
-      { latitude: 14.811464, longitude: 120.894825 },
-    ],
-  },
-  {
-    id: 'way/115527433',
-    name: '',
+    id: "way/115527433",
+    name: "Daan sa Panginay (walang pangalan #61)",
     coordinates: [
       { latitude: 14.814408, longitude: 120.894221 },
       { latitude: 14.814161, longitude: 120.894258 },
@@ -3271,8 +2974,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/115527434',
-    name: '',
+    id: "way/115527434",
+    name: "Daan sa Panginay (walang pangalan #62)",
     coordinates: [
       { latitude: 14.814113, longitude: 120.89347 },
       { latitude: 14.814069, longitude: 120.893237 },
@@ -3280,50 +2983,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/115528188',
-    name: '',
-    coordinates: [
-      { latitude: 14.810329, longitude: 120.896291 },
-      { latitude: 14.81034, longitude: 120.8964 },
-      { latitude: 14.810339, longitude: 120.896415 },
-      { latitude: 14.810321, longitude: 120.896433 },
-      { latitude: 14.810304, longitude: 120.896431 },
-      { latitude: 14.810095, longitude: 120.896436 },
-      { latitude: 14.810053, longitude: 120.896441 },
-      { latitude: 14.81003, longitude: 120.896422 },
-      { latitude: 14.810027, longitude: 120.896362 },
-      { latitude: 14.810012, longitude: 120.89628 },
-      { latitude: 14.809992, longitude: 120.896001 },
-      { latitude: 14.809985, longitude: 120.895973 },
-      { latitude: 14.809976, longitude: 120.895961 },
-      { latitude: 14.809962, longitude: 120.895958 },
-      { latitude: 14.809947, longitude: 120.895961 },
-      { latitude: 14.809889, longitude: 120.895975 },
-      { latitude: 14.809865, longitude: 120.895976 },
-      { latitude: 14.80983, longitude: 120.895984 },
-      { latitude: 14.80963, longitude: 120.895967 },
-      { latitude: 14.809553, longitude: 120.895978 },
-      { latitude: 14.809493, longitude: 120.895987 },
-      { latitude: 14.80935, longitude: 120.896045 },
-      { latitude: 14.809328, longitude: 120.896055 },
-    ],
-  },
-  {
-    id: 'way/115529066',
-    name: '',
-    coordinates: [
-      { latitude: 14.820329, longitude: 120.905588 },
-      { latitude: 14.82038, longitude: 120.905593 },
-      { latitude: 14.820414, longitude: 120.905612 },
-      { latitude: 14.820436, longitude: 120.905634 },
-      { latitude: 14.820452, longitude: 120.90567 },
-      { latitude: 14.820471, longitude: 120.90572 },
-      { latitude: 14.82049, longitude: 120.905777 },
-    ],
-  },
-  {
-    id: 'way/115586159',
-    name: '',
+    id: "way/115586159",
+    name: "Daan sa Panginay (walang pangalan #63)",
     coordinates: [
       { latitude: 14.817353, longitude: 120.899898 },
       { latitude: 14.817326, longitude: 120.899893 },
@@ -3334,27 +2995,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/124040850',
-    name: '',
-    coordinates: [
-      { latitude: 14.825046, longitude: 120.897695 },
-      { latitude: 14.825208, longitude: 120.898256 },
-      { latitude: 14.825231, longitude: 120.898302 },
-      { latitude: 14.825275, longitude: 120.89836 },
-      { latitude: 14.825325, longitude: 120.89841 },
-    ],
-  },
-  {
-    id: 'way/124040851',
-    name: '',
-    coordinates: [
-      { latitude: 14.825018, longitude: 120.897569 },
-      { latitude: 14.825034, longitude: 120.897652 },
-    ],
-  },
-  {
-    id: 'way/124040853',
-    name: '',
+    id: "way/124040853",
+    name: "Daan sa Panginay (walang pangalan #64)",
     coordinates: [
       { latitude: 14.824619, longitude: 120.897921 },
       { latitude: 14.824688, longitude: 120.898034 },
@@ -3373,29 +3015,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/124040854',
-    name: '',
-    coordinates: [
-      { latitude: 14.823819, longitude: 120.896916 },
-      { latitude: 14.824787, longitude: 120.89668 },
-      { latitude: 14.824831, longitude: 120.896668 },
-      { latitude: 14.824851, longitude: 120.896758 },
-      { latitude: 14.824888, longitude: 120.897004 },
-      { latitude: 14.82491, longitude: 120.8971 },
-      { latitude: 14.825018, longitude: 120.897569 },
-    ],
-  },
-  {
-    id: 'way/124050765',
-    name: '',
-    coordinates: [
-      { latitude: 14.818468, longitude: 120.904256 },
-      { latitude: 14.818186, longitude: 120.904198 },
-    ],
-  },
-  {
-    id: 'way/130010094',
-    name: '',
+    id: "way/130010094",
+    name: "Daan sa San Juan (walang pangalan #17)",
     coordinates: [
       { latitude: 14.812105, longitude: 120.906033 },
       { latitude: 14.811635, longitude: 120.905901 },
@@ -3411,16 +3032,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/130010490',
-    name: '',
+    id: "way/130010490",
+    name: "Daan sa San Juan (walang pangalan #18)",
     coordinates: [
       { latitude: 14.811573, longitude: 120.906231 },
       { latitude: 14.811635, longitude: 120.905901 },
     ],
   },
   {
-    id: 'way/130010491',
-    name: '',
+    id: "way/130010491",
+    name: "Daan sa San Juan (walang pangalan #19)",
     coordinates: [
       { latitude: 14.811124, longitude: 120.90838 },
       { latitude: 14.811396, longitude: 120.908357 },
@@ -3428,81 +3049,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/164595425',
-    name: '',
-    coordinates: [
-      { latitude: 14.830182, longitude: 120.909325 },
-      { latitude: 14.830402, longitude: 120.908908 },
-      { latitude: 14.830687, longitude: 120.908359 },
-      { latitude: 14.830887, longitude: 120.907989 },
-      { latitude: 14.831086, longitude: 120.907632 },
-    ],
-  },
-  {
-    id: 'way/164595674',
-    name: '',
-    coordinates: [
-      { latitude: 14.830675, longitude: 120.909433 },
-      { latitude: 14.830744, longitude: 120.909434 },
-      { latitude: 14.831017, longitude: 120.909374 },
-      { latitude: 14.831047, longitude: 120.90936 },
-      { latitude: 14.83107, longitude: 120.909346 },
-    ],
-  },
-  {
-    id: 'way/164595758',
-    name: '',
-    coordinates: [
-      { latitude: 14.83107, longitude: 120.909346 },
-      { latitude: 14.831116, longitude: 120.909325 },
-      { latitude: 14.831235, longitude: 120.9092 },
-      { latitude: 14.831378, longitude: 120.90888 },
-      { latitude: 14.831461, longitude: 120.908704 },
-      { latitude: 14.831458, longitude: 120.908608 },
-      { latitude: 14.831343, longitude: 120.908274 },
-      { latitude: 14.83121, longitude: 120.907981 },
-      { latitude: 14.831121, longitude: 120.907744 },
-      { latitude: 14.831108, longitude: 120.907701 },
-      { latitude: 14.831086, longitude: 120.907632 },
-      { latitude: 14.831064, longitude: 120.907544 },
-    ],
-  },
-  {
-    id: 'way/164595854',
-    name: '',
-    coordinates: [
-      { latitude: 14.830665, longitude: 120.90907 },
-      { latitude: 14.830704, longitude: 120.909 },
-      { latitude: 14.830967, longitude: 120.908495 },
-      { latitude: 14.830811, longitude: 120.908423 },
-      { latitude: 14.830687, longitude: 120.908359 },
-    ],
-  },
-  {
-    id: 'way/164596255',
-    name: '',
-    coordinates: [
-      { latitude: 14.830254, longitude: 120.909356 },
-      { latitude: 14.830346, longitude: 120.909298 },
-      { latitude: 14.830382, longitude: 120.909268 },
-      { latitude: 14.830416, longitude: 120.909225 },
-      { latitude: 14.830424, longitude: 120.909208 },
-    ],
-  },
-  {
-    id: 'way/164596372',
-    name: '',
-    coordinates: [
-      { latitude: 14.830323, longitude: 120.909386 },
-      { latitude: 14.830444, longitude: 120.909346 },
-      { latitude: 14.830501, longitude: 120.909317 },
-      { latitude: 14.830533, longitude: 120.909282 },
-      { latitude: 14.830539, longitude: 120.909272 },
-    ],
-  },
-  {
-    id: 'way/178312921',
-    name: '',
+    id: "way/178312921",
+    name: "Daan sa Santol (walang pangalan #6)",
     coordinates: [
       { latitude: 14.86901, longitude: 120.907071 },
       { latitude: 14.868903, longitude: 120.907292 },
@@ -3594,33 +3142,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/181676826',
-    name: '',
-    coordinates: [
-      { latitude: 14.830402, longitude: 120.908908 },
-      { latitude: 14.830526, longitude: 120.908987 },
-      { latitude: 14.830665, longitude: 120.90907 },
-      { latitude: 14.830851, longitude: 120.909208 },
-      { latitude: 14.83107, longitude: 120.909346 },
-    ],
-  },
-  {
-    id: 'way/183319391',
-    name: '',
-    coordinates: [
-      { latitude: 14.820005, longitude: 120.904323 },
-      { latitude: 14.820153, longitude: 120.904178 },
-      { latitude: 14.820172, longitude: 120.904147 },
-      { latitude: 14.820192, longitude: 120.904102 },
-      { latitude: 14.820201, longitude: 120.904074 },
-      { latitude: 14.820223, longitude: 120.904042 },
-      { latitude: 14.820263, longitude: 120.903998 },
-      { latitude: 14.820214, longitude: 120.903948 },
-    ],
-  },
-  {
-    id: 'way/187352299',
-    name: '',
+    id: "way/187352299",
+    name: "Daan sa Wawa (walang pangalan #27)",
     coordinates: [
       { latitude: 14.823521, longitude: 120.90457 },
       { latitude: 14.823436, longitude: 120.904762 },
@@ -3636,8 +3159,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/187352300',
-    name: '',
+    id: "way/187352300",
+    name: "Daan sa San Juan (walang pangalan #20)",
     coordinates: [
       { latitude: 14.815117, longitude: 120.916483 },
       { latitude: 14.815115, longitude: 120.916527 },
@@ -3686,8 +3209,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/204896901',
-    name: '',
+    id: "way/204896901",
+    name: "Daan sa Borol 2nd (walang pangalan #25)",
     coordinates: [
       { latitude: 14.847305, longitude: 120.913242 },
       { latitude: 14.847122, longitude: 120.912986 },
@@ -3708,8 +3231,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/204896902',
-    name: '',
+    id: "way/204896902",
+    name: "Daan sa Borol 2nd (walang pangalan #26)",
     coordinates: [
       { latitude: 14.83989, longitude: 120.906538 },
       { latitude: 14.839903, longitude: 120.906214 },
@@ -3720,8 +3243,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/204896903',
-    name: '',
+    id: "way/204896903",
+    name: "Daan sa Borol 2nd (walang pangalan #27)",
     coordinates: [
       { latitude: 14.8473, longitude: 120.910255 },
       { latitude: 14.847162, longitude: 120.910105 },
@@ -3734,8 +3257,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/204896904',
-    name: '',
+    id: "way/204896904",
+    name: "Daan sa Borol 2nd (walang pangalan #28)",
     coordinates: [
       { latitude: 14.847308, longitude: 120.910578 },
       { latitude: 14.847937, longitude: 120.910125 },
@@ -3749,8 +3272,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/204896905',
-    name: '',
+    id: "way/204896905",
+    name: "Daan sa Borol 2nd (walang pangalan #29)",
     coordinates: [
       { latitude: 14.847326, longitude: 120.910605 },
       { latitude: 14.847308, longitude: 120.910578 },
@@ -3774,8 +3297,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/204896906',
-    name: '',
+    id: "way/204896906",
+    name: "Daan sa Longos (walang pangalan #2)",
     coordinates: [
       { latitude: 14.836911, longitude: 120.910356 },
       { latitude: 14.836818, longitude: 120.910538 },
@@ -3835,8 +3358,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/204896907',
-    name: '',
+    id: "way/204896907",
+    name: "Daan sa Borol 2nd (walang pangalan #30)",
     coordinates: [
       { latitude: 14.847473, longitude: 120.909532 },
       { latitude: 14.847621, longitude: 120.909714 },
@@ -3845,16 +3368,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/204896908',
-    name: '',
+    id: "way/204896908",
+    name: "Daan sa Borol 2nd (walang pangalan #31)",
     coordinates: [
       { latitude: 14.847052, longitude: 120.907398 },
       { latitude: 14.847622, longitude: 120.90731 },
     ],
   },
   {
-    id: 'way/204896909',
-    name: '',
+    id: "way/204896909",
+    name: "Daan sa Borol 2nd (walang pangalan #32)",
     coordinates: [
       { latitude: 14.848315, longitude: 120.909143 },
       { latitude: 14.848417, longitude: 120.909369 },
@@ -3863,8 +3386,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/204896910',
-    name: '',
+    id: "way/204896910",
+    name: "Daan sa Santol (walang pangalan #7)",
     coordinates: [
       { latitude: 14.84672, longitude: 120.912862 },
       { latitude: 14.846637, longitude: 120.91301 },
@@ -3886,8 +3409,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/204896912',
-    name: '',
+    id: "way/204896912",
+    name: "Daan sa Borol 2nd (walang pangalan #33)",
     coordinates: [
       { latitude: 14.847162, longitude: 120.910105 },
       { latitude: 14.847621, longitude: 120.909714 },
@@ -3899,8 +3422,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/204896913',
-    name: '',
+    id: "way/204896913",
+    name: "Daan sa Borol 2nd (walang pangalan #34)",
     coordinates: [
       { latitude: 14.848526, longitude: 120.909587 },
       { latitude: 14.848199, longitude: 120.909669 },
@@ -3913,8 +3436,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/204899408',
-    name: '',
+    id: "way/204899408",
+    name: "Daan sa Pulong Gubat (walang pangalan #11)",
     coordinates: [
       { latitude: 14.860073, longitude: 120.916152 },
       { latitude: 14.860423, longitude: 120.915806 },
@@ -3923,24 +3446,24 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/204899409',
-    name: '',
+    id: "way/204899409",
+    name: "Daan sa Pulong Gubat (walang pangalan #12)",
     coordinates: [
       { latitude: 14.862054, longitude: 120.915337 },
       { latitude: 14.862042, longitude: 120.915701 },
     ],
   },
   {
-    id: 'way/204899410',
-    name: '',
+    id: "way/204899410",
+    name: "Daan sa Pulong Gubat (walang pangalan #13)",
     coordinates: [
       { latitude: 14.860773, longitude: 120.917099 },
       { latitude: 14.860996, longitude: 120.917057 },
     ],
   },
   {
-    id: 'way/204899411',
-    name: '',
+    id: "way/204899411",
+    name: "Daan sa Pulong Gubat (walang pangalan #14)",
     coordinates: [
       { latitude: 14.861502, longitude: 120.917576 },
       { latitude: 14.861494, longitude: 120.917413 },
@@ -3957,8 +3480,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/204899412',
-    name: '',
+    id: "way/204899412",
+    name: "Daan sa Pulong Gubat (walang pangalan #15)",
     coordinates: [
       { latitude: 14.862856, longitude: 120.917963 },
       { latitude: 14.862736, longitude: 120.917249 },
@@ -3966,16 +3489,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/204899413',
-    name: '',
+    id: "way/204899413",
+    name: "Daan sa Pulong Gubat (walang pangalan #16)",
     coordinates: [
       { latitude: 14.860633, longitude: 120.916635 },
       { latitude: 14.860924, longitude: 120.916596 },
     ],
   },
   {
-    id: 'way/204899414',
-    name: '',
+    id: "way/204899414",
+    name: "Daan sa Pulong Gubat (walang pangalan #17)",
     coordinates: [
       { latitude: 14.860349, longitude: 120.916197 },
       { latitude: 14.860436, longitude: 120.916219 },
@@ -3983,8 +3506,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/204899416',
-    name: '',
+    id: "way/204899416",
+    name: "Daan sa Pulong Gubat (walang pangalan #18)",
     coordinates: [
       { latitude: 14.861416, longitude: 120.914399 },
       { latitude: 14.861678, longitude: 120.914393 },
@@ -3992,16 +3515,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/204899417',
-    name: '',
+    id: "way/204899417",
+    name: "Daan sa Pulong Gubat (walang pangalan #19)",
     coordinates: [
       { latitude: 14.860698, longitude: 120.916864 },
       { latitude: 14.86096, longitude: 120.91682 },
     ],
   },
   {
-    id: 'way/204899419',
-    name: '',
+    id: "way/204899419",
+    name: "Daan sa Pulong Gubat (walang pangalan #20)",
     coordinates: [
       { latitude: 14.863169, longitude: 120.91718 },
       { latitude: 14.862971, longitude: 120.91721 },
@@ -4011,8 +3534,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/204899420',
-    name: '',
+    id: "way/204899420",
+    name: "Daan sa Pulong Gubat (walang pangalan #21)",
     coordinates: [
       { latitude: 14.861971, longitude: 120.917458 },
       { latitude: 14.86191, longitude: 120.917042 },
@@ -4024,16 +3547,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/204899422',
-    name: '',
+    id: "way/204899422",
+    name: "Daan sa Pulong Gubat (walang pangalan #22)",
     coordinates: [
       { latitude: 14.862142, longitude: 120.916162 },
       { latitude: 14.861789, longitude: 120.916222 },
     ],
   },
   {
-    id: 'way/204899423',
-    name: '',
+    id: "way/204899423",
+    name: "Daan sa Pulong Gubat (walang pangalan #23)",
     coordinates: [
       { latitude: 14.860869, longitude: 120.915259 },
       { latitude: 14.861082, longitude: 120.915277 },
@@ -4045,8 +3568,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/204899424',
-    name: '',
+    id: "way/204899424",
+    name: "Daan sa Pulong Gubat (walang pangalan #24)",
     coordinates: [
       { latitude: 14.86096, longitude: 120.91682 },
       { latitude: 14.861175, longitude: 120.916785 },
@@ -4058,8 +3581,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/204899425',
-    name: '',
+    id: "way/204899425",
+    name: "Daan sa Pulong Gubat (walang pangalan #25)",
     coordinates: [
       { latitude: 14.862637, longitude: 120.917901 },
       { latitude: 14.862365, longitude: 120.917726 },
@@ -4068,8 +3591,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/204899426',
-    name: '',
+    id: "way/204899426",
+    name: "Daan sa Pulong Gubat (walang pangalan #26)",
     coordinates: [
       { latitude: 14.860807, longitude: 120.915876 },
       { latitude: 14.861028, longitude: 120.915857 },
@@ -4089,8 +3612,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/204899427',
-    name: '',
+    id: "way/204899427",
+    name: "Daan sa Pulong Gubat (walang pangalan #27)",
     coordinates: [
       { latitude: 14.860237, longitude: 120.916308 },
       { latitude: 14.860349, longitude: 120.916197 },
@@ -4098,8 +3621,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/204899428',
-    name: '',
+    id: "way/204899428",
+    name: "Daan sa Pulong Gubat (walang pangalan #28)",
     coordinates: [
       { latitude: 14.861546, longitude: 120.915357 },
       { latitude: 14.861536, longitude: 120.91558 },
@@ -4110,8 +3633,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/204899429',
-    name: '',
+    id: "way/204899429",
+    name: "Daan sa Pulong Gubat (walang pangalan #29)",
     coordinates: [
       { latitude: 14.862202, longitude: 120.91663 },
       { latitude: 14.862419, longitude: 120.9166 },
@@ -4122,16 +3645,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/204899430',
-    name: '',
+    id: "way/204899430",
+    name: "Daan sa Pulong Gubat (walang pangalan #30)",
     coordinates: [
       { latitude: 14.862039, longitude: 120.916655 },
       { latitude: 14.862153, longitude: 120.917574 },
     ],
   },
   {
-    id: 'way/204899431',
-    name: '',
+    id: "way/204899431",
+    name: "Daan sa Pulong Gubat (walang pangalan #31)",
     coordinates: [
       { latitude: 14.861466, longitude: 120.917117 },
       { latitude: 14.861689, longitude: 120.91708 },
@@ -4140,8 +3663,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/204899432',
-    name: '',
+    id: "way/204899432",
+    name: "Daan sa Pulong Gubat (walang pangalan #32)",
     coordinates: [
       { latitude: 14.862873, longitude: 120.916535 },
       { latitude: 14.862971, longitude: 120.91721 },
@@ -4149,16 +3672,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/204899433',
-    name: '',
+    id: "way/204899433",
+    name: "Daan sa Pulong Gubat (walang pangalan #33)",
     coordinates: [
       { latitude: 14.860532, longitude: 120.916428 },
       { latitude: 14.860886, longitude: 120.91637 },
     ],
   },
   {
-    id: 'way/204899434',
-    name: '',
+    id: "way/204899434",
+    name: "Daan sa Pulong Gubat (walang pangalan #34)",
     coordinates: [
       { latitude: 14.862005, longitude: 120.913829 },
       { latitude: 14.862033, longitude: 120.913625 },
@@ -4168,8 +3691,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/204899435',
-    name: '',
+    id: "way/204899435",
+    name: "Daan sa Pulong Gubat (walang pangalan #35)",
     coordinates: [
       { latitude: 14.861105, longitude: 120.917788 },
       { latitude: 14.860996, longitude: 120.917057 },
@@ -4188,24 +3711,24 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/204899436',
-    name: '',
+    id: "way/204899436",
+    name: "Daan sa Pulong Gubat (walang pangalan #36)",
     coordinates: [
       { latitude: 14.862132, longitude: 120.915954 },
       { latitude: 14.861758, longitude: 120.916012 },
     ],
   },
   {
-    id: 'way/204899437',
-    name: '',
+    id: "way/204899437",
+    name: "Daan sa Pulong Gubat (walang pangalan #37)",
     coordinates: [
       { latitude: 14.862168, longitude: 120.916396 },
       { latitude: 14.861822, longitude: 120.916447 },
     ],
   },
   {
-    id: 'way/204899438',
-    name: '',
+    id: "way/204899438",
+    name: "Daan sa Pulong Gubat (walang pangalan #38)",
     coordinates: [
       { latitude: 14.861831, longitude: 120.915377 },
       { latitude: 14.861839, longitude: 120.915315 },
@@ -4216,16 +3739,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/204900845',
-    name: '',
+    id: "way/204900845",
+    name: "Daan sa Borol 1st (walang pangalan #12)",
     coordinates: [
       { latitude: 14.831049, longitude: 120.918578 },
       { latitude: 14.83696, longitude: 120.917273 },
     ],
   },
   {
-    id: 'way/205710728',
-    name: '',
+    id: "way/205710728",
+    name: "Daan sa Borol 2nd (walang pangalan #35)",
     coordinates: [
       { latitude: 14.83835, longitude: 120.906437 },
       { latitude: 14.838334, longitude: 120.906175 },
@@ -4233,57 +3756,32 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/217105896',
-    name: '',
+    id: "way/217105896",
+    name: "Daan sa Pulong Gubat (walang pangalan #39)",
     coordinates: [
       { latitude: 14.861536, longitude: 120.91558 },
       { latitude: 14.861821, longitude: 120.915613 },
     ],
   },
   {
-    id: 'way/224949945',
-    name: 'Silverio Street',
+    id: "way/224949945",
+    name: "Silverio Street",
     coordinates: [
       { latitude: 14.841098, longitude: 120.902667 },
       { latitude: 14.841194, longitude: 120.903217 },
     ],
   },
   {
-    id: 'way/237523599',
-    name: '',
-    coordinates: [
-      { latitude: 14.846738, longitude: 120.905322 },
-      { latitude: 14.846757, longitude: 120.905408 },
-    ],
-  },
-  {
-    id: 'way/237523600',
-    name: '',
-    coordinates: [
-      { latitude: 14.846757, longitude: 120.905408 },
-      { latitude: 14.846812, longitude: 120.905686 },
-      { latitude: 14.846692, longitude: 120.905725 },
-    ],
-  },
-  {
-    id: 'way/237523601',
-    name: '',
-    coordinates: [
-      { latitude: 14.846692, longitude: 120.905725 },
-      { latitude: 14.846719, longitude: 120.90584 },
-    ],
-  },
-  {
-    id: 'way/345646910',
-    name: '',
+    id: "way/345646910",
+    name: "Daan sa Panginay (walang pangalan #65)",
     coordinates: [
       { latitude: 14.806842, longitude: 120.895665 },
       { latitude: 14.806762, longitude: 120.896177 },
     ],
   },
   {
-    id: 'way/347889374',
-    name: '',
+    id: "way/347889374",
+    name: "Daan sa Santol (walang pangalan #8)",
     coordinates: [
       { latitude: 14.85532, longitude: 120.91993 },
       { latitude: 14.85499, longitude: 120.91999 },
@@ -4315,8 +3813,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/347889616',
-    name: '',
+    id: "way/347889616",
+    name: "Daan sa Santol (walang pangalan #9)",
     coordinates: [
       { latitude: 14.854885, longitude: 120.918736 },
       { latitude: 14.854987, longitude: 120.918677 },
@@ -4324,17 +3822,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/347889760',
-    name: '',
-    coordinates: [
-      { latitude: 14.853896, longitude: 120.916742 },
-      { latitude: 14.854174, longitude: 120.916509 },
-      { latitude: 14.854216, longitude: 120.916472 },
-    ],
-  },
-  {
-    id: 'way/347892210',
-    name: '',
+    id: "way/347892210",
+    name: "Daan sa Santol (walang pangalan #10)",
     coordinates: [
       { latitude: 14.852371, longitude: 120.915239 },
       { latitude: 14.852509, longitude: 120.915098 },
@@ -4342,8 +3831,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/347892461',
-    name: '',
+    id: "way/347892461",
+    name: "Daan sa Santol (walang pangalan #11)",
     coordinates: [
       { latitude: 14.852152, longitude: 120.915016 },
       { latitude: 14.85195, longitude: 120.915207 },
@@ -4368,8 +3857,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/347892462',
-    name: '',
+    id: "way/347892462",
+    name: "Daan sa Santol (walang pangalan #12)",
     coordinates: [
       { latitude: 14.85274, longitude: 120.915573 },
       { latitude: 14.852594, longitude: 120.915698 },
@@ -4380,8 +3869,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/347892773',
-    name: '',
+    id: "way/347892773",
+    name: "Daan sa Santol (walang pangalan #13)",
     coordinates: [
       { latitude: 14.850701, longitude: 120.914029 },
       { latitude: 14.850586, longitude: 120.91374 },
@@ -4391,8 +3880,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/347892908',
-    name: '',
+    id: "way/347892908",
+    name: "Daan sa Borol 2nd (walang pangalan #36)",
     coordinates: [
       { latitude: 14.849851, longitude: 120.90966 },
       { latitude: 14.849345, longitude: 120.909895 },
@@ -4400,8 +3889,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/347893343',
-    name: '',
+    id: "way/347893343",
+    name: "Daan sa Borol 2nd (walang pangalan #37)",
     coordinates: [
       { latitude: 14.846849, longitude: 120.905316 },
       { latitude: 14.846809, longitude: 120.905009 },
@@ -4410,8 +3899,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/347893344',
-    name: '',
+    id: "way/347893344",
+    name: "Daan sa Borol 2nd (walang pangalan #38)",
     coordinates: [
       { latitude: 14.846762, longitude: 120.904612 },
       { latitude: 14.846408, longitude: 120.904624 },
@@ -4430,8 +3919,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/347893345',
-    name: '',
+    id: "way/347893345",
+    name: "Daan sa Borol 2nd (walang pangalan #39)",
     coordinates: [
       { latitude: 14.846456, longitude: 120.903564 },
       { latitude: 14.846454, longitude: 120.903593 },
@@ -4444,8 +3933,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/347893346',
-    name: '',
+    id: "way/347893346",
+    name: "Daan sa Borol 2nd (walang pangalan #40)",
     coordinates: [
       { latitude: 14.846018, longitude: 120.905348 },
       { latitude: 14.84603, longitude: 120.905566 },
@@ -4454,25 +3943,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/347893347',
-    name: '',
-    coordinates: [
-      { latitude: 14.84535, longitude: 120.905369 },
-      { latitude: 14.845354, longitude: 120.905464 },
-      { latitude: 14.845382, longitude: 120.905793 },
-    ],
-  },
-  {
-    id: 'way/347893539',
-    name: '',
+    id: "way/347893539",
+    name: "Daan sa Borol 2nd (walang pangalan #41)",
     coordinates: [
       { latitude: 14.847823, longitude: 120.905245 },
       { latitude: 14.847998, longitude: 120.906077 },
     ],
   },
   {
-    id: 'way/347893540',
-    name: '',
+    id: "way/347893540",
+    name: "Daan sa Borol 2nd (walang pangalan #42)",
     coordinates: [
       { latitude: 14.848233, longitude: 120.905215 },
       { latitude: 14.84805, longitude: 120.904654 },
@@ -4486,8 +3966,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/347893541',
-    name: '',
+    id: "way/347893541",
+    name: "Daan sa Borol 2nd (walang pangalan #43)",
     coordinates: [
       { latitude: 14.848061, longitude: 120.903611 },
       { latitude: 14.847793, longitude: 120.903692 },
@@ -4495,16 +3975,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/347893542',
-    name: '',
+    id: "way/347893542",
+    name: "Daan sa Borol 2nd (walang pangalan #44)",
     coordinates: [
       { latitude: 14.847793, longitude: 120.903692 },
       { latitude: 14.848108, longitude: 120.904477 },
     ],
   },
   {
-    id: 'way/347893543',
-    name: '',
+    id: "way/347893543",
+    name: "Daan sa Borol 2nd (walang pangalan #45)",
     coordinates: [
       { latitude: 14.848797, longitude: 120.905164 },
       { latitude: 14.848716, longitude: 120.904762 },
@@ -4515,8 +3995,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/347893544',
-    name: '',
+    id: "way/347893544",
+    name: "Daan sa Borol 2nd (walang pangalan #46)",
     coordinates: [
       { latitude: 14.849189, longitude: 120.905153 },
       { latitude: 14.849173, longitude: 120.904961 },
@@ -4537,156 +4017,24 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/347893545',
-    name: '',
-    coordinates: [
-      { latitude: 14.851416, longitude: 120.904968 },
-      { latitude: 14.851393, longitude: 120.904453 },
-      { latitude: 14.851398, longitude: 120.903983 },
-      { latitude: 14.851388, longitude: 120.903824 },
-      { latitude: 14.851339, longitude: 120.902812 },
-      { latitude: 14.85127, longitude: 120.902659 },
-      { latitude: 14.851209, longitude: 120.902538 },
-      { latitude: 14.851036, longitude: 120.902439 },
-      { latitude: 14.850904, longitude: 120.902447 },
-      { latitude: 14.850793, longitude: 120.902525 },
-      { latitude: 14.850751, longitude: 120.902638 },
-      { latitude: 14.850765, longitude: 120.902822 },
-    ],
-  },
-  {
-    id: 'way/347893546',
-    name: '',
-    coordinates: [
-      { latitude: 14.851339, longitude: 120.902812 },
-      { latitude: 14.850765, longitude: 120.902822 },
-    ],
-  },
-  {
-    id: 'way/347893547',
-    name: '',
-    coordinates: [
-      { latitude: 14.851398, longitude: 120.903983 },
-      { latitude: 14.85098, longitude: 120.904012 },
-    ],
-  },
-  {
-    id: 'way/347893594',
-    name: '',
-    coordinates: [
-      { latitude: 14.851888, longitude: 120.90515 },
-      { latitude: 14.851884, longitude: 120.9052 },
-      { latitude: 14.85189, longitude: 120.905323 },
-      { latitude: 14.851957, longitude: 120.905923 },
-      { latitude: 14.852022, longitude: 120.906535 },
-    ],
-  },
-  {
-    id: 'way/347894091',
-    name: '',
+    id: "way/347894091",
+    name: "Daan sa Pulong Gubat (walang pangalan #40)",
     coordinates: [
       { latitude: 14.86209, longitude: 120.908027 },
       { latitude: 14.862117, longitude: 120.908063 },
     ],
   },
   {
-    id: 'way/347894764',
-    name: '',
+    id: "way/347894764",
+    name: "Daan sa Pulong Gubat (walang pangalan #41)",
     coordinates: [
       { latitude: 14.864605, longitude: 120.906433 },
       { latitude: 14.864761, longitude: 120.905267 },
     ],
   },
   {
-    id: 'way/350700270',
-    name: '',
-    coordinates: [
-      { latitude: 14.807895, longitude: 120.909258 },
-      { latitude: 14.808092, longitude: 120.90929 },
-      { latitude: 14.808933, longitude: 120.909461 },
-    ],
-  },
-  {
-    id: 'way/350700274',
-    name: '',
-    coordinates: [
-      { latitude: 14.83096, longitude: 120.908031 },
-      { latitude: 14.831095, longitude: 120.908106 },
-      { latitude: 14.831143, longitude: 120.908014 },
-      { latitude: 14.831138, longitude: 120.907963 },
-      { latitude: 14.831074, longitude: 120.907778 },
-      { latitude: 14.831108, longitude: 120.907701 },
-    ],
-  },
-  {
-    id: 'way/350700276',
-    name: '',
-    coordinates: [
-      { latitude: 14.817476, longitude: 120.903394 },
-      { latitude: 14.818034, longitude: 120.903537 },
-      { latitude: 14.818079, longitude: 120.903536 },
-    ],
-  },
-  {
-    id: 'way/350700282',
-    name: '',
-    coordinates: [
-      { latitude: 14.808557, longitude: 120.912463 },
-      { latitude: 14.808552, longitude: 120.912105 },
-      { latitude: 14.808572, longitude: 120.911879 },
-      { latitude: 14.808643, longitude: 120.911335 },
-      { latitude: 14.808748, longitude: 120.910568 },
-      { latitude: 14.808933, longitude: 120.909461 },
-      { latitude: 14.80895, longitude: 120.909355 },
-      { latitude: 14.809011, longitude: 120.908897 },
-      { latitude: 14.80905, longitude: 120.908508 },
-      { latitude: 14.809061, longitude: 120.908309 },
-      { latitude: 14.80913, longitude: 120.907304 },
-      { latitude: 14.809117, longitude: 120.907278 },
-      { latitude: 14.809055, longitude: 120.907258 },
-      { latitude: 14.808412, longitude: 120.907134 },
-      { latitude: 14.807177, longitude: 120.906912 },
-    ],
-  },
-  {
-    id: 'way/350700283',
-    name: '',
-    coordinates: [
-      { latitude: 14.817207, longitude: 120.901803 },
-      { latitude: 14.817092, longitude: 120.902309 },
-      { latitude: 14.81675, longitude: 120.90373 },
-    ],
-  },
-  {
-    id: 'way/350700284',
-    name: 'Jollibee Drive Through',
-    coordinates: [
-      { latitude: 14.831378, longitude: 120.90888 },
-      { latitude: 14.831324, longitude: 120.908824 },
-      { latitude: 14.831375, longitude: 120.908721 },
-      { latitude: 14.831406, longitude: 120.908679 },
-      { latitude: 14.831409, longitude: 120.908648 },
-      { latitude: 14.831399, longitude: 120.908622 },
-      { latitude: 14.831221, longitude: 120.908524 },
-      { latitude: 14.831215, longitude: 120.90848 },
-      { latitude: 14.831343, longitude: 120.908274 },
-    ],
-  },
-  {
-    id: 'way/350700287',
-    name: '',
-    coordinates: [
-      { latitude: 14.818261, longitude: 120.902644 },
-      { latitude: 14.81822, longitude: 120.902619 },
-      { latitude: 14.818047, longitude: 120.902568 },
-      { latitude: 14.817907, longitude: 120.90253 },
-      { latitude: 14.817692, longitude: 120.902476 },
-      { latitude: 14.817092, longitude: 120.902309 },
-    ],
-  },
-  {
-    id: 'way/356696353',
-    name: '',
+    id: "way/356696353",
+    name: "Daan sa San Juan (walang pangalan #21)",
     coordinates: [
       { latitude: 14.817025, longitude: 120.913784 },
       { latitude: 14.817272, longitude: 120.913831 },
@@ -4702,8 +4050,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/392108803',
-    name: '',
+    id: "way/392108803",
+    name: "Daan sa Panginay (walang pangalan #66)",
     coordinates: [
       { latitude: 14.819982, longitude: 120.898432 },
       { latitude: 14.819988, longitude: 120.897944 },
@@ -4714,8 +4062,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/392108805',
-    name: '',
+    id: "way/392108805",
+    name: "Daan sa Panginay (walang pangalan #67)",
     coordinates: [
       { latitude: 14.819137, longitude: 120.898718 },
       { latitude: 14.819686, longitude: 120.898679 },
@@ -4735,8 +4083,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/426094491',
-    name: 'Milagrosa Street',
+    id: "way/426094491",
+    name: "Milagrosa Street",
     coordinates: [
       { latitude: 14.822233, longitude: 120.904097 },
       { latitude: 14.822109, longitude: 120.904216 },
@@ -4745,8 +4093,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/428833844',
-    name: '',
+    id: "way/428833844",
+    name: "Daan sa Panginay (walang pangalan #68)",
     coordinates: [
       { latitude: 14.825796, longitude: 120.902997 },
       { latitude: 14.82599, longitude: 120.903286 },
@@ -4760,8 +4108,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/428833845',
-    name: '',
+    id: "way/428833845",
+    name: "Daan sa Panginay (walang pangalan #69)",
     coordinates: [
       { latitude: 14.826142, longitude: 120.903383 },
       { latitude: 14.826686, longitude: 120.903995 },
@@ -4769,8 +4117,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/428833846',
-    name: '',
+    id: "way/428833846",
+    name: "Daan sa Panginay (walang pangalan #70)",
     coordinates: [
       { latitude: 14.826686, longitude: 120.903995 },
       { latitude: 14.826886, longitude: 120.903787 },
@@ -4786,42 +4134,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/428833847',
-    name: '',
+    id: "way/428833847",
+    name: "Daan sa Panginay (walang pangalan #71)",
     coordinates: [
       { latitude: 14.826438, longitude: 120.903231 },
       { latitude: 14.826886, longitude: 120.903787 },
     ],
   },
   {
-    id: 'way/428833894',
-    name: '',
-    coordinates: [
-      { latitude: 14.818275, longitude: 120.907663 },
-      { latitude: 14.818862, longitude: 120.907065 },
-      { latitude: 14.818919, longitude: 120.906987 },
-    ],
-  },
-  {
-    id: 'way/428833895',
-    name: '',
-    coordinates: [
-      { latitude: 14.818862, longitude: 120.907065 },
-      { latitude: 14.819059, longitude: 120.907243 },
-      { latitude: 14.819267, longitude: 120.907452 },
-    ],
-  },
-  {
-    id: 'way/428833896',
-    name: '',
-    coordinates: [
-      { latitude: 14.819059, longitude: 120.907243 },
-      { latitude: 14.81921, longitude: 120.907102 },
-    ],
-  },
-  {
-    id: 'way/444006687',
-    name: '',
+    id: "way/444006687",
+    name: "Daan sa Panginay (walang pangalan #72)",
     coordinates: [
       { latitude: 14.817494, longitude: 120.895372 },
       { latitude: 14.817445, longitude: 120.895571 },
@@ -4838,37 +4160,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/557974316',
-    name: '',
-    coordinates: [
-      { latitude: 14.85296, longitude: 120.905173 },
-      { latitude: 14.852966, longitude: 120.90526 },
-      { latitude: 14.853053, longitude: 120.906612 },
-      { latitude: 14.853109, longitude: 120.907388 },
-    ],
-  },
-  {
-    id: 'way/558973272',
-    name: '',
+    id: "way/558973272",
+    name: "Daan (walang pangalan, hindi matukoy ang barangay)",
     coordinates: [
       { latitude: 14.849588, longitude: 120.90139 },
       { latitude: 14.849584, longitude: 120.901348 },
     ],
   },
   {
-    id: 'way/558973273',
-    name: '',
-    coordinates: [
-      { latitude: 14.849725, longitude: 120.902642 },
-      { latitude: 14.849658, longitude: 120.902659 },
-      { latitude: 14.849192, longitude: 120.902768 },
-      { latitude: 14.84924, longitude: 120.903071 },
-      { latitude: 14.849545, longitude: 120.903006 },
-    ],
-  },
-  {
-    id: 'way/558973728',
-    name: '',
+    id: "way/558973728",
+    name: "Daan sa Borol 2nd (walang pangalan #47)",
     coordinates: [
       { latitude: 14.847042, longitude: 120.903263 },
       { latitude: 14.846812, longitude: 120.903279 },
@@ -4886,20 +4187,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/558973729',
-    name: '',
-    coordinates: [
-      { latitude: 14.84719, longitude: 120.903218 },
-      { latitude: 14.847095, longitude: 120.902073 },
-      { latitude: 14.847113, longitude: 120.902033 },
-      { latitude: 14.84714, longitude: 120.902008 },
-      { latitude: 14.848193, longitude: 120.901867 },
-      { latitude: 14.848945, longitude: 120.901788 },
-    ],
-  },
-  {
-    id: 'way/558973730',
-    name: '',
+    id: "way/558973730",
+    name: "Daan sa Borol 2nd (walang pangalan #48)",
     coordinates: [
       { latitude: 14.849052, longitude: 120.902881 },
       { latitude: 14.848254, longitude: 120.90304 },
@@ -4909,89 +4198,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/603957606',
-    name: '',
-    coordinates: [
-      { latitude: 14.826253, longitude: 120.897111 },
-      { latitude: 14.826234, longitude: 120.897103 },
-    ],
-  },
-  {
-    id: 'way/603957607',
-    name: '',
-    coordinates: [
-      { latitude: 14.825968, longitude: 120.897233 },
-      { latitude: 14.825999, longitude: 120.897253 },
-      { latitude: 14.826014, longitude: 120.89726 },
-      { latitude: 14.826027, longitude: 120.89726 },
-      { latitude: 14.826037, longitude: 120.897251 },
-      { latitude: 14.826099, longitude: 120.897094 },
-      { latitude: 14.826236, longitude: 120.897152 },
-      { latitude: 14.826253, longitude: 120.897111 },
-      { latitude: 14.826265, longitude: 120.897079 },
-      { latitude: 14.826275, longitude: 120.897054 },
-      { latitude: 14.826285, longitude: 120.897027 },
-      { latitude: 14.826299, longitude: 120.896993 },
-      { latitude: 14.826281, longitude: 120.896986 },
-    ],
-  },
-  {
-    id: 'way/603957608',
-    name: '',
-    coordinates: [
-      { latitude: 14.826267, longitude: 120.89702 },
-      { latitude: 14.826285, longitude: 120.897027 },
-    ],
-  },
-  {
-    id: 'way/603957609',
-    name: '',
-    coordinates: [
-      { latitude: 14.826257, longitude: 120.897046 },
-      { latitude: 14.826275, longitude: 120.897054 },
-    ],
-  },
-  {
-    id: 'way/603957610',
-    name: '',
-    coordinates: [
-      { latitude: 14.826247, longitude: 120.897071 },
-      { latitude: 14.826265, longitude: 120.897079 },
-    ],
-  },
-  {
-    id: 'way/603964785',
-    name: '',
-    coordinates: [
-      { latitude: 14.82633, longitude: 120.897211 },
-      { latitude: 14.826337, longitude: 120.897195 },
-      { latitude: 14.826236, longitude: 120.897152 },
-    ],
-  },
-  {
-    id: 'way/603974614',
-    name: '',
-    coordinates: [
-      { latitude: 14.820329, longitude: 120.905588 },
-      { latitude: 14.82035, longitude: 120.905646 },
-      { latitude: 14.820375, longitude: 120.9057 },
-      { latitude: 14.820401, longitude: 120.905737 },
-      { latitude: 14.820427, longitude: 120.905765 },
-      { latitude: 14.820452, longitude: 120.905775 },
-      { latitude: 14.82049, longitude: 120.905777 },
-    ],
-  },
-  {
-    id: 'way/603976521',
-    name: '',
-    coordinates: [
-      { latitude: 14.814256, longitude: 120.911486 },
-      { latitude: 14.814299, longitude: 120.91153 },
-    ],
-  },
-  {
-    id: 'way/604255636',
-    name: '',
+    id: "way/604255636",
+    name: "Daan sa Panginay (walang pangalan #73)",
     coordinates: [
       { latitude: 14.819795, longitude: 120.895687 },
       { latitude: 14.81988, longitude: 120.895791 },
@@ -4999,18 +4207,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/605128442',
-    name: '',
-    coordinates: [
-      { latitude: 14.84824, longitude: 120.905819 },
-      { latitude: 14.848169, longitude: 120.905619 },
-      { latitude: 14.84811, longitude: 120.905423 },
-      { latitude: 14.848083, longitude: 120.905229 },
-    ],
-  },
-  {
-    id: 'way/605128448',
-    name: '',
+    id: "way/605128448",
+    name: "Daan sa Borol 2nd (walang pangalan #49)",
     coordinates: [
       { latitude: 14.844317, longitude: 120.905951 },
       { latitude: 14.844835, longitude: 120.906198 },
@@ -5027,8 +4225,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/605128449',
-    name: '',
+    id: "way/605128449",
+    name: "Daan sa Borol 2nd (walang pangalan #50)",
     coordinates: [
       { latitude: 14.84426, longitude: 120.905402 },
       { latitude: 14.844311, longitude: 120.905819 },
@@ -5038,38 +4236,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/605128450',
-    name: '',
-    coordinates: [
-      { latitude: 14.842846, longitude: 120.922432 },
-      { latitude: 14.842874, longitude: 120.922189 },
-      { latitude: 14.842879, longitude: 120.922059 },
-      { latitude: 14.84286, longitude: 120.921932 },
-      { latitude: 14.842839, longitude: 120.921776 },
-    ],
-  },
-  {
-    id: 'way/605128451',
-    name: '',
-    coordinates: [
-      { latitude: 14.840752, longitude: 120.922412 },
-      { latitude: 14.840734, longitude: 120.922381 },
-      { latitude: 14.840715, longitude: 120.922344 },
-      { latitude: 14.840699, longitude: 120.922315 },
-    ],
-  },
-  {
-    id: 'way/605128460',
-    name: '',
-    coordinates: [
-      { latitude: 14.852422, longitude: 120.911725 },
-      { latitude: 14.851993, longitude: 120.910007 },
-      { latitude: 14.852932, longitude: 120.909696 },
-    ],
-  },
-  {
-    id: 'way/607465047',
-    name: 'MacArthur Highway',
+    id: "way/607465047",
+    name: "MacArthur Highway",
     coordinates: [
       { latitude: 14.800783, longitude: 120.922818 },
       { latitude: 14.800888, longitude: 120.92275 },
@@ -5169,26 +4337,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/607516473',
-    name: '',
-    coordinates: [
-      { latitude: 14.809192, longitude: 120.913771 },
-      { latitude: 14.809134, longitude: 120.914869 },
-      { latitude: 14.80912, longitude: 120.915052 },
-    ],
-  },
-  {
-    id: 'way/607516476',
-    name: '',
-    coordinates: [
-      { latitude: 14.809134, longitude: 120.914869 },
-      { latitude: 14.808677, longitude: 120.914853 },
-      { latitude: 14.808445, longitude: 120.914858 },
-    ],
-  },
-  {
-    id: 'way/607518585',
-    name: '',
+    id: "way/607518585",
+    name: "Daan sa San Juan (walang pangalan #22)",
     coordinates: [
       { latitude: 14.814759, longitude: 120.913323 },
       { latitude: 14.814876, longitude: 120.913142 },
@@ -5200,8 +4350,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/607518586',
-    name: '',
+    id: "way/607518586",
+    name: "Daan sa San Juan (walang pangalan #23)",
     coordinates: [
       { latitude: 14.813454, longitude: 120.91426 },
       { latitude: 14.813622, longitude: 120.914306 },
@@ -5211,8 +4361,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/607518587',
-    name: '',
+    id: "way/607518587",
+    name: "Daan sa San Juan (walang pangalan #24)",
     coordinates: [
       { latitude: 14.814303, longitude: 120.913559 },
       { latitude: 14.814191, longitude: 120.913752 },
@@ -5220,8 +4370,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/607518588',
-    name: '',
+    id: "way/607518588",
+    name: "Daan sa San Juan (walang pangalan #25)",
     coordinates: [
       { latitude: 14.813888, longitude: 120.914981 },
       { latitude: 14.813966, longitude: 120.914714 },
@@ -5232,8 +4382,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/607518589',
-    name: '',
+    id: "way/607518589",
+    name: "Daan sa San Juan (walang pangalan #26)",
     coordinates: [
       { latitude: 14.813937, longitude: 120.91341 },
       { latitude: 14.814141, longitude: 120.913492 },
@@ -5246,16 +4396,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/607518590',
-    name: '',
+    id: "way/607518590",
+    name: "Daan sa San Juan (walang pangalan #27)",
     coordinates: [
       { latitude: 14.814191, longitude: 120.913752 },
       { latitude: 14.814531, longitude: 120.913937 },
     ],
   },
   {
-    id: 'way/607518591',
-    name: '',
+    id: "way/607518591",
+    name: "Daan sa San Juan (walang pangalan #28)",
     coordinates: [
       { latitude: 14.815041, longitude: 120.913516 },
       { latitude: 14.814808, longitude: 120.913362 },
@@ -5264,8 +4414,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/607518592',
-    name: '',
+    id: "way/607518592",
+    name: "Daan sa San Juan (walang pangalan #29)",
     coordinates: [
       { latitude: 14.81446, longitude: 120.91433 },
       { latitude: 14.814186, longitude: 120.914169 },
@@ -5273,8 +4423,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/607608137',
-    name: '',
+    id: "way/607608137",
+    name: "Daan sa San Juan (walang pangalan #30)",
     coordinates: [
       { latitude: 14.811091, longitude: 120.911834 },
       { latitude: 14.811294, longitude: 120.911773 },
@@ -5288,8 +4438,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/607608141',
-    name: 'MacArthur Highway',
+    id: "way/607608141",
+    name: "MacArthur Highway",
     coordinates: [
       { latitude: 14.820861, longitude: 120.903219 },
       { latitude: 14.820967, longitude: 120.903103 },
@@ -5344,16 +4494,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/607608142',
-    name: '',
+    id: "way/607608142",
+    name: "Daan sa San Juan (walang pangalan #31)",
     coordinates: [
       { latitude: 14.81238, longitude: 120.910831 },
       { latitude: 14.81256, longitude: 120.910897 },
     ],
   },
   {
-    id: 'way/607608143',
-    name: 'MacArthur Highway',
+    id: "way/607608143",
+    name: "MacArthur Highway",
     coordinates: [
       { latitude: 14.826057, longitude: 120.896758 },
       { latitude: 14.825898, longitude: 120.897192 },
@@ -5409,8 +4559,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/607608145',
-    name: '',
+    id: "way/607608145",
+    name: "Daan sa Wawa (walang pangalan #28)",
     coordinates: [
       { latitude: 14.815488, longitude: 120.905559 },
       { latitude: 14.815382, longitude: 120.905287 },
@@ -5426,8 +4576,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/607608148',
-    name: '',
+    id: "way/607608148",
+    name: "Daan sa San Juan (walang pangalan #32)",
     coordinates: [
       { latitude: 14.812982, longitude: 120.909668 },
       { latitude: 14.812979, longitude: 120.909758 },
@@ -5438,106 +4588,32 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/607615657',
-    name: '',
-    coordinates: [
-      { latitude: 14.819655, longitude: 120.904544 },
-      { latitude: 14.819677, longitude: 120.904556 },
-      { latitude: 14.819731, longitude: 120.904599 },
-    ],
-  },
-  {
-    id: 'way/607623915',
-    name: '',
-    coordinates: [
-      { latitude: 14.818938, longitude: 120.9053 },
-      { latitude: 14.819105, longitude: 120.90547 },
-      { latitude: 14.819221, longitude: 120.905521 },
-    ],
-  },
-  {
-    id: 'way/607634022',
-    name: '',
-    coordinates: [
-      { latitude: 14.822364, longitude: 120.898138 },
-      { latitude: 14.822051, longitude: 120.898791 },
-      { latitude: 14.822044, longitude: 120.89885 },
-      { latitude: 14.822053, longitude: 120.898884 },
-      { latitude: 14.822077, longitude: 120.898912 },
-      { latitude: 14.822326, longitude: 120.899054 },
-      { latitude: 14.822448, longitude: 120.899138 },
-      { latitude: 14.823747, longitude: 120.899767 },
-      { latitude: 14.823875, longitude: 120.899501 },
-      { latitude: 14.823998, longitude: 120.899238 },
-      { latitude: 14.824096, longitude: 120.899028 },
-      { latitude: 14.823414, longitude: 120.898672 },
-      { latitude: 14.823257, longitude: 120.898582 },
-      { latitude: 14.822711, longitude: 120.898276 },
-      { latitude: 14.822444, longitude: 120.898137 },
-      { latitude: 14.82241, longitude: 120.898123 },
-      { latitude: 14.822386, longitude: 120.898124 },
-      { latitude: 14.822364, longitude: 120.898138 },
-    ],
-  },
-  {
-    id: 'way/607634023',
-    name: 'MacArthur Highway',
+    id: "way/607634023",
+    name: "MacArthur Highway",
     coordinates: [
       { latitude: 14.826144, longitude: 120.89655 },
       { latitude: 14.826057, longitude: 120.896758 },
     ],
   },
   {
-    id: 'way/607634024',
-    name: '',
+    id: "way/607634024",
+    name: "Daan sa Panginay (walang pangalan #74)",
     coordinates: [
       { latitude: 14.822836, longitude: 120.897921 },
       { latitude: 14.823258, longitude: 120.897105 },
     ],
   },
   {
-    id: 'way/607634025',
-    name: '',
-    coordinates: [
-      { latitude: 14.82261, longitude: 120.897807 },
-      { latitude: 14.822501, longitude: 120.897745 },
-      { latitude: 14.822481, longitude: 120.897717 },
-      { latitude: 14.822477, longitude: 120.897668 },
-      { latitude: 14.822773, longitude: 120.897177 },
-    ],
-  },
-  {
-    id: 'way/607634026',
-    name: '',
-    coordinates: [
-      { latitude: 14.82444, longitude: 120.899187 },
-      { latitude: 14.824302, longitude: 120.899145 },
-      { latitude: 14.824214, longitude: 120.8991 },
-      { latitude: 14.824141, longitude: 120.89906 },
-      { latitude: 14.824096, longitude: 120.899028 },
-    ],
-  },
-  {
-    id: 'way/607634030',
-    name: '',
-    coordinates: [
-      { latitude: 14.825077, longitude: 120.898681 },
-      { latitude: 14.825028, longitude: 120.898627 },
-      { latitude: 14.824999, longitude: 120.898563 },
-      { latitude: 14.824923, longitude: 120.898209 },
-    ],
-  },
-  {
-    id: 'way/607634031',
-    name: '',
+    id: "way/607634031",
+    name: "Daan sa Panginay (walang pangalan #75)",
     coordinates: [
       { latitude: 14.823885, longitude: 120.898487 },
       { latitude: 14.82408, longitude: 120.898062 },
     ],
   },
   {
-    id: 'way/607634032',
-    name: '',
+    id: "way/607634032",
+    name: "Daan sa Panginay (walang pangalan #76)",
     coordinates: [
       { latitude: 14.823615, longitude: 120.898338 },
       { latitude: 14.823754, longitude: 120.898072 },
@@ -5545,43 +4621,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/607634033',
-    name: '',
-    coordinates: [
-      { latitude: 14.823792, longitude: 120.899791 },
-      { latitude: 14.823821, longitude: 120.899809 },
-      { latitude: 14.823886, longitude: 120.89986 },
-    ],
-  },
-  {
-    id: 'way/607665606',
-    name: '',
-    coordinates: [
-      { latitude: 14.826881, longitude: 120.894764 },
-      { latitude: 14.826824, longitude: 120.894749 },
-      { latitude: 14.826776, longitude: 120.894739 },
-      { latitude: 14.826727, longitude: 120.894733 },
-      { latitude: 14.826698, longitude: 120.894727 },
-      { latitude: 14.826086, longitude: 120.894606 },
-      { latitude: 14.825599, longitude: 120.894509 },
-      { latitude: 14.825271, longitude: 120.8945 },
-      { latitude: 14.825262, longitude: 120.894032 },
-      { latitude: 14.825226, longitude: 120.894018 },
-      { latitude: 14.82497, longitude: 120.89402 },
-      { latitude: 14.824972, longitude: 120.893641 },
-    ],
-  },
-  {
-    id: 'way/607928061',
-    name: '',
+    id: "way/607928061",
+    name: "Daan sa Wawa (walang pangalan #29)",
     coordinates: [
       { latitude: 14.819133, longitude: 120.903659 },
       { latitude: 14.819047, longitude: 120.903604 },
     ],
   },
   {
-    id: 'way/607928063',
-    name: '',
+    id: "way/607928063",
+    name: "Daan sa Wawa (walang pangalan #30)",
     coordinates: [
       { latitude: 14.819047, longitude: 120.903604 },
       { latitude: 14.81891, longitude: 120.903549 },
@@ -5590,30 +4639,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/608073643',
-    name: '',
-    coordinates: [
-      { latitude: 14.8259, longitude: 120.89741 },
-      { latitude: 14.825928, longitude: 120.897436 },
-    ],
-  },
-  {
-    id: 'way/608073644',
-    name: '',
-    coordinates: [
-      { latitude: 14.826246, longitude: 120.897611 },
-      { latitude: 14.826275, longitude: 120.89762 },
-      { latitude: 14.826304, longitude: 120.897613 },
-      { latitude: 14.826325, longitude: 120.897603 },
-      { latitude: 14.826339, longitude: 120.897569 },
-      { latitude: 14.826337, longitude: 120.897539 },
-      { latitude: 14.826303, longitude: 120.897493 },
-      { latitude: 14.825971, longitude: 120.897352 },
-    ],
-  },
-  {
-    id: 'way/608228423',
-    name: '',
+    id: "way/608228423",
+    name: "Daan sa Wawa (walang pangalan #31)",
     coordinates: [
       { latitude: 14.822649, longitude: 120.905903 },
       { latitude: 14.822337, longitude: 120.90529 },
@@ -5621,66 +4648,24 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/608228424',
-    name: '',
-    coordinates: [
-      { latitude: 14.821239, longitude: 120.903809 },
-      { latitude: 14.821226, longitude: 120.904027 },
-      { latitude: 14.821234, longitude: 120.904065 },
-      { latitude: 14.821272, longitude: 120.904184 },
-      { latitude: 14.821325, longitude: 120.904318 },
-      { latitude: 14.821469, longitude: 120.904556 },
-    ],
-  },
-  {
-    id: 'way/608228426',
-    name: '',
-    coordinates: [
-      { latitude: 14.822229, longitude: 120.902721 },
-      { latitude: 14.822247, longitude: 120.903008 },
-      { latitude: 14.822251, longitude: 120.903107 },
-      { latitude: 14.822251, longitude: 120.903211 },
-      { latitude: 14.822245, longitude: 120.90329 },
-      { latitude: 14.822229, longitude: 120.903363 },
-      { latitude: 14.822199, longitude: 120.903407 },
-      { latitude: 14.822045, longitude: 120.903508 },
-      { latitude: 14.822005, longitude: 120.903556 },
-      { latitude: 14.821976, longitude: 120.903612 },
-      { latitude: 14.821941, longitude: 120.903651 },
-      { latitude: 14.821659, longitude: 120.903848 },
-      { latitude: 14.821647, longitude: 120.903884 },
-    ],
-  },
-  {
-    id: 'way/608254316',
-    name: '',
-    coordinates: [
-      { latitude: 14.82143, longitude: 120.902687 },
-      { latitude: 14.821445, longitude: 120.902689 },
-      { latitude: 14.821461, longitude: 120.902684 },
-      { latitude: 14.821714, longitude: 120.902426 },
-      { latitude: 14.821723, longitude: 120.902387 },
-    ],
-  },
-  {
-    id: 'way/608611389',
-    name: '',
+    id: "way/608611389",
+    name: "Daan sa San Juan (walang pangalan #33)",
     coordinates: [
       { latitude: 14.816906, longitude: 120.910322 },
       { latitude: 14.816629, longitude: 120.910583 },
     ],
   },
   {
-    id: 'way/608611390',
-    name: '',
+    id: "way/608611390",
+    name: "Daan sa San Juan (walang pangalan #34)",
     coordinates: [
       { latitude: 14.816657, longitude: 120.91002 },
       { latitude: 14.817049, longitude: 120.909622 },
     ],
   },
   {
-    id: 'way/608611391',
-    name: 'Sebastian Street',
+    id: "way/608611391",
+    name: "Sebastian Street",
     coordinates: [
       { latitude: 14.815048, longitude: 120.907718 },
       { latitude: 14.814868, longitude: 120.908208 },
@@ -5701,24 +4686,24 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/608611392',
-    name: '',
+    id: "way/608611392",
+    name: "Daan sa San Juan (walang pangalan #35)",
     coordinates: [
       { latitude: 14.81713, longitude: 120.909752 },
       { latitude: 14.816767, longitude: 120.91015 },
     ],
   },
   {
-    id: 'way/608611394',
-    name: '',
+    id: "way/608611394",
+    name: "Daan sa San Juan (walang pangalan #36)",
     coordinates: [
       { latitude: 14.817366, longitude: 120.909975 },
       { latitude: 14.816956, longitude: 120.910378 },
     ],
   },
   {
-    id: 'way/608908254',
-    name: '',
+    id: "way/608908254",
+    name: "Daan sa Panginay (walang pangalan #77)",
     coordinates: [
       { latitude: 14.815568, longitude: 120.901864 },
       { latitude: 14.815697, longitude: 120.901943 },
@@ -5731,8 +4716,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/608908255',
-    name: '',
+    id: "way/608908255",
+    name: "Daan sa Wawa (walang pangalan #32)",
     coordinates: [
       { latitude: 14.816293, longitude: 120.902429 },
       { latitude: 14.816158, longitude: 120.902342 },
@@ -5740,8 +4725,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/608908256',
-    name: '',
+    id: "way/608908256",
+    name: "Daan sa Panginay (walang pangalan #78)",
     coordinates: [
       { latitude: 14.815623, longitude: 120.90207 },
       { latitude: 14.815697, longitude: 120.901943 },
@@ -5750,8 +4735,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/608908258',
-    name: '',
+    id: "way/608908258",
+    name: "Daan sa Panginay (walang pangalan #79)",
     coordinates: [
       { latitude: 14.815471, longitude: 120.901407 },
       { latitude: 14.815475, longitude: 120.901421 },
@@ -5765,8 +4750,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/608921404',
-    name: '',
+    id: "way/608921404",
+    name: "Daan sa Wawa (walang pangalan #33)",
     coordinates: [
       { latitude: 14.816, longitude: 120.902887 },
       { latitude: 14.816112, longitude: 120.902965 },
@@ -5774,25 +4759,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/608921405',
-    name: '',
+    id: "way/608921405",
+    name: "Daan sa Wawa (walang pangalan #34)",
     coordinates: [
       { latitude: 14.815782, longitude: 120.903275 },
       { latitude: 14.816111, longitude: 120.903416 },
     ],
   },
   {
-    id: 'way/608921406',
-    name: '',
-    coordinates: [
-      { latitude: 14.817907, longitude: 120.90253 },
-      { latitude: 14.818073, longitude: 120.901837 },
-      { latitude: 14.818131, longitude: 120.901594 },
-    ],
-  },
-  {
-    id: 'way/608921408',
-    name: '',
+    id: "way/608921408",
+    name: "Daan sa Wawa (walang pangalan #35)",
     coordinates: [
       { latitude: 14.814397, longitude: 120.903176 },
       { latitude: 14.814295, longitude: 120.903361 },
@@ -5803,8 +4779,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/608923230',
-    name: '',
+    id: "way/608923230",
+    name: "Daan sa Panginay (walang pangalan #80)",
     coordinates: [
       { latitude: 14.817561, longitude: 120.893741 },
       { latitude: 14.817713, longitude: 120.893752 },
@@ -5813,16 +4789,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/608923232',
-    name: '',
+    id: "way/608923232",
+    name: "Daan sa Panginay (walang pangalan #81)",
     coordinates: [
       { latitude: 14.817846, longitude: 120.896526 },
       { latitude: 14.817539, longitude: 120.896567 },
     ],
   },
   {
-    id: 'way/608923233',
-    name: '',
+    id: "way/608923233",
+    name: "Daan sa Panginay (walang pangalan #82)",
     coordinates: [
       { latitude: 14.817432, longitude: 120.896915 },
       { latitude: 14.817036, longitude: 120.896869 },
@@ -5833,8 +4809,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/608931263',
-    name: '',
+    id: "way/608931263",
+    name: "Daan sa Panginay (walang pangalan #83)",
     coordinates: [
       { latitude: 14.814454, longitude: 120.894523 },
       { latitude: 14.814408, longitude: 120.894221 },
@@ -5842,8 +4818,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/608931265',
-    name: '',
+    id: "way/608931265",
+    name: "Daan sa Panginay (walang pangalan #84)",
     coordinates: [
       { latitude: 14.814161, longitude: 120.894258 },
       { latitude: 14.814205, longitude: 120.894549 },
@@ -5851,8 +4827,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/608931266',
-    name: '',
+    id: "way/608931266",
+    name: "Daan sa Panginay (walang pangalan #85)",
     coordinates: [
       { latitude: 14.811597, longitude: 120.896587 },
       { latitude: 14.811646, longitude: 120.896171 },
@@ -5866,16 +4842,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/608931269',
-    name: '',
+    id: "way/608931269",
+    name: "Daan sa Panginay (walang pangalan #86)",
     coordinates: [
       { latitude: 14.814224, longitude: 120.893206 },
       { latitude: 14.814069, longitude: 120.893237 },
     ],
   },
   {
-    id: 'way/608931274',
-    name: '',
+    id: "way/608931274",
+    name: "Daan sa Panginay (walang pangalan #87)",
     coordinates: [
       { latitude: 14.810776, longitude: 120.894981 },
       { latitude: 14.810804, longitude: 120.894951 },
@@ -5886,8 +4862,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/608931277',
-    name: '',
+    id: "way/608931277",
+    name: "Daan sa Panginay (walang pangalan #88)",
     coordinates: [
       { latitude: 14.813171, longitude: 120.894139 },
       { latitude: 14.813358, longitude: 120.894107 },
@@ -5898,8 +4874,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/608931278',
-    name: '',
+    id: "way/608931278",
+    name: "Daan sa Panginay (walang pangalan #89)",
     coordinates: [
       { latitude: 14.813949, longitude: 120.894855 },
       { latitude: 14.81423, longitude: 120.894842 },
@@ -5908,8 +4884,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/608931279',
-    name: '',
+    id: "way/608931279",
+    name: "Daan sa Panginay (walang pangalan #90)",
     coordinates: [
       { latitude: 14.816652, longitude: 120.897978 },
       { latitude: 14.816589, longitude: 120.898058 },
@@ -5924,8 +4900,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/608931284',
-    name: '',
+    id: "way/608931284",
+    name: "Daan sa Panginay (walang pangalan #91)",
     coordinates: [
       { latitude: 14.816713, longitude: 120.897121 },
       { latitude: 14.816608, longitude: 120.897124 },
@@ -5941,16 +4917,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/608931286',
-    name: '',
+    id: "way/608931286",
+    name: "Daan sa Panginay (walang pangalan #92)",
     coordinates: [
       { latitude: 14.814454, longitude: 120.894523 },
       { latitude: 14.814205, longitude: 120.894549 },
     ],
   },
   {
-    id: 'way/608952579',
-    name: '',
+    id: "way/608952579",
+    name: "Daan sa Panginay (walang pangalan #93)",
     coordinates: [
       { latitude: 14.809914, longitude: 120.895428 },
       { latitude: 14.809913, longitude: 120.895325 },
@@ -5961,28 +4937,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/608952583',
-    name: '',
-    coordinates: [
-      { latitude: 14.810498, longitude: 120.896125 },
-      { latitude: 14.810494, longitude: 120.896041 },
-      { latitude: 14.810483, longitude: 120.895806 },
-      { latitude: 14.810482, longitude: 120.895793 },
-    ],
-  },
-  {
-    id: 'way/609197609',
-    name: '',
-    coordinates: [
-      { latitude: 14.806069, longitude: 120.912306 },
-      { latitude: 14.806416, longitude: 120.91173 },
-      { latitude: 14.806712, longitude: 120.91124 },
-      { latitude: 14.806862, longitude: 120.910991 },
-    ],
-  },
-  {
-    id: 'way/610916341',
-    name: '',
+    id: "way/610916341",
+    name: "Daan sa San Juan (walang pangalan #37)",
     coordinates: [
       { latitude: 14.820217, longitude: 120.916816 },
       { latitude: 14.820122, longitude: 120.917029 },
@@ -5991,8 +4947,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/610916343',
-    name: '',
+    id: "way/610916343",
+    name: "Daan (walang pangalan, hindi matukoy ang barangay)",
     coordinates: [
       { latitude: 14.819915, longitude: 120.917379 },
       { latitude: 14.819797, longitude: 120.917608 },
@@ -6006,8 +4962,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/645193165',
-    name: '',
+    id: "way/645193165",
+    name: "Daan sa Borol 2nd (walang pangalan #51)",
     coordinates: [
       { latitude: 14.837377, longitude: 120.904726 },
       { latitude: 14.837392, longitude: 120.904282 },
@@ -6019,8 +4975,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/652749968',
-    name: '',
+    id: "way/652749968",
+    name: "Daan sa Borol 2nd (walang pangalan #52)",
     coordinates: [
       { latitude: 14.837747, longitude: 120.903384 },
       { latitude: 14.837831, longitude: 120.904016 },
@@ -6029,21 +4985,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/653682800',
-    name: '',
-    coordinates: [
-      { latitude: 14.823882, longitude: 120.890058 },
-      { latitude: 14.823983, longitude: 120.890804 },
-      { latitude: 14.824324, longitude: 120.890803 },
-      { latitude: 14.824509, longitude: 120.89185 },
-      { latitude: 14.824435, longitude: 120.892144 },
-      { latitude: 14.824464, longitude: 120.892352 },
-      { latitude: 14.824548, longitude: 120.892584 },
-    ],
-  },
-  {
-    id: 'way/674171528',
-    name: '',
+    id: "way/674171528",
+    name: "Daan sa Borol 2nd (walang pangalan #53)",
     coordinates: [
       { latitude: 14.849133, longitude: 120.908586 },
       { latitude: 14.848578, longitude: 120.908878 },
@@ -6055,8 +4998,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/674171530',
-    name: '',
+    id: "way/674171530",
+    name: "Daan sa Dalig (walang pangalan #3)",
     coordinates: [
       { latitude: 14.840879, longitude: 120.921366 },
       { latitude: 14.841028, longitude: 120.921731 },
@@ -6066,8 +5009,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/688265781',
-    name: 'San Luis Street',
+    id: "way/688265781",
+    name: "San Luis Street",
     coordinates: [
       { latitude: 14.823323, longitude: 120.892491 },
       { latitude: 14.822777, longitude: 120.892544 },
@@ -6085,8 +5028,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/688555961',
-    name: '',
+    id: "way/688555961",
+    name: "Daan sa Panginay (walang pangalan #94)",
     coordinates: [
       { latitude: 14.820579, longitude: 120.90344 },
       { latitude: 14.820513, longitude: 120.903376 },
@@ -6109,100 +5052,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/688555962',
-    name: '',
-    coordinates: [
-      { latitude: 14.818461, longitude: 120.903089 },
-      { latitude: 14.818356, longitude: 120.90307 },
-      { latitude: 14.818222, longitude: 120.903044 },
-    ],
-  },
-  {
-    id: 'way/688555963',
-    name: '',
-    coordinates: [
-      { latitude: 14.81766, longitude: 120.905584 },
-      { latitude: 14.817597, longitude: 120.905951 },
-      { latitude: 14.817599, longitude: 120.905973 },
-      { latitude: 14.81762, longitude: 120.905992 },
-      { latitude: 14.817649, longitude: 120.906003 },
-      { latitude: 14.817755, longitude: 120.906019 },
-    ],
-  },
-  {
-    id: 'way/688555964',
-    name: '',
-    coordinates: [
-      { latitude: 14.817761, longitude: 120.904963 },
-      { latitude: 14.81766, longitude: 120.905584 },
-    ],
-  },
-  {
-    id: 'way/688555965',
-    name: '',
-    coordinates: [
-      { latitude: 14.817315, longitude: 120.905197 },
-      { latitude: 14.817393, longitude: 120.905213 },
-      { latitude: 14.817443, longitude: 120.905204 },
-      { latitude: 14.817469, longitude: 120.905191 },
-      { latitude: 14.817504, longitude: 120.905153 },
-      { latitude: 14.817542, longitude: 120.905107 },
-      { latitude: 14.817559, longitude: 120.905021 },
-      { latitude: 14.817556, longitude: 120.904941 },
-      { latitude: 14.817536, longitude: 120.904896 },
-      { latitude: 14.817497, longitude: 120.904862 },
-      { latitude: 14.817366, longitude: 120.904827 },
-      { latitude: 14.817232, longitude: 120.904795 },
-      { latitude: 14.81715, longitude: 120.904798 },
-      { latitude: 14.817086, longitude: 120.904838 },
-      { latitude: 14.817041, longitude: 120.904907 },
-      { latitude: 14.817025, longitude: 120.904978 },
-      { latitude: 14.817045, longitude: 120.905056 },
-      { latitude: 14.817071, longitude: 120.905095 },
-      { latitude: 14.817096, longitude: 120.905118 },
-      { latitude: 14.817163, longitude: 120.905153 },
-      { latitude: 14.817315, longitude: 120.905197 },
-    ],
-  },
-  {
-    id: 'way/688555966',
-    name: '',
-    coordinates: [
-      { latitude: 14.816437, longitude: 120.904281 },
-      { latitude: 14.816355, longitude: 120.904511 },
-    ],
-  },
-  {
-    id: 'way/688555967',
-    name: '',
-    coordinates: [
-      { latitude: 14.818297, longitude: 120.901579 },
-      { latitude: 14.818343, longitude: 120.901583 },
-      { latitude: 14.818367, longitude: 120.90159 },
-      { latitude: 14.818382, longitude: 120.901613 },
-      { latitude: 14.818394, longitude: 120.901738 },
-      { latitude: 14.818421, longitude: 120.901884 },
-      { latitude: 14.818434, longitude: 120.901905 },
-      { latitude: 14.818466, longitude: 120.901932 },
-      { latitude: 14.818533, longitude: 120.901939 },
-      { latitude: 14.818611, longitude: 120.901946 },
-      { latitude: 14.818667, longitude: 120.90195 },
-    ],
-  },
-  {
-    id: 'way/688555968',
-    name: '',
-    coordinates: [
-      { latitude: 14.818131, longitude: 120.901594 },
-      { latitude: 14.81815, longitude: 120.901577 },
-      { latitude: 14.818172, longitude: 120.901568 },
-      { latitude: 14.818191, longitude: 120.901568 },
-      { latitude: 14.818297, longitude: 120.901579 },
-    ],
-  },
-  {
-    id: 'way/688555970',
-    name: '',
+    id: "way/688555970",
+    name: "Daan sa Wawa (walang pangalan #36)",
     coordinates: [
       { latitude: 14.816337, longitude: 120.90524 },
       { latitude: 14.816172, longitude: 120.905318 },
@@ -6211,8 +5062,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/688555971',
-    name: '',
+    id: "way/688555971",
+    name: "Daan sa Wawa (walang pangalan #37)",
     coordinates: [
       { latitude: 14.816071, longitude: 120.904085 },
       { latitude: 14.816065, longitude: 120.904126 },
@@ -6227,26 +5078,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/688555972',
-    name: '',
-    coordinates: [
-      { latitude: 14.817092, longitude: 120.902309 },
-      { latitude: 14.816595, longitude: 120.902012 },
-      { latitude: 14.816263, longitude: 120.901797 },
-      { latitude: 14.815651, longitude: 120.901389 },
-      { latitude: 14.815636, longitude: 120.901333 },
-      { latitude: 14.815999, longitude: 120.900722 },
-      { latitude: 14.816064, longitude: 120.900684 },
-      { latitude: 14.816709, longitude: 120.901108 },
-      { latitude: 14.816774, longitude: 120.901019 },
-      { latitude: 14.817272, longitude: 120.901347 },
-      { latitude: 14.817285, longitude: 120.901408 },
-      { latitude: 14.817207, longitude: 120.901803 },
-    ],
-  },
-  {
-    id: 'way/688555973',
-    name: '',
+    id: "way/688555973",
+    name: "Daan sa Wawa (walang pangalan #38)",
     coordinates: [
       { latitude: 14.815198, longitude: 120.902641 },
       { latitude: 14.815226, longitude: 120.90264 },
@@ -6255,8 +5088,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/688555974',
-    name: '',
+    id: "way/688555974",
+    name: "Daan sa Wawa (walang pangalan #39)",
     coordinates: [
       { latitude: 14.816168, longitude: 120.90299 },
       { latitude: 14.816205, longitude: 120.903008 },
@@ -6268,8 +5101,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/688555975',
-    name: '',
+    id: "way/688555975",
+    name: "Daan sa Panginay (walang pangalan #95)",
     coordinates: [
       { latitude: 14.815541, longitude: 120.900869 },
       { latitude: 14.815329, longitude: 120.901289 },
@@ -6281,8 +5114,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/688555976',
-    name: '',
+    id: "way/688555976",
+    name: "Daan sa Panginay (walang pangalan #96)",
     coordinates: [
       { latitude: 14.814979, longitude: 120.900518 },
       { latitude: 14.815505, longitude: 120.900806 },
@@ -6292,8 +5125,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/688555977',
-    name: '',
+    id: "way/688555977",
+    name: "Daan sa Wawa (walang pangalan #40)",
     coordinates: [
       { latitude: 14.815672, longitude: 120.902914 },
       { latitude: 14.815691, longitude: 120.902941 },
@@ -6303,40 +5136,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/688555978',
-    name: '',
-    coordinates: [
-      { latitude: 14.818079, longitude: 120.903536 },
-      { latitude: 14.818114, longitude: 120.903514 },
-      { latitude: 14.818138, longitude: 120.903469 },
-      { latitude: 14.818222, longitude: 120.903044 },
-      { latitude: 14.818272, longitude: 120.902698 },
-      { latitude: 14.818261, longitude: 120.902644 },
-    ],
-  },
-  {
-    id: 'way/688555979',
-    name: '',
-    coordinates: [
-      { latitude: 14.817315, longitude: 120.903866 },
-      { latitude: 14.81734, longitude: 120.903849 },
-      { latitude: 14.817366, longitude: 120.90379 },
-      { latitude: 14.817476, longitude: 120.903394 },
-      { latitude: 14.817692, longitude: 120.902476 },
-    ],
-  },
-  {
-    id: 'way/688555980',
-    name: '',
-    coordinates: [
-      { latitude: 14.81675, longitude: 120.90373 },
-      { latitude: 14.817247, longitude: 120.90387 },
-      { latitude: 14.817315, longitude: 120.903866 },
-    ],
-  },
-  {
-    id: 'way/689791383',
-    name: '',
+    id: "way/689791383",
+    name: "Daan sa Panginay (walang pangalan #97)",
     coordinates: [
       { latitude: 14.823805, longitude: 120.902806 },
       { latitude: 14.823128, longitude: 120.903095 },
@@ -6344,8 +5145,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/689791384',
-    name: '',
+    id: "way/689791384",
+    name: "Daan sa Panginay (walang pangalan #98)",
     coordinates: [
       { latitude: 14.823628, longitude: 120.902376 },
       { latitude: 14.823834, longitude: 120.902316 },
@@ -6360,8 +5161,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/689791385',
-    name: '',
+    id: "way/689791385",
+    name: "Daan sa Panginay (walang pangalan #99)",
     coordinates: [
       { latitude: 14.822482, longitude: 120.902294 },
       { latitude: 14.823079, longitude: 120.902329 },
@@ -6371,8 +5172,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/689791386',
-    name: '',
+    id: "way/689791386",
+    name: "Daan sa Panginay (walang pangalan #100)",
     coordinates: [
       { latitude: 14.822482, longitude: 120.902294 },
       { latitude: 14.822472, longitude: 120.902184 },
@@ -6384,44 +5185,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/689791387',
-    name: '',
-    coordinates: [
-      { latitude: 14.822634, longitude: 120.901387 },
-      { latitude: 14.822808, longitude: 120.901518 },
-      { latitude: 14.823021, longitude: 120.901545 },
-    ],
-  },
-  {
-    id: 'way/689791388',
-    name: '',
-    coordinates: [
-      { latitude: 14.82158, longitude: 120.902459 },
-      { latitude: 14.821531, longitude: 120.902384 },
-      { latitude: 14.821464, longitude: 120.902248 },
-      { latitude: 14.821448, longitude: 120.902216 },
-      { latitude: 14.821258, longitude: 120.901835 },
-      { latitude: 14.82116, longitude: 120.901664 },
-      { latitude: 14.821151, longitude: 120.901582 },
-      { latitude: 14.821158, longitude: 120.901523 },
-      { latitude: 14.821191, longitude: 120.901251 },
-      { latitude: 14.821189, longitude: 120.90121 },
-      { latitude: 14.82117, longitude: 120.901173 },
-      { latitude: 14.821138, longitude: 120.901155 },
-      { latitude: 14.821049, longitude: 120.90116 },
-    ],
-  },
-  {
-    id: 'way/689798332',
-    name: '',
-    coordinates: [
-      { latitude: 14.809934, longitude: 120.895215 },
-      { latitude: 14.810014, longitude: 120.8952 },
-    ],
-  },
-  {
-    id: 'way/689798333',
-    name: '',
+    id: "way/689798333",
+    name: "Daan sa Panginay (walang pangalan #101)",
     coordinates: [
       { latitude: 14.8116, longitude: 120.894453 },
       { latitude: 14.811532, longitude: 120.894403 },
@@ -6429,16 +5194,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/689798334',
-    name: '',
+    id: "way/689798334",
+    name: "Daan sa Panginay (walang pangalan #102)",
     coordinates: [
       { latitude: 14.810798, longitude: 120.895741 },
       { latitude: 14.810853, longitude: 120.896466 },
     ],
   },
   {
-    id: 'way/689798336',
-    name: '',
+    id: "way/689798336",
+    name: "Daan sa Panginay (walang pangalan #103)",
     coordinates: [
       { latitude: 14.810359, longitude: 120.895811 },
       { latitude: 14.810482, longitude: 120.895793 },
@@ -6452,8 +5217,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/689798337',
-    name: '',
+    id: "way/689798337",
+    name: "Daan sa Panginay (walang pangalan #104)",
     coordinates: [
       { latitude: 14.810901, longitude: 120.894669 },
       { latitude: 14.810921, longitude: 120.894744 },
@@ -6461,16 +5226,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/689798338',
-    name: '',
+    id: "way/689798338",
+    name: "Daan sa Panginay (walang pangalan #105)",
     coordinates: [
       { latitude: 14.810764, longitude: 120.89479 },
       { latitude: 14.810921, longitude: 120.894744 },
     ],
   },
   {
-    id: 'way/689798339',
-    name: '',
+    id: "way/689798339",
+    name: "Daan sa Panginay (walang pangalan #106)",
     coordinates: [
       { latitude: 14.810766, longitude: 120.894728 },
       { latitude: 14.810764, longitude: 120.89479 },
@@ -6481,8 +5246,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/691557330',
-    name: '',
+    id: "way/691557330",
+    name: "Daan sa Panginay (walang pangalan #107)",
     coordinates: [
       { latitude: 14.812015, longitude: 120.894391 },
       { latitude: 14.812017, longitude: 120.8944 },
@@ -6491,8 +5256,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/691557331',
-    name: '',
+    id: "way/691557331",
+    name: "Daan sa Panginay (walang pangalan #108)",
     coordinates: [
       { latitude: 14.8116, longitude: 120.894453 },
       { latitude: 14.811647, longitude: 120.894448 },
@@ -6502,16 +5267,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/691557332',
-    name: '',
-    coordinates: [
-      { latitude: 14.811864, longitude: 120.894402 },
-      { latitude: 14.811888, longitude: 120.894557 },
-    ],
-  },
-  {
-    id: 'way/691584086',
-    name: 'Bantayan Street',
+    id: "way/691584086",
+    name: "Bantayan Street",
     coordinates: [
       { latitude: 14.817781, longitude: 120.906231 },
       { latitude: 14.817757, longitude: 120.906458 },
@@ -6520,8 +5277,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/692689568',
-    name: '',
+    id: "way/692689568",
+    name: "Daan sa Panginay (walang pangalan #109)",
     coordinates: [
       { latitude: 14.811141, longitude: 120.894603 },
       { latitude: 14.811342, longitude: 120.894494 },
@@ -6530,16 +5287,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/782611232',
-    name: '',
-    coordinates: [
-      { latitude: 14.830526, longitude: 120.908987 },
-      { latitude: 14.830811, longitude: 120.908423 },
-    ],
-  },
-  {
-    id: 'way/788771399',
-    name: '',
+    id: "way/788771399",
+    name: "Daan sa Wawa (walang pangalan #41)",
     coordinates: [
       { latitude: 14.820117, longitude: 120.911058 },
       { latitude: 14.82043, longitude: 120.910748 },
@@ -6553,8 +5302,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/788771400',
-    name: '',
+    id: "way/788771400",
+    name: "Daan sa Wawa (walang pangalan #42)",
     coordinates: [
       { latitude: 14.820368, longitude: 120.910138 },
       { latitude: 14.820339, longitude: 120.90991 },
@@ -6571,8 +5320,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/812376156',
-    name: '',
+    id: "way/812376156",
+    name: "Daan sa Santol (walang pangalan #14)",
     coordinates: [
       { latitude: 14.8508, longitude: 120.914047 },
       { latitude: 14.850792, longitude: 120.914197 },
@@ -6582,59 +5331,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/824256081',
-    name: '',
-    coordinates: [
-      { latitude: 14.825693, longitude: 120.898065 },
-      { latitude: 14.825726, longitude: 120.898016 },
-      { latitude: 14.825755, longitude: 120.898006 },
-      { latitude: 14.825785, longitude: 120.898007 },
-      { latitude: 14.826238, longitude: 120.898209 },
-    ],
-  },
-  {
-    id: 'way/824256082',
-    name: '',
-    coordinates: [
-      { latitude: 14.82547, longitude: 120.898132 },
-      { latitude: 14.825533, longitude: 120.898168 },
-      { latitude: 14.825587, longitude: 120.898179 },
-      { latitude: 14.825622, longitude: 120.898167 },
-      { latitude: 14.825644, longitude: 120.898151 },
-      { latitude: 14.825662, longitude: 120.898122 },
-      { latitude: 14.825693, longitude: 120.898065 },
-      { latitude: 14.825629, longitude: 120.898034 },
-      { latitude: 14.825556, longitude: 120.897994 },
-    ],
-  },
-  {
-    id: 'way/824256083',
-    name: '',
-    coordinates: [
-      { latitude: 14.825041, longitude: 120.89454 },
-      { latitude: 14.825134, longitude: 120.894692 },
-      { latitude: 14.825191, longitude: 120.89481 },
-      { latitude: 14.825208, longitude: 120.894904 },
-      { latitude: 14.825192, longitude: 120.895009 },
-      { latitude: 14.825139, longitude: 120.895089 },
-      { latitude: 14.825077, longitude: 120.895116 },
-      { latitude: 14.824993, longitude: 120.895134 },
-      { latitude: 14.824954, longitude: 120.895172 },
-      { latitude: 14.824915, longitude: 120.89523 },
-    ],
-  },
-  {
-    id: 'way/824256084',
-    name: '',
-    coordinates: [
-      { latitude: 14.825271, longitude: 120.8945 },
-      { latitude: 14.825041, longitude: 120.89454 },
-      { latitude: 14.824893, longitude: 120.894507 },
-    ],
-  },
-  {
-    id: 'way/827878979',
-    name: '',
+    id: "way/827878979",
+    name: "Daan sa Pulong Gubat (walang pangalan #42)",
     coordinates: [
       { latitude: 14.857154, longitude: 120.906126 },
       { latitude: 14.857214, longitude: 120.906325 },
@@ -6651,16 +5349,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/827878980',
-    name: '',
+    id: "way/827878980",
+    name: "Daan sa Pulong Gubat (walang pangalan #43)",
     coordinates: [
       { latitude: 14.856811, longitude: 120.905363 },
       { latitude: 14.856908, longitude: 120.906086 },
     ],
   },
   {
-    id: 'way/827878981',
-    name: '',
+    id: "way/827878981",
+    name: "Daan sa Pulong Gubat (walang pangalan #44)",
     coordinates: [
       { latitude: 14.857674, longitude: 120.905408 },
       { latitude: 14.857708, longitude: 120.905909 },
@@ -6669,16 +5367,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/827878982',
-    name: '',
+    id: "way/827878982",
+    name: "Daan sa Pulong Gubat (walang pangalan #45)",
     coordinates: [
       { latitude: 14.858551, longitude: 120.90544 },
       { latitude: 14.858617, longitude: 120.906109 },
     ],
   },
   {
-    id: 'way/827878983',
-    name: '',
+    id: "way/827878983",
+    name: "Daan sa Pulong Gubat (walang pangalan #46)",
     coordinates: [
       { latitude: 14.858617, longitude: 120.906109 },
       { latitude: 14.858673, longitude: 120.906107 },
@@ -6688,8 +5386,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/827878984',
-    name: '',
+    id: "way/827878984",
+    name: "Daan sa Pulong Gubat (walang pangalan #47)",
     coordinates: [
       { latitude: 14.859078, longitude: 120.906478 },
       { latitude: 14.858668, longitude: 120.906659 },
@@ -6698,8 +5396,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/827878985',
-    name: '',
+    id: "way/827878985",
+    name: "Daan sa Pulong Gubat (walang pangalan #48)",
     coordinates: [
       { latitude: 14.859215, longitude: 120.90676 },
       { latitude: 14.859476, longitude: 120.90665 },
@@ -6710,8 +5408,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/827878986',
-    name: '',
+    id: "way/827878986",
+    name: "Daan sa Pulong Gubat (walang pangalan #49)",
     coordinates: [
       { latitude: 14.858684, longitude: 120.907306 },
       { latitude: 14.858642, longitude: 120.9071 },
@@ -6719,16 +5417,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/827878987',
-    name: '',
+    id: "way/827878987",
+    name: "Daan sa Pulong Gubat (walang pangalan #50)",
     coordinates: [
       { latitude: 14.859215, longitude: 120.90676 },
       { latitude: 14.85941, longitude: 120.907143 },
     ],
   },
   {
-    id: 'way/827878988',
-    name: '',
+    id: "way/827878988",
+    name: "Daan sa Pulong Gubat (walang pangalan #51)",
     coordinates: [
       { latitude: 14.859789, longitude: 120.905942 },
       { latitude: 14.859696, longitude: 120.905756 },
@@ -6736,16 +5434,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/827878989',
-    name: '',
+    id: "way/827878989",
+    name: "Daan sa Pulong Gubat (walang pangalan #52)",
     coordinates: [
       { latitude: 14.861551, longitude: 120.905972 },
       { latitude: 14.861327, longitude: 120.906161 },
     ],
   },
   {
-    id: 'way/827878990',
-    name: '',
+    id: "way/827878990",
+    name: "Daan sa Pulong Gubat (walang pangalan #53)",
     coordinates: [
       { latitude: 14.861189, longitude: 120.906443 },
       { latitude: 14.861111, longitude: 120.906499 },
@@ -6753,26 +5451,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/827878991',
-    name: '',
-    coordinates: [
-      { latitude: 14.856934, longitude: 120.90365 },
-      { latitude: 14.857595, longitude: 120.903602 },
-      { latitude: 14.85821, longitude: 120.903399 },
-      { latitude: 14.858242, longitude: 120.903454 },
-      { latitude: 14.858456, longitude: 120.904131 },
-      { latitude: 14.858458, longitude: 120.904195 },
-      { latitude: 14.858399, longitude: 120.904359 },
-      { latitude: 14.858388, longitude: 120.904428 },
-      { latitude: 14.8584, longitude: 120.904501 },
-      { latitude: 14.858511, longitude: 120.905205 },
-      { latitude: 14.85853, longitude: 120.905323 },
-      { latitude: 14.858551, longitude: 120.90544 },
-    ],
-  },
-  {
-    id: 'way/827885455',
-    name: '',
+    id: "way/827885455",
+    name: "Daan sa Panginay (walang pangalan #110)",
     coordinates: [
       { latitude: 14.818543, longitude: 120.894166 },
       { latitude: 14.818826, longitude: 120.89418 },
@@ -6784,127 +5464,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/827889194',
-    name: '',
-    coordinates: [
-      { latitude: 14.84811, longitude: 120.905423 },
-      { latitude: 14.84801, longitude: 120.905434 },
-      { latitude: 14.847937, longitude: 120.905437 },
-      { latitude: 14.847914, longitude: 120.905354 },
-      { latitude: 14.847908, longitude: 120.905241 },
-    ],
-  },
-  {
-    id: 'way/827889195',
-    name: '',
-    coordinates: [
-      { latitude: 14.846642, longitude: 120.90329 },
-      { latitude: 14.846641, longitude: 120.903199 },
-      { latitude: 14.846602, longitude: 120.902004 },
-      { latitude: 14.846589, longitude: 120.901958 },
-      { latitude: 14.846567, longitude: 120.901922 },
-      { latitude: 14.846519, longitude: 120.901891 },
-      { latitude: 14.846421, longitude: 120.901834 },
-      { latitude: 14.8463, longitude: 120.901762 },
-      { latitude: 14.846099, longitude: 120.901739 },
-      { latitude: 14.84581, longitude: 120.901801 },
-      { latitude: 14.845738, longitude: 120.901839 },
-      { latitude: 14.845681, longitude: 120.901943 },
-      { latitude: 14.845644, longitude: 120.90263 },
-      { latitude: 14.845622, longitude: 120.903243 },
-      { latitude: 14.845624, longitude: 120.903336 },
-    ],
-  },
-  {
-    id: 'way/827889202',
-    name: '',
-    coordinates: [
-      { latitude: 14.845546, longitude: 120.905363 },
-      { latitude: 14.845477, longitude: 120.904753 },
-    ],
-  },
-  {
-    id: 'way/827889203',
-    name: '',
-    coordinates: [
-      { latitude: 14.843517, longitude: 120.903974 },
-      { latitude: 14.843941, longitude: 120.904154 },
-      { latitude: 14.844284, longitude: 120.904284 },
-      { latitude: 14.844885, longitude: 120.904505 },
-      { latitude: 14.845477, longitude: 120.904753 },
-      { latitude: 14.846255, longitude: 120.904771 },
-      { latitude: 14.846463, longitude: 120.90477 },
-      { latitude: 14.846779, longitude: 120.904767 },
-      { latitude: 14.846957, longitude: 120.904833 },
-      { latitude: 14.84805, longitude: 120.904654 },
-    ],
-  },
-  {
-    id: 'way/827889204',
-    name: '',
-    coordinates: [
-      { latitude: 14.843819, longitude: 120.903905 },
-      { latitude: 14.843951, longitude: 120.90362 },
-      { latitude: 14.844159, longitude: 120.903622 },
-      { latitude: 14.845061, longitude: 120.903985 },
-    ],
-  },
-  {
-    id: 'way/827889205',
-    name: '',
-    coordinates: [
-      { latitude: 14.843684, longitude: 120.903856 },
-      { latitude: 14.843819, longitude: 120.903905 },
-      { latitude: 14.844054, longitude: 120.904003 },
-      { latitude: 14.844125, longitude: 120.90408 },
-      { latitude: 14.844401, longitude: 120.904196 },
-      { latitude: 14.844811, longitude: 120.904369 },
-      { latitude: 14.844907, longitude: 120.904412 },
-      { latitude: 14.845061, longitude: 120.903985 },
-    ],
-  },
-  {
-    id: 'way/827889206',
-    name: '',
-    coordinates: [
-      { latitude: 14.847326, longitude: 120.904115 },
-      { latitude: 14.84719, longitude: 120.903218 },
-    ],
-  },
-  {
-    id: 'way/829571432',
-    name: '',
-    coordinates: [
-      { latitude: 14.805342, longitude: 120.911834 },
-      { latitude: 14.805668, longitude: 120.911193 },
-      { latitude: 14.805027, longitude: 120.910788 },
-    ],
-  },
-  {
-    id: 'way/829571435',
-    name: '',
-    coordinates: [
-      { latitude: 14.807403, longitude: 120.915946 },
-      { latitude: 14.807422, longitude: 120.915916 },
-      { latitude: 14.807456, longitude: 120.915849 },
-      { latitude: 14.807483, longitude: 120.91583 },
-      { latitude: 14.807581, longitude: 120.915792 },
-    ],
-  },
-  {
-    id: 'way/829571436',
-    name: '',
-    coordinates: [
-      { latitude: 14.807403, longitude: 120.915946 },
-      { latitude: 14.807374, longitude: 120.915956 },
-      { latitude: 14.807267, longitude: 120.915963 },
-      { latitude: 14.807122, longitude: 120.915967 },
-      { latitude: 14.807031, longitude: 120.915975 },
-    ],
-  },
-  {
-    id: 'way/829571438',
-    name: '',
+    id: "way/829571438",
+    name: "Daan (walang pangalan, hindi matukoy ang barangay)",
     coordinates: [
       { latitude: 14.807535, longitude: 120.916258 },
       { latitude: 14.807499, longitude: 120.916183 },
@@ -6912,91 +5473,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/829571442',
-    name: '',
-    coordinates: [
-      { latitude: 14.808251, longitude: 120.908219 },
-      { latitude: 14.807102, longitude: 120.908049 },
-    ],
-  },
-  {
-    id: 'way/829571443',
-    name: '',
-    coordinates: [
-      { latitude: 14.808412, longitude: 120.907134 },
-      { latitude: 14.808251, longitude: 120.908219 },
-      { latitude: 14.808092, longitude: 120.90929 },
-    ],
-  },
-  {
-    id: 'way/829571444',
-    name: '',
-    coordinates: [
-      { latitude: 14.808748, longitude: 120.910568 },
-      { latitude: 14.808396, longitude: 120.910489 },
-    ],
-  },
-  {
-    id: 'way/829571445',
-    name: '',
-    coordinates: [
-      { latitude: 14.812, longitude: 120.913933 },
-      { latitude: 14.812432, longitude: 120.914459 },
-      { latitude: 14.812493, longitude: 120.91457 },
-      { latitude: 14.812506, longitude: 120.914642 },
-      { latitude: 14.812518, longitude: 120.914734 },
-      { latitude: 14.812522, longitude: 120.914766 },
-      { latitude: 14.812545, longitude: 120.914812 },
-      { latitude: 14.812625, longitude: 120.914876 },
-      { latitude: 14.812794, longitude: 120.914986 },
-    ],
-  },
-  {
-    id: 'way/829571446',
-    name: '',
-    coordinates: [
-      { latitude: 14.811558, longitude: 120.91258 },
-      { latitude: 14.811593, longitude: 120.912917 },
-    ],
-  },
-  {
-    id: 'way/829571447',
-    name: '',
-    coordinates: [
-      { latitude: 14.811174, longitude: 120.912944 },
-      { latitude: 14.811016, longitude: 120.912211 },
-    ],
-  },
-  {
-    id: 'way/829571448',
-    name: '',
-    coordinates: [
-      { latitude: 14.812488, longitude: 120.91302 },
-      { latitude: 14.812477, longitude: 120.912744 },
-      { latitude: 14.812459, longitude: 120.912673 },
-      { latitude: 14.812428, longitude: 120.912636 },
-      { latitude: 14.812386, longitude: 120.912606 },
-      { latitude: 14.812266, longitude: 120.912504 },
-      { latitude: 14.812163, longitude: 120.912453 },
-      { latitude: 14.81204, longitude: 120.912459 },
-      { latitude: 14.811813, longitude: 120.912491 },
-      { latitude: 14.811668, longitude: 120.912523 },
-      { latitude: 14.811558, longitude: 120.91258 },
-      { latitude: 14.811488, longitude: 120.912627 },
-      { latitude: 14.811444, longitude: 120.912688 },
-      { latitude: 14.81135, longitude: 120.9129 },
-      { latitude: 14.811286, longitude: 120.91293 },
-      { latitude: 14.811174, longitude: 120.912944 },
-      { latitude: 14.810946, longitude: 120.912951 },
-      { latitude: 14.810776, longitude: 120.912974 },
-      { latitude: 14.810286, longitude: 120.913057 },
-      { latitude: 14.810115, longitude: 120.913081 },
-      { latitude: 14.809655, longitude: 120.913113 },
-    ],
-  },
-  {
-    id: 'way/829581912',
-    name: '',
+    id: "way/829581912",
+    name: "Daan sa Wawa (walang pangalan #43)",
     coordinates: [
       { latitude: 14.819207, longitude: 120.91219 },
       { latitude: 14.81916, longitude: 120.912242 },
@@ -7022,110 +5500,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/829581934',
-    name: '',
-    coordinates: [
-      { latitude: 14.815255, longitude: 120.910677 },
-      { latitude: 14.815417, longitude: 120.910835 },
-      { latitude: 14.815586, longitude: 120.911005 },
-      { latitude: 14.815692, longitude: 120.911163 },
-      { latitude: 14.815981, longitude: 120.91178 },
-    ],
-  },
-  {
-    id: 'way/829589190',
-    name: '',
-    coordinates: [
-      { latitude: 14.819502, longitude: 120.901892 },
-      { latitude: 14.819275, longitude: 120.901942 },
-    ],
-  },
-  {
-    id: 'way/829589191',
-    name: '',
-    coordinates: [
-      { latitude: 14.819944, longitude: 120.902406 },
-      { latitude: 14.820029, longitude: 120.902387 },
-    ],
-  },
-  {
-    id: 'way/829589192',
-    name: '',
-    coordinates: [
-      { latitude: 14.82001, longitude: 120.902602 },
-      { latitude: 14.820126, longitude: 120.903039 },
-      { latitude: 14.820126, longitude: 120.903076 },
-      { latitude: 14.820107, longitude: 120.903113 },
-      { latitude: 14.820054, longitude: 120.903139 },
-      { latitude: 14.819619, longitude: 120.903251 },
-    ],
-  },
-  {
-    id: 'way/829589193',
-    name: '',
-    coordinates: [
-      { latitude: 14.820149, longitude: 120.902509 },
-      { latitude: 14.82001, longitude: 120.902602 },
-      { latitude: 14.819765, longitude: 120.902657 },
-    ],
-  },
-  {
-    id: 'way/829589194',
-    name: '',
-    coordinates: [
-      { latitude: 14.819908, longitude: 120.902276 },
-      { latitude: 14.820262, longitude: 120.901893 },
-      { latitude: 14.820478, longitude: 120.90166 },
-      { latitude: 14.820489, longitude: 120.901615 },
-      { latitude: 14.820482, longitude: 120.901567 },
-      { latitude: 14.820242, longitude: 120.901321 },
-      { latitude: 14.820194, longitude: 120.901283 },
-      { latitude: 14.820108, longitude: 120.901263 },
-      { latitude: 14.820023, longitude: 120.901226 },
-      { latitude: 14.819901, longitude: 120.901172 },
-      { latitude: 14.819756, longitude: 120.901108 },
-      { latitude: 14.819684, longitude: 120.901082 },
-      { latitude: 14.819649, longitude: 120.901081 },
-      { latitude: 14.81961, longitude: 120.901096 },
-      { latitude: 14.819563, longitude: 120.901127 },
-      { latitude: 14.819304, longitude: 120.901522 },
-      { latitude: 14.819299, longitude: 120.901548 },
-      { latitude: 14.819376, longitude: 120.901691 },
-      { latitude: 14.819502, longitude: 120.901892 },
-    ],
-  },
-  {
-    id: 'way/829589195',
-    name: '',
-    coordinates: [
-      { latitude: 14.820029, longitude: 120.902387 },
-      { latitude: 14.820149, longitude: 120.902509 },
-    ],
-  },
-  {
-    id: 'way/829593100',
-    name: '',
-    coordinates: [
-      { latitude: 14.819656, longitude: 120.910692 },
-      { latitude: 14.819684, longitude: 120.910732 },
-      { latitude: 14.819737, longitude: 120.9108 },
-    ],
-  },
-  {
-    id: 'way/829593111',
-    name: '',
-    coordinates: [
-      { latitude: 14.826891, longitude: 120.907387 },
-      { latitude: 14.82688, longitude: 120.907212 },
-      { latitude: 14.826905, longitude: 120.907157 },
-      { latitude: 14.82693, longitude: 120.907125 },
-      { latitude: 14.826976, longitude: 120.907098 },
-      { latitude: 14.82704, longitude: 120.907076 },
-    ],
-  },
-  {
-    id: 'way/829593112',
-    name: '',
+    id: "way/829593112",
+    name: "Daan sa Borol 1st (walang pangalan #13)",
     coordinates: [
       { latitude: 14.826875, longitude: 120.90598 },
       { latitude: 14.827083, longitude: 120.905968 },
@@ -7134,16 +5510,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/829593113',
-    name: '',
+    id: "way/829593113",
+    name: "Daan sa Borol 1st (walang pangalan #14)",
     coordinates: [
       { latitude: 14.827648, longitude: 120.906394 },
       { latitude: 14.827902, longitude: 120.906412 },
     ],
   },
   {
-    id: 'way/829593114',
-    name: '',
+    id: "way/829593114",
+    name: "Daan sa Borol 1st (walang pangalan #15)",
     coordinates: [
       { latitude: 14.827827, longitude: 120.905173 },
       { latitude: 14.82789, longitude: 120.905415 },
@@ -7163,8 +5539,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/829593115',
-    name: '',
+    id: "way/829593115",
+    name: "Daan sa Longos (walang pangalan #3)",
     coordinates: [
       { latitude: 14.821594, longitude: 120.910967 },
       { latitude: 14.821612, longitude: 120.910956 },
@@ -7173,8 +5549,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/829593117',
-    name: '',
+    id: "way/829593117",
+    name: "Daan sa Longos (walang pangalan #4)",
     coordinates: [
       { latitude: 14.819769, longitude: 120.91234 },
       { latitude: 14.820041, longitude: 120.912246 },
@@ -7200,40 +5576,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/830792937',
-    name: '',
-    coordinates: [
-      { latitude: 14.851393, longitude: 120.904453 },
-      { latitude: 14.850595, longitude: 120.904486 },
-      { latitude: 14.850587, longitude: 120.904179 },
-      { latitude: 14.85016, longitude: 120.904188 },
-      { latitude: 14.85012, longitude: 120.90356 },
-      { latitude: 14.850131, longitude: 120.903525 },
-      { latitude: 14.850201, longitude: 120.90344 },
-    ],
-  },
-  {
-    id: 'way/830792938',
-    name: '',
-    coordinates: [
-      { latitude: 14.849793, longitude: 120.903447 },
-      { latitude: 14.84983, longitude: 120.903514 },
-      { latitude: 14.849849, longitude: 120.903618 },
-      { latitude: 14.849864, longitude: 120.903708 },
-    ],
-  },
-  {
-    id: 'way/830792939',
-    name: '',
-    coordinates: [
-      { latitude: 14.849577, longitude: 120.903497 },
-      { latitude: 14.849568, longitude: 120.903591 },
-      { latitude: 14.849599, longitude: 120.904324 },
-    ],
-  },
-  {
-    id: 'way/877823378',
-    name: '',
+    id: "way/877823378",
+    name: "Daan sa Borol 2nd (walang pangalan #54)",
     coordinates: [
       { latitude: 14.84934, longitude: 120.908393 },
       { latitude: 14.84952, longitude: 120.908342 },
@@ -7242,8 +5586,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/877823379',
-    name: '',
+    id: "way/877823379",
+    name: "Daan sa Borol 2nd (walang pangalan #55)",
     coordinates: [
       { latitude: 14.848733, longitude: 120.906464 },
       { latitude: 14.848306, longitude: 120.906573 },
@@ -7255,87 +5599,64 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/877823380',
-    name: '',
-    coordinates: [
-      { latitude: 14.847235, longitude: 120.906497 },
-      { latitude: 14.846919, longitude: 120.906596 },
-      { latitude: 14.846993, longitude: 120.906895 },
-    ],
-  },
-  {
-    id: 'way/877823381',
-    name: '',
+    id: "way/877823381",
+    name: "Daan sa Borol 2nd (walang pangalan #56)",
     coordinates: [
       { latitude: 14.849189, longitude: 120.907864 },
       { latitude: 14.848817, longitude: 120.907942 },
     ],
   },
   {
-    id: 'way/877823382',
-    name: '',
+    id: "way/877823382",
+    name: "Daan sa Borol 2nd (walang pangalan #57)",
     coordinates: [
       { latitude: 14.848728, longitude: 120.909178 },
       { latitude: 14.8488, longitude: 120.909337 },
     ],
   },
   {
-    id: 'way/877823383',
-    name: '',
+    id: "way/877823383",
+    name: "Daan sa Borol 2nd (walang pangalan #58)",
     coordinates: [
       { latitude: 14.846809, longitude: 120.905009 },
       { latitude: 14.846287, longitude: 120.904978 },
     ],
   },
   {
-    id: 'way/877823384',
-    name: '',
+    id: "way/877823384",
+    name: "Daan sa Borol 2nd (walang pangalan #59)",
     coordinates: [
       { latitude: 14.846647, longitude: 120.904228 },
       { latitude: 14.846583, longitude: 120.90402 },
     ],
   },
   {
-    id: 'way/877826552',
-    name: '',
-    coordinates: [
-      { latitude: 14.860023, longitude: 120.914159 },
-      { latitude: 14.85944, longitude: 120.914126 },
-      { latitude: 14.859417, longitude: 120.914097 },
-      { latitude: 14.859339, longitude: 120.913888 },
-      { latitude: 14.859291, longitude: 120.913703 },
-      { latitude: 14.859269, longitude: 120.913586 },
-      { latitude: 14.859302, longitude: 120.913347 },
-      { latitude: 14.859321, longitude: 120.91331 },
-    ],
-  },
-  {
-    id: 'way/877826553',
-    name: '',
+    id: "way/877826553",
+    name: "Daan sa Pulong Gubat (walang pangalan #54)",
     coordinates: [
       { latitude: 14.861929, longitude: 120.91254 },
       { latitude: 14.862631, longitude: 120.912633 },
     ],
   },
   {
-    id: 'way/877826554',
-    name: '',
+    id: "way/877826554",
+    name: "Daan sa Pulong Gubat (walang pangalan #55)",
     coordinates: [
       { latitude: 14.86137, longitude: 120.912248 },
       { latitude: 14.861285, longitude: 120.912859 },
     ],
   },
   {
-    id: 'way/877826555',
-    name: '',
+    id: "way/877826555",
+    name: "Daan sa Pulong Gubat (walang pangalan #56)",
     coordinates: [
       { latitude: 14.861461, longitude: 120.912968 },
       { latitude: 14.861557, longitude: 120.912273 },
     ],
   },
   {
-    id: 'way/877826556',
-    name: '',
+    id: "way/877826556",
+    name: "Daan sa Pulong Gubat (walang pangalan #57)",
     coordinates: [
       { latitude: 14.861738, longitude: 120.912298 },
       { latitude: 14.861706, longitude: 120.912562 },
@@ -7344,8 +5665,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/877826557',
-    name: '',
+    id: "way/877826557",
+    name: "Daan sa Pulong Gubat (walang pangalan #58)",
     coordinates: [
       { latitude: 14.861873, longitude: 120.913276 },
       { latitude: 14.861842, longitude: 120.913201 },
@@ -7356,8 +5677,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/877826558',
-    name: '',
+    id: "way/877826558",
+    name: "Daan sa Pulong Gubat (walang pangalan #59)",
     coordinates: [
       { latitude: 14.862656, longitude: 120.912423 },
       { latitude: 14.861957, longitude: 120.912328 },
@@ -7373,8 +5694,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/877826559',
-    name: '',
+    id: "way/877826559",
+    name: "Daan sa Pulong Gubat (walang pangalan #60)",
     coordinates: [
       { latitude: 14.862689, longitude: 120.912142 },
       { latitude: 14.862656, longitude: 120.912423 },
@@ -7384,16 +5705,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/877826560',
-    name: '',
+    id: "way/877826560",
+    name: "Daan sa Pulong Gubat (walang pangalan #61)",
     coordinates: [
       { latitude: 14.863074, longitude: 120.912094 },
       { latitude: 14.86302, longitude: 120.912585 },
     ],
   },
   {
-    id: 'way/877826561',
-    name: '',
+    id: "way/877826561",
+    name: "Daan sa Pulong Gubat (walang pangalan #62)",
     coordinates: [
       { latitude: 14.863237, longitude: 120.912599 },
       { latitude: 14.86302, longitude: 120.912585 },
@@ -7409,16 +5730,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/877826562',
-    name: '',
+    id: "way/877826562",
+    name: "Daan sa Pulong Gubat (walang pangalan #63)",
     coordinates: [
       { latitude: 14.86381, longitude: 120.911972 },
       { latitude: 14.863804, longitude: 120.91237 },
     ],
   },
   {
-    id: 'way/877826563',
-    name: '',
+    id: "way/877826563",
+    name: "Daan sa Pulong Gubat (walang pangalan #64)",
     coordinates: [
       { latitude: 14.864312, longitude: 120.91199 },
       { latitude: 14.86381, longitude: 120.911972 },
@@ -7431,8 +5752,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/877826564',
-    name: '',
+    id: "way/877826564",
+    name: "Daan sa Pulong Gubat (walang pangalan #65)",
     coordinates: [
       { latitude: 14.864903, longitude: 120.911839 },
       { latitude: 14.864854, longitude: 120.91135 },
@@ -7444,16 +5765,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/877826565',
-    name: '',
+    id: "way/877826565",
+    name: "Daan sa Pulong Gubat (walang pangalan #66)",
     coordinates: [
       { latitude: 14.861006, longitude: 120.907622 },
       { latitude: 14.86085, longitude: 120.90716 },
     ],
   },
   {
-    id: 'way/877826566',
-    name: '',
+    id: "way/877826566",
+    name: "Daan sa Pulong Gubat (walang pangalan #67)",
     coordinates: [
       { latitude: 14.86092, longitude: 120.906488 },
       { latitude: 14.860656, longitude: 120.906689 },
@@ -7462,48 +5783,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/877857849',
-    name: '',
-    coordinates: [
-      { latitude: 14.852422, longitude: 120.911725 },
-      { latitude: 14.85277, longitude: 120.913143 },
-      { latitude: 14.853799, longitude: 120.912952 },
-      { latitude: 14.854637, longitude: 120.912978 },
-      { latitude: 14.854695, longitude: 120.91301 },
-      { latitude: 14.854715, longitude: 120.914031 },
-      { latitude: 14.856531, longitude: 120.914008 },
-    ],
-  },
-  {
-    id: 'way/877857850',
-    name: '',
-    coordinates: [
-      { latitude: 14.855801, longitude: 120.908509 },
-      { latitude: 14.855841, longitude: 120.908399 },
-      { latitude: 14.855991, longitude: 120.908095 },
-    ],
-  },
-  {
-    id: 'way/877857851',
-    name: '',
-    coordinates: [
-      { latitude: 14.848493, longitude: 120.905745 },
-      { latitude: 14.84866, longitude: 120.905675 },
-      { latitude: 14.848697, longitude: 120.905822 },
-      { latitude: 14.848542, longitude: 120.905893 },
-    ],
-  },
-  {
-    id: 'way/877857852',
-    name: '',
+    id: "way/877857852",
+    name: "Daan sa Borol 2nd (walang pangalan #60)",
     coordinates: [
       { latitude: 14.847607, longitude: 120.911871 },
       { latitude: 14.847969, longitude: 120.911523 },
     ],
   },
   {
-    id: 'way/877857853',
-    name: '',
+    id: "way/877857853",
+    name: "Daan sa Santol (walang pangalan #15)",
     coordinates: [
       { latitude: 14.847433, longitude: 120.912482 },
       { latitude: 14.847349, longitude: 120.912778 },
@@ -7514,83 +5803,32 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/877857856',
-    name: '',
+    id: "way/877857856",
+    name: "Daan sa Borol 2nd (walang pangalan #61)",
     coordinates: [
       { latitude: 14.849052, longitude: 120.902881 },
       { latitude: 14.849166, longitude: 120.90357 },
     ],
   },
   {
-    id: 'way/877857857',
-    name: '',
-    coordinates: [
-      { latitude: 14.861752, longitude: 120.904598 },
-      { latitude: 14.862118, longitude: 120.905225 },
-    ],
-  },
-  {
-    id: 'way/877857858',
-    name: '',
-    coordinates: [
-      { latitude: 14.863703, longitude: 120.903431 },
-      { latitude: 14.862893, longitude: 120.903602 },
-      { latitude: 14.862217, longitude: 120.90375 },
-      { latitude: 14.862236, longitude: 120.903959 },
-      { latitude: 14.862316, longitude: 120.904335 },
-    ],
-  },
-  {
-    id: 'way/877857859',
-    name: '',
-    coordinates: [
-      { latitude: 14.862987, longitude: 120.904109 },
-      { latitude: 14.862941, longitude: 120.903852 },
-      { latitude: 14.862893, longitude: 120.903602 },
-      { latitude: 14.862692, longitude: 120.90254 },
-      { latitude: 14.863532, longitude: 120.902352 },
-    ],
-  },
-  {
-    id: 'way/877859978',
-    name: '',
-    coordinates: [
-      { latitude: 14.848945, longitude: 120.901788 },
-      { latitude: 14.849052, longitude: 120.902881 },
-    ],
-  },
-  {
-    id: 'way/879176639',
-    name: '',
+    id: "way/879176639",
+    name: "Daan sa Panginay (walang pangalan #111)",
     coordinates: [
       { latitude: 14.821329, longitude: 120.891813 },
       { latitude: 14.821469, longitude: 120.892635 },
     ],
   },
   {
-    id: 'way/882273013',
-    name: '',
-    coordinates: [
-      { latitude: 14.845207, longitude: 120.919577 },
-      { latitude: 14.845218, longitude: 120.91921 },
-      { latitude: 14.845222, longitude: 120.919038 },
-      { latitude: 14.845227, longitude: 120.918956 },
-      { latitude: 14.845229, longitude: 120.918862 },
-      { latitude: 14.845233, longitude: 120.918788 },
-      { latitude: 14.84523, longitude: 120.918782 },
-    ],
-  },
-  {
-    id: 'way/882273014',
-    name: '',
+    id: "way/882273014",
+    name: "Daan sa Dalig (walang pangalan #4)",
     coordinates: [
       { latitude: 14.839421, longitude: 120.920194 },
       { latitude: 14.839497, longitude: 120.920554 },
     ],
   },
   {
-    id: 'way/882273015',
-    name: '',
+    id: "way/882273015",
+    name: "Daan sa Dalig (walang pangalan #5)",
     coordinates: [
       { latitude: 14.83969, longitude: 120.920107 },
       { latitude: 14.839421, longitude: 120.920194 },
@@ -7599,8 +5837,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/882273016',
-    name: '',
+    id: "way/882273016",
+    name: "Daan sa Dalig (walang pangalan #6)",
     coordinates: [
       { latitude: 14.839734, longitude: 120.92049 },
       { latitude: 14.839967, longitude: 120.92046 },
@@ -7609,8 +5847,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/882273017',
-    name: '',
+    id: "way/882273017",
+    name: "Daan sa Dalig (walang pangalan #7)",
     coordinates: [
       { latitude: 14.839734, longitude: 120.92049 },
       { latitude: 14.839621, longitude: 120.920521 },
@@ -7624,8 +5862,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/882273018',
-    name: '',
+    id: "way/882273018",
+    name: "Daan sa Dalig (walang pangalan #8)",
     coordinates: [
       { latitude: 14.840063, longitude: 120.919459 },
       { latitude: 14.839599, longitude: 120.919622 },
@@ -7634,33 +5872,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/882273019',
-    name: '',
-    coordinates: [
-      { latitude: 14.837905, longitude: 120.914131 },
-      { latitude: 14.837978, longitude: 120.91393 },
-      { latitude: 14.838018, longitude: 120.913854 },
-      { latitude: 14.83811, longitude: 120.913833 },
-      { latitude: 14.839032, longitude: 120.913867 },
-      { latitude: 14.839125, longitude: 120.913793 },
-      { latitude: 14.839126, longitude: 120.913449 },
-      { latitude: 14.839255, longitude: 120.91338 },
-      { latitude: 14.839612, longitude: 120.913301 },
-      { latitude: 14.839688, longitude: 120.913221 },
-      { latitude: 14.839962, longitude: 120.913074 },
-    ],
-  },
-  {
-    id: 'way/882290206',
-    name: '',
+    id: "way/882290206",
+    name: "Daan sa Dalig (walang pangalan #9)",
     coordinates: [
       { latitude: 14.842028, longitude: 120.922277 },
       { latitude: 14.84216, longitude: 120.921672 },
     ],
   },
   {
-    id: 'way/882290207',
-    name: '',
+    id: "way/882290207",
+    name: "Daan sa Borol 1st (walang pangalan #16)",
     coordinates: [
       { latitude: 14.838558, longitude: 120.915533 },
       { latitude: 14.838033, longitude: 120.915518 },
@@ -7670,8 +5891,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/882290208',
-    name: '',
+    id: "way/882290208",
+    name: "Daan sa Dalig (walang pangalan #10)",
     coordinates: [
       { latitude: 14.83964, longitude: 120.918269 },
       { latitude: 14.839282, longitude: 120.918431 },
@@ -7681,8 +5902,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/884605991',
-    name: '',
+    id: "way/884605991",
+    name: "Daan sa Pulong Gubat (walang pangalan #68)",
     coordinates: [
       { latitude: 14.866177, longitude: 120.911226 },
       { latitude: 14.86629, longitude: 120.911704 },
@@ -7692,40 +5913,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/884605993',
-    name: '',
-    coordinates: [
-      { latitude: 14.865078, longitude: 120.902053 },
-      { latitude: 14.865811, longitude: 120.901961 },
-    ],
-  },
-  {
-    id: 'way/884605994',
-    name: '',
-    coordinates: [
-      { latitude: 14.865552, longitude: 120.901241 },
-      { latitude: 14.865599, longitude: 120.901649 },
-      { latitude: 14.865547, longitude: 120.901742 },
-      { latitude: 14.865112, longitude: 120.901755 },
-      { latitude: 14.865074, longitude: 120.901819 },
-      { latitude: 14.865077, longitude: 120.901972 },
-      { latitude: 14.865078, longitude: 120.902053 },
-      { latitude: 14.865126, longitude: 120.902374 },
-      { latitude: 14.865243, longitude: 120.902521 },
-      { latitude: 14.865391, longitude: 120.903864 },
-    ],
-  },
-  {
-    id: 'way/887057439',
-    name: '',
+    id: "way/887057439",
+    name: "Daan sa Panginay (walang pangalan #112)",
     coordinates: [
       { latitude: 14.807644, longitude: 120.895704 },
       { latitude: 14.807638, longitude: 120.895993 },
     ],
   },
   {
-    id: 'way/890078592',
-    name: '',
+    id: "way/890078592",
+    name: "Daan sa Pulong Gubat (walang pangalan #69)",
     coordinates: [
       { latitude: 14.863169, longitude: 120.91718 },
       { latitude: 14.863379, longitude: 120.917125 },
@@ -7738,16 +5935,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/890078593',
-    name: '',
+    id: "way/890078593",
+    name: "Daan sa Pulong Gubat (walang pangalan #70)",
     coordinates: [
       { latitude: 14.861157, longitude: 120.914505 },
       { latitude: 14.861396, longitude: 120.914533 },
     ],
   },
   {
-    id: 'way/890078594',
-    name: '',
+    id: "way/890078594",
+    name: "Daan sa Santol (walang pangalan #16)",
     coordinates: [
       { latitude: 14.856642, longitude: 120.916222 },
       { latitude: 14.856423, longitude: 120.916521 },
@@ -7761,16 +5958,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/890078595',
-    name: '',
+    id: "way/890078595",
+    name: "Daan sa Santol (walang pangalan #17)",
     coordinates: [
       { latitude: 14.857078, longitude: 120.916723 },
       { latitude: 14.85725, longitude: 120.916932 },
     ],
   },
   {
-    id: 'way/890078596',
-    name: '',
+    id: "way/890078596",
+    name: "Daan sa Santol (walang pangalan #18)",
     coordinates: [
       { latitude: 14.85735, longitude: 120.9171 },
       { latitude: 14.856955, longitude: 120.91734 },
@@ -7785,8 +5982,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/890078597',
-    name: '',
+    id: "way/890078597",
+    name: "Daan sa Santol (walang pangalan #19)",
     coordinates: [
       { latitude: 14.859816, longitude: 120.917863 },
       { latitude: 14.859762, longitude: 120.917929 },
@@ -7795,8 +5992,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/890078598',
-    name: '',
+    id: "way/890078598",
+    name: "Daan sa Santol (walang pangalan #20)",
     coordinates: [
       { latitude: 14.858396, longitude: 120.914486 },
       { latitude: 14.858599, longitude: 120.914343 },
@@ -7806,8 +6003,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/890078599',
-    name: '',
+    id: "way/890078599",
+    name: "Daan sa Santol (walang pangalan #21)",
     coordinates: [
       { latitude: 14.85819, longitude: 120.914224 },
       { latitude: 14.858396, longitude: 120.914486 },
@@ -7817,24 +6014,24 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/890078600',
-    name: '',
+    id: "way/890078600",
+    name: "Daan sa Santol (walang pangalan #22)",
     coordinates: [
       { latitude: 14.858167, longitude: 120.916995 },
       { latitude: 14.85763, longitude: 120.917428 },
     ],
   },
   {
-    id: 'way/890078601',
-    name: '',
+    id: "way/890078601",
+    name: "Daan sa Santol (walang pangalan #23)",
     coordinates: [
       { latitude: 14.858026, longitude: 120.917905 },
       { latitude: 14.857767, longitude: 120.918177 },
     ],
   },
   {
-    id: 'way/890078602',
-    name: '',
+    id: "way/890078602",
+    name: "Daan sa Santol (walang pangalan #24)",
     coordinates: [
       { latitude: 14.857765, longitude: 120.916493 },
       { latitude: 14.857289, longitude: 120.916893 },
@@ -7848,8 +6045,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/890078603',
-    name: '',
+    id: "way/890078603",
+    name: "Daan sa Pulong Gubat (walang pangalan #71)",
     coordinates: [
       { latitude: 14.859311, longitude: 120.918583 },
       { latitude: 14.859965, longitude: 120.918007 },
@@ -7864,8 +6061,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/890078604',
-    name: '',
+    id: "way/890078604",
+    name: "Daan sa Santol (walang pangalan #25)",
     coordinates: [
       { latitude: 14.858777, longitude: 120.914217 },
       { latitude: 14.858584, longitude: 120.913956 },
@@ -7887,8 +6084,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/890110079',
-    name: '',
+    id: "way/890110079",
+    name: "Daan sa Pulong Gubat (walang pangalan #72)",
     coordinates: [
       { latitude: 14.862419, longitude: 120.9166 },
       { latitude: 14.862492, longitude: 120.916942 },
@@ -7897,30 +6094,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/892144315',
-    name: '',
-    coordinates: [
-      { latitude: 14.833463, longitude: 120.904874 },
-      { latitude: 14.833403, longitude: 120.904357 },
-      { latitude: 14.833385, longitude: 120.904343 },
-      { latitude: 14.833356, longitude: 120.904338 },
-      { latitude: 14.832861, longitude: 120.904411 },
-    ],
-  },
-  {
-    id: 'way/892144316',
-    name: '',
-    coordinates: [
-      { latitude: 14.839783, longitude: 120.903954 },
-      { latitude: 14.839455, longitude: 120.903946 },
-      { latitude: 14.839432, longitude: 120.903959 },
-      { latitude: 14.839424, longitude: 120.904002 },
-      { latitude: 14.839379, longitude: 120.904724 },
-    ],
-  },
-  {
-    id: 'way/892144317',
-    name: '',
+    id: "way/892144317",
+    name: "Daan sa Borol 2nd (walang pangalan #62)",
     coordinates: [
       { latitude: 14.829828, longitude: 120.904432 },
       { latitude: 14.829931, longitude: 120.9044 },
@@ -7929,16 +6104,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/892144318',
-    name: '',
+    id: "way/892144318",
+    name: "Daan sa Borol 2nd (walang pangalan #63)",
     coordinates: [
       { latitude: 14.830911, longitude: 120.903037 },
       { latitude: 14.829741, longitude: 120.903382 },
     ],
   },
   {
-    id: 'way/892144319',
-    name: '',
+    id: "way/892144319",
+    name: "Daan sa Borol 2nd (walang pangalan #64)",
     coordinates: [
       { latitude: 14.828677, longitude: 120.903296 },
       { latitude: 14.828585, longitude: 120.903251 },
@@ -7949,24 +6124,24 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/892144320',
-    name: '',
+    id: "way/892144320",
+    name: "Daan sa Borol 2nd (walang pangalan #65)",
     coordinates: [
       { latitude: 14.827915, longitude: 120.903571 },
       { latitude: 14.828554, longitude: 120.903624 },
     ],
   },
   {
-    id: 'way/892144321',
-    name: '',
+    id: "way/892144321",
+    name: "Daan sa Borol 2nd (walang pangalan #66)",
     coordinates: [
       { latitude: 14.827911, longitude: 120.903831 },
       { latitude: 14.82849, longitude: 120.903875 },
     ],
   },
   {
-    id: 'way/892159509',
-    name: '',
+    id: "way/892159509",
+    name: "Daan sa Borol 2nd (walang pangalan #67)",
     coordinates: [
       { latitude: 14.838202, longitude: 120.906454 },
       { latitude: 14.83835, longitude: 120.906437 },
@@ -7977,8 +6152,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/892159510',
-    name: '',
+    id: "way/892159510",
+    name: "Daan sa Borol 2nd (walang pangalan #68)",
     coordinates: [
       { latitude: 14.838628, longitude: 120.905903 },
       { latitude: 14.838619, longitude: 120.905933 },
@@ -7988,8 +6163,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/892159511',
-    name: '',
+    id: "way/892159511",
+    name: "Daan sa Borol 2nd (walang pangalan #69)",
     coordinates: [
       { latitude: 14.842343, longitude: 120.902118 },
       { latitude: 14.842537, longitude: 120.903256 },
@@ -8000,48 +6175,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/892159513',
-    name: '',
-    coordinates: [
-      { latitude: 14.837831, longitude: 120.904016 },
-      { latitude: 14.837593, longitude: 120.904042 },
-      { latitude: 14.83756, longitude: 120.904022 },
-      { latitude: 14.837555, longitude: 120.903928 },
-    ],
-  },
-  {
-    id: 'way/892159514',
-    name: '',
+    id: "way/892159514",
+    name: "Daan sa Borol 2nd (walang pangalan #70)",
     coordinates: [
       { latitude: 14.84145, longitude: 120.906414 },
       { latitude: 14.84028, longitude: 120.906512 },
     ],
   },
   {
-    id: 'way/892159516',
-    name: '',
-    coordinates: [
-      { latitude: 14.84028, longitude: 120.906512 },
-      { latitude: 14.840349, longitude: 120.906979 },
-      { latitude: 14.840372, longitude: 120.90758 },
-      { latitude: 14.840336, longitude: 120.908041 },
-      { latitude: 14.840284, longitude: 120.908392 },
-    ],
-  },
-  {
-    id: 'way/892159517',
-    name: '',
-    coordinates: [
-      { latitude: 14.835149, longitude: 120.911401 },
-      { latitude: 14.835263, longitude: 120.911336 },
-      { latitude: 14.835299, longitude: 120.911324 },
-      { latitude: 14.835351, longitude: 120.91132 },
-      { latitude: 14.835556, longitude: 120.911357 },
-    ],
-  },
-  {
-    id: 'way/892159518',
-    name: '',
+    id: "way/892159518",
+    name: "Daan sa Borol 2nd (walang pangalan #71)",
     coordinates: [
       { latitude: 14.839071, longitude: 120.908908 },
       { latitude: 14.838517, longitude: 120.909094 },
@@ -8054,8 +6197,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/892159520',
-    name: '',
+    id: "way/892159520",
+    name: "Daan sa Borol 1st (walang pangalan #17)",
     coordinates: [
       { latitude: 14.831955, longitude: 120.905962 },
       { latitude: 14.831495, longitude: 120.906774 },
@@ -8066,8 +6209,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/892164900',
-    name: '',
+    id: "way/892164900",
+    name: "Daan sa Panginay (walang pangalan #113)",
     coordinates: [
       { latitude: 14.827829, longitude: 120.901436 },
       { latitude: 14.827767, longitude: 120.901724 },
@@ -8078,8 +6221,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/892172071',
-    name: '',
+    id: "way/892172071",
+    name: "Daan sa San Juan (walang pangalan #38)",
     coordinates: [
       { latitude: 14.813183, longitude: 120.912224 },
       { latitude: 14.813211, longitude: 120.912316 },
@@ -8088,8 +6231,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/892177108',
-    name: '',
+    id: "way/892177108",
+    name: "Daan sa San Juan (walang pangalan #39)",
     coordinates: [
       { latitude: 14.816844, longitude: 120.913509 },
       { latitude: 14.816481, longitude: 120.9132 },
@@ -8097,8 +6240,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/892198429',
-    name: '',
+    id: "way/892198429",
+    name: "Daan sa San Juan (walang pangalan #40)",
     coordinates: [
       { latitude: 14.815329, longitude: 120.916185 },
       { latitude: 14.815318, longitude: 120.916237 },
@@ -8106,47 +6249,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/892204163',
-    name: '',
-    coordinates: [
-      { latitude: 14.811325, longitude: 120.914576 },
-      { latitude: 14.811457, longitude: 120.914728 },
-      { latitude: 14.811871, longitude: 120.915201 },
-      { latitude: 14.811888, longitude: 120.915266 },
-      { latitude: 14.811877, longitude: 120.915319 },
-      { latitude: 14.811513, longitude: 120.915601 },
-      { latitude: 14.811479, longitude: 120.915624 },
-      { latitude: 14.811176, longitude: 120.915275 },
-    ],
-  },
-  {
-    id: 'way/892903827',
-    name: '',
-    coordinates: [
-      { latitude: 14.830887, longitude: 120.907989 },
-      { latitude: 14.830909, longitude: 120.908002 },
-    ],
-  },
-  {
-    id: 'way/893261599',
-    name: '',
-    coordinates: [
-      { latitude: 14.814014, longitude: 120.895267 },
-      { latitude: 14.814273, longitude: 120.895251 },
-      { latitude: 14.814455, longitude: 120.89524 },
-      { latitude: 14.814664, longitude: 120.895232 },
-      { latitude: 14.814726, longitude: 120.895342 },
-      { latitude: 14.814827, longitude: 120.895324 },
-      { latitude: 14.815108, longitude: 120.895276 },
-      { latitude: 14.815311, longitude: 120.895238 },
-      { latitude: 14.815467, longitude: 120.895218 },
-      { latitude: 14.815644, longitude: 120.895194 },
-      { latitude: 14.816541, longitude: 120.895098 },
-    ],
-  },
-  {
-    id: 'way/893282364',
-    name: '',
+    id: "way/893282364",
+    name: "Daan sa Panginay (walang pangalan #114)",
     coordinates: [
       { latitude: 14.820686, longitude: 120.896302 },
       { latitude: 14.820784, longitude: 120.896169 },
@@ -8160,8 +6264,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/893282365',
-    name: '',
+    id: "way/893282365",
+    name: "Daan sa Panginay (walang pangalan #115)",
     coordinates: [
       { latitude: 14.816904, longitude: 120.8947 },
       { latitude: 14.81698, longitude: 120.896295 },
@@ -8171,8 +6275,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/893282366',
-    name: '',
+    id: "way/893282366",
+    name: "Daan sa Panginay (walang pangalan #116)",
     coordinates: [
       { latitude: 14.816756, longitude: 120.897106 },
       { latitude: 14.816766, longitude: 120.897229 },
@@ -8183,8 +6287,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/893282367',
-    name: '',
+    id: "way/893282367",
+    name: "Daan sa Panginay (walang pangalan #117)",
     coordinates: [
       { latitude: 14.825008, longitude: 120.899847 },
       { latitude: 14.824867, longitude: 120.899836 },
@@ -8198,16 +6302,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/893282368',
-    name: '',
+    id: "way/893282368",
+    name: "Daan sa San Juan (walang pangalan #41)",
     coordinates: [
       { latitude: 14.816317, longitude: 120.910196 },
       { latitude: 14.816583, longitude: 120.909925 },
     ],
   },
   {
-    id: 'way/893282369',
-    name: '',
+    id: "way/893282369",
+    name: "Daan sa Panginay (walang pangalan #118)",
     coordinates: [
       { latitude: 14.819903, longitude: 120.898937 },
       { latitude: 14.819961, longitude: 120.899016 },
@@ -8220,8 +6324,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/893283283',
-    name: '',
+    id: "way/893283283",
+    name: "Daan sa San Juan (walang pangalan #42)",
     coordinates: [
       { latitude: 14.81242, longitude: 120.909407 },
       { latitude: 14.81222, longitude: 120.909549 },
@@ -8230,8 +6334,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/893285625',
-    name: '',
+    id: "way/893285625",
+    name: "Daan sa San Juan (walang pangalan #43)",
     coordinates: [
       { latitude: 14.810942, longitude: 120.908937 },
       { latitude: 14.810896, longitude: 120.908802 },
@@ -8240,16 +6344,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/893285626',
-    name: '',
+    id: "way/893285626",
+    name: "Daan sa San Juan (walang pangalan #44)",
     coordinates: [
       { latitude: 14.81352, longitude: 120.910819 },
       { latitude: 14.813215, longitude: 120.910647 },
     ],
   },
   {
-    id: 'way/893285627',
-    name: '',
+    id: "way/893285627",
+    name: "Daan sa San Juan (walang pangalan #45)",
     coordinates: [
       { latitude: 14.813078, longitude: 120.91089 },
       { latitude: 14.813215, longitude: 120.910647 },
@@ -8259,8 +6363,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/893285628',
-    name: '',
+    id: "way/893285628",
+    name: "Daan sa San Juan (walang pangalan #46)",
     coordinates: [
       { latitude: 14.812673, longitude: 120.91032 },
       { latitude: 14.813078, longitude: 120.91089 },
@@ -8268,8 +6372,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/893285629',
-    name: '',
+    id: "way/893285629",
+    name: "Daan sa San Juan (walang pangalan #47)",
     coordinates: [
       { latitude: 14.813273, longitude: 120.910479 },
       { latitude: 14.81275, longitude: 120.910257 },
@@ -8280,16 +6384,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/893286316',
-    name: '',
+    id: "way/893286316",
+    name: "Daan sa San Juan (walang pangalan #48)",
     coordinates: [
       { latitude: 14.811396, longitude: 120.908357 },
       { latitude: 14.811687, longitude: 120.90868 },
     ],
   },
   {
-    id: 'way/893300491',
-    name: '',
+    id: "way/893300491",
+    name: "Daan sa Panginay (walang pangalan #119)",
     coordinates: [
       { latitude: 14.820642, longitude: 120.899728 },
       { latitude: 14.820578, longitude: 120.899825 },
@@ -8299,8 +6403,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/893300492',
-    name: '',
+    id: "way/893300492",
+    name: "Daan sa Panginay (walang pangalan #120)",
     coordinates: [
       { latitude: 14.820863, longitude: 120.895104 },
       { latitude: 14.821068, longitude: 120.895395 },
@@ -8316,8 +6420,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/893300493',
-    name: 'Sampaguita Street',
+    id: "way/893300493",
+    name: "Sampaguita Street",
     coordinates: [
       { latitude: 14.819281, longitude: 120.897316 },
       { latitude: 14.819042, longitude: 120.89731 },
@@ -8327,8 +6431,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/899695333',
-    name: '',
+    id: "way/899695333",
+    name: "Daan sa Panginay (walang pangalan #121)",
     coordinates: [
       { latitude: 14.818919, longitude: 120.896627 },
       { latitude: 14.818927, longitude: 120.896591 },
@@ -8340,116 +6444,24 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/924662838',
-    name: '',
-    coordinates: [
-      { latitude: 14.803942, longitude: 120.913328 },
-      { latitude: 14.804587, longitude: 120.912926 },
-    ],
-  },
-  {
-    id: 'way/924662839',
-    name: '',
-    coordinates: [
-      { latitude: 14.8035, longitude: 120.912555 },
-      { latitude: 14.803942, longitude: 120.913328 },
-      { latitude: 14.804107, longitude: 120.913615 },
-    ],
-  },
-  {
-    id: 'way/934993968',
-    name: '',
-    coordinates: [
-      { latitude: 14.830909, longitude: 120.908002 },
-      { latitude: 14.83096, longitude: 120.908031 },
-    ],
-  },
-  {
-    id: 'way/934993971',
-    name: '',
-    coordinates: [
-      { latitude: 14.830605, longitude: 120.909432 },
-      { latitude: 14.830675, longitude: 120.909433 },
-    ],
-  },
-  {
-    id: 'way/934993972',
-    name: '',
-    coordinates: [
-      { latitude: 14.830182, longitude: 120.909325 },
-      { latitude: 14.830254, longitude: 120.909356 },
-      { latitude: 14.830323, longitude: 120.909386 },
-      { latitude: 14.830516, longitude: 120.90943 },
-      { latitude: 14.830605, longitude: 120.909432 },
-    ],
-  },
-  {
-    id: 'way/934993973',
-    name: '',
-    coordinates: [
-      { latitude: 14.830643, longitude: 120.909106 },
-      { latitude: 14.830665, longitude: 120.90907 },
-    ],
-  },
-  {
-    id: 'way/934993974',
-    name: '',
-    coordinates: [
-      { latitude: 14.830539, longitude: 120.909272 },
-      { latitude: 14.830643, longitude: 120.909106 },
-    ],
-  },
-  {
-    id: 'way/934993975',
-    name: '',
-    coordinates: [
-      { latitude: 14.830506, longitude: 120.909031 },
-      { latitude: 14.830526, longitude: 120.908987 },
-    ],
-  },
-  {
-    id: 'way/934993976',
-    name: '',
-    coordinates: [
-      { latitude: 14.830424, longitude: 120.909208 },
-      { latitude: 14.830506, longitude: 120.909031 },
-    ],
-  },
-  {
-    id: 'way/935459938',
-    name: '',
-    coordinates: [
-      { latitude: 14.823348, longitude: 120.900453 },
-      { latitude: 14.823387, longitude: 120.900508 },
-      { latitude: 14.823511, longitude: 120.900683 },
-      { latitude: 14.823522, longitude: 120.900721 },
-      { latitude: 14.823521, longitude: 120.900746 },
-      { latitude: 14.823485, longitude: 120.900801 },
-      { latitude: 14.823429, longitude: 120.900839 },
-      { latitude: 14.823393, longitude: 120.900831 },
-      { latitude: 14.823217, longitude: 120.900688 },
-      { latitude: 14.82317, longitude: 120.900639 },
-    ],
-  },
-  {
-    id: 'way/935459941',
-    name: '',
+    id: "way/935459941",
+    name: "Daan sa Panginay (walang pangalan #122)",
     coordinates: [
       { latitude: 14.824105, longitude: 120.900317 },
       { latitude: 14.823994, longitude: 120.900676 },
     ],
   },
   {
-    id: 'way/935459942',
-    name: '',
+    id: "way/935459942",
+    name: "Daan sa Panginay (walang pangalan #123)",
     coordinates: [
       { latitude: 14.825145, longitude: 120.901183 },
       { latitude: 14.824298, longitude: 120.900784 },
     ],
   },
   {
-    id: 'way/960646120',
-    name: '',
+    id: "way/960646120",
+    name: "Daan sa Wawa (walang pangalan #44)",
     coordinates: [
       { latitude: 14.821863, longitude: 120.904347 },
       { latitude: 14.822076, longitude: 120.904717 },
@@ -8460,16 +6472,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/960646121',
-    name: '',
+    id: "way/960646121",
+    name: "Daan sa Wawa (walang pangalan #45)",
     coordinates: [
       { latitude: 14.820946, longitude: 120.905203 },
       { latitude: 14.821007, longitude: 120.904784 },
     ],
   },
   {
-    id: 'way/960646122',
-    name: '',
+    id: "way/960646122",
+    name: "Daan sa Wawa (walang pangalan #46)",
     coordinates: [
       { latitude: 14.820772, longitude: 120.905287 },
       { latitude: 14.820946, longitude: 120.905203 },
@@ -8477,41 +6489,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/960646123',
-    name: '',
+    id: "way/960646123",
+    name: "Daan sa Panginay (walang pangalan #124)",
     coordinates: [
       { latitude: 14.824666, longitude: 120.903394 },
       { latitude: 14.825066, longitude: 120.903252 },
     ],
   },
   {
-    id: 'way/960646124',
-    name: '',
-    coordinates: [
-      { latitude: 14.825015, longitude: 120.898831 },
-      { latitude: 14.825055, longitude: 120.898906 },
-      { latitude: 14.825065, longitude: 120.898942 },
-    ],
-  },
-  {
-    id: 'way/960650924',
-    name: '',
-    coordinates: [
-      { latitude: 14.819162, longitude: 120.89889 },
-      { latitude: 14.818816, longitude: 120.898927 },
-    ],
-  },
-  {
-    id: 'way/960650925',
-    name: '',
-    coordinates: [
-      { latitude: 14.819258, longitude: 120.899584 },
-      { latitude: 14.819396, longitude: 120.899559 },
-    ],
-  },
-  {
-    id: 'way/960650926',
-    name: '',
+    id: "way/960650926",
+    name: "Daan sa Panginay (walang pangalan #125)",
     coordinates: [
       { latitude: 14.819947, longitude: 120.89701 },
       { latitude: 14.820007, longitude: 120.896951 },
@@ -8520,28 +6507,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/960650927',
-    name: '',
-    coordinates: [
-      { latitude: 14.819898, longitude: 120.896938 },
-      { latitude: 14.819782, longitude: 120.897064 },
-      { latitude: 14.819736, longitude: 120.89713 },
-      { latitude: 14.819731, longitude: 120.897146 },
-      { latitude: 14.819733, longitude: 120.897164 },
-      { latitude: 14.819769, longitude: 120.897209 },
-    ],
-  },
-  {
-    id: 'way/960650928',
-    name: 'MacArthur Highway',
+    id: "way/960650928",
+    name: "MacArthur Highway",
     coordinates: [
       { latitude: 14.819532, longitude: 120.904665 },
       { latitude: 14.819571, longitude: 120.904627 },
     ],
   },
   {
-    id: 'way/960650929',
-    name: 'MacArthur Highway',
+    id: "way/960650929",
+    name: "MacArthur Highway",
     coordinates: [
       { latitude: 14.817844, longitude: 120.906531 },
       { latitude: 14.817924, longitude: 120.906428 },
@@ -8555,8 +6530,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/960650930',
-    name: 'MacArthur Highway',
+    id: "way/960650930",
+    name: "MacArthur Highway",
     coordinates: [
       { latitude: 14.818894, longitude: 120.90526 },
       { latitude: 14.81878, longitude: 120.905379 },
@@ -8571,194 +6546,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/960650931',
-    name: 'MacArthur Highway',
+    id: "way/960650931",
+    name: "MacArthur Highway",
     coordinates: [
       { latitude: 14.819524, longitude: 120.904592 },
       { latitude: 14.819497, longitude: 120.904618 },
     ],
   },
   {
-    id: 'way/960650932',
-    name: '',
-    coordinates: [
-      { latitude: 14.819175, longitude: 120.901968 },
-      { latitude: 14.8189, longitude: 120.901953 },
-      { latitude: 14.818667, longitude: 120.90195 },
-    ],
-  },
-  {
-    id: 'way/960650933',
-    name: '',
-    coordinates: [
-      { latitude: 14.819275, longitude: 120.901942 },
-      { latitude: 14.819175, longitude: 120.901968 },
-    ],
-  },
-  {
-    id: 'way/960650934',
-    name: '',
-    coordinates: [
-      { latitude: 14.818338, longitude: 120.903599 },
-      { latitude: 14.818432, longitude: 120.90362 },
-      { latitude: 14.818423, longitude: 120.903668 },
-    ],
-  },
-  {
-    id: 'way/960650935',
-    name: '',
-    coordinates: [
-      { latitude: 14.81675, longitude: 120.90373 },
-      { latitude: 14.816639, longitude: 120.904111 },
-    ],
-  },
-  {
-    id: 'way/960654836',
-    name: '',
-    coordinates: [
-      { latitude: 14.819275, longitude: 120.905554 },
-      { latitude: 14.819378, longitude: 120.905634 },
-      { latitude: 14.8194, longitude: 120.905674 },
-      { latitude: 14.819418, longitude: 120.905748 },
-      { latitude: 14.819362, longitude: 120.906134 },
-      { latitude: 14.819352, longitude: 120.906458 },
-    ],
-  },
-  {
-    id: 'way/960654837',
-    name: '',
-    coordinates: [
-      { latitude: 14.819221, longitude: 120.905521 },
-      { latitude: 14.819275, longitude: 120.905554 },
-    ],
-  },
-  {
-    id: 'way/960654838',
-    name: '',
-    coordinates: [
-      { latitude: 14.819766, longitude: 120.904639 },
-      { latitude: 14.82024, longitude: 120.905412 },
-    ],
-  },
-  {
-    id: 'way/960654839',
-    name: '',
-    coordinates: [
-      { latitude: 14.819731, longitude: 120.904599 },
-      { latitude: 14.819752, longitude: 120.904623 },
-      { latitude: 14.819766, longitude: 120.904639 },
-    ],
-  },
-  {
-    id: 'way/960654840',
-    name: '',
-    coordinates: [
-      { latitude: 14.824831, longitude: 120.896668 },
-      { latitude: 14.82472, longitude: 120.896248 },
-      { latitude: 14.824692, longitude: 120.896218 },
-      { latitude: 14.824647, longitude: 120.896215 },
-      { latitude: 14.824156, longitude: 120.896356 },
-      { latitude: 14.824007, longitude: 120.89639 },
-      { latitude: 14.823885, longitude: 120.896397 },
-      { latitude: 14.823598, longitude: 120.896307 },
-      { latitude: 14.823443, longitude: 120.896242 },
-      { latitude: 14.823218, longitude: 120.896148 },
-      { latitude: 14.822664, longitude: 120.895791 },
-    ],
-  },
-  {
-    id: 'way/960654841',
-    name: '',
-    coordinates: [
-      { latitude: 14.816603, longitude: 120.895831 },
-      { latitude: 14.816632, longitude: 120.896085 },
-    ],
-  },
-  {
-    id: 'way/960654842',
-    name: '',
-    coordinates: [
-      { latitude: 14.815697, longitude: 120.895797 },
-      { latitude: 14.815616, longitude: 120.895946 },
-    ],
-  },
-  {
-    id: 'way/960654843',
-    name: '',
-    coordinates: [
-      { latitude: 14.814519, longitude: 120.895968 },
-      { latitude: 14.814919, longitude: 120.89612 },
-      { latitude: 14.815044, longitude: 120.896164 },
-      { latitude: 14.815127, longitude: 120.89619 },
-      { latitude: 14.815141, longitude: 120.89616 },
-      { latitude: 14.815357, longitude: 120.895513 },
-      { latitude: 14.815367, longitude: 120.89545 },
-      { latitude: 14.81536, longitude: 120.89542 },
-      { latitude: 14.815347, longitude: 120.895403 },
-      { latitude: 14.815291, longitude: 120.89537 },
-      { latitude: 14.815108, longitude: 120.895276 },
-    ],
-  },
-  {
-    id: 'way/960654844',
-    name: '',
-    coordinates: [
-      { latitude: 14.814392, longitude: 120.896317 },
-      { latitude: 14.814264, longitude: 120.896267 },
-    ],
-  },
-  {
-    id: 'way/960654845',
-    name: '',
-    coordinates: [
-      { latitude: 14.814726, longitude: 120.895342 },
-      { latitude: 14.814519, longitude: 120.895968 },
-      { latitude: 14.814392, longitude: 120.896317 },
-      { latitude: 14.814503, longitude: 120.896359 },
-      { latitude: 14.814745, longitude: 120.89644 },
-      { latitude: 14.814953, longitude: 120.896518 },
-      { latitude: 14.814987, longitude: 120.896521 },
-      { latitude: 14.815005, longitude: 120.896514 },
-      { latitude: 14.815028, longitude: 120.896488 },
-      { latitude: 14.815127, longitude: 120.89619 },
-    ],
-  },
-  {
-    id: 'way/960717870',
-    name: '',
-    coordinates: [
-      { latitude: 14.829627, longitude: 120.9052 },
-      { latitude: 14.829608, longitude: 120.905473 },
-      { latitude: 14.829596, longitude: 120.905486 },
-      { latitude: 14.829574, longitude: 120.90549 },
-      { latitude: 14.829513, longitude: 120.905485 },
-      { latitude: 14.829491, longitude: 120.905476 },
-      { latitude: 14.829485, longitude: 120.90545 },
-      { latitude: 14.829492, longitude: 120.905204 },
-    ],
-  },
-  {
-    id: 'way/960717871',
-    name: '',
-    coordinates: [
-      { latitude: 14.833356, longitude: 120.904338 },
-      { latitude: 14.833355, longitude: 120.903788 },
-    ],
-  },
-  {
-    id: 'way/960724196',
-    name: '',
-    coordinates: [
-      { latitude: 14.823323, longitude: 120.892491 },
-      { latitude: 14.823281, longitude: 120.89207 },
-      { latitude: 14.823271, longitude: 120.892053 },
-      { latitude: 14.823249, longitude: 120.892039 },
-      { latitude: 14.823053, longitude: 120.892042 },
-    ],
-  },
-  {
-    id: 'way/960725923',
-    name: '',
+    id: "way/960725923",
+    name: "Daan sa Panginay (walang pangalan #126)",
     coordinates: [
       { latitude: 14.815799, longitude: 120.892201 },
       { latitude: 14.815836, longitude: 120.893016 },
@@ -8768,147 +6565,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/960730030',
-    name: '',
-    coordinates: [
-      { latitude: 14.830606, longitude: 120.902791 },
-      { latitude: 14.830854, longitude: 120.902717 },
-    ],
-  },
-  {
-    id: 'way/960730032',
-    name: '',
-    coordinates: [
-      { latitude: 14.831541, longitude: 120.902122 },
-      { latitude: 14.831421, longitude: 120.90216 },
-    ],
-  },
-  {
-    id: 'way/960730034',
-    name: '',
-    coordinates: [
-      { latitude: 14.833096, longitude: 120.905024 },
-      { latitude: 14.833247, longitude: 120.905654 },
-      { latitude: 14.83326, longitude: 120.905748 },
-      { latitude: 14.83326, longitude: 120.905842 },
-      { latitude: 14.833241, longitude: 120.906114 },
-    ],
-  },
-  {
-    id: 'way/960731808',
-    name: '',
+    id: "way/960731808",
+    name: "Daan sa Panginay (walang pangalan #127)",
     coordinates: [
       { latitude: 14.825825, longitude: 120.899903 },
       { latitude: 14.826, longitude: 120.899721 },
     ],
   },
   {
-    id: 'way/960731811',
-    name: '',
-    coordinates: [
-      { latitude: 14.8259, longitude: 120.89741 },
-      { latitude: 14.825832, longitude: 120.897363 },
-      { latitude: 14.825799, longitude: 120.897346 },
-      { latitude: 14.825636, longitude: 120.89726 },
-      { latitude: 14.825622, longitude: 120.897242 },
-      { latitude: 14.825619, longitude: 120.897227 },
-      { latitude: 14.825621, longitude: 120.897205 },
-      { latitude: 14.825649, longitude: 120.897109 },
-      { latitude: 14.825663, longitude: 120.897095 },
-      { latitude: 14.825679, longitude: 120.897092 },
-      { latitude: 14.825703, longitude: 120.897097 },
-      { latitude: 14.825898, longitude: 120.897192 },
-      { latitude: 14.825968, longitude: 120.897233 },
-    ],
-  },
-  {
-    id: 'way/960731812',
-    name: '',
-    coordinates: [
-      { latitude: 14.835792, longitude: 120.903762 },
-      { latitude: 14.835805, longitude: 120.904053 },
-    ],
-  },
-  {
-    id: 'way/960731813',
-    name: '',
-    coordinates: [
-      { latitude: 14.827315, longitude: 120.90477 },
-      { latitude: 14.827319, longitude: 120.904801 },
-      { latitude: 14.827365, longitude: 120.904807 },
-      { latitude: 14.827364, longitude: 120.904865 },
-      { latitude: 14.827377, longitude: 120.904888 },
-      { latitude: 14.827375, longitude: 120.904957 },
-      { latitude: 14.82737, longitude: 120.905062 },
-    ],
-  },
-  {
-    id: 'way/961468474',
-    name: '',
-    coordinates: [
-      { latitude: 14.81332, longitude: 120.912781 },
-      { latitude: 14.813338, longitude: 120.912845 },
-      { latitude: 14.813344, longitude: 120.912907 },
-      { latitude: 14.813344, longitude: 120.913156 },
-    ],
-  },
-  {
-    id: 'way/961468475',
-    name: '',
-    coordinates: [
-      { latitude: 14.812518, longitude: 120.914734 },
-      { latitude: 14.812254, longitude: 120.914951 },
-    ],
-  },
-  {
-    id: 'way/961468476',
-    name: '',
-    coordinates: [
-      { latitude: 14.811457, longitude: 120.914728 },
-      { latitude: 14.811215, longitude: 120.914967 },
-    ],
-  },
-  {
-    id: 'way/961468477',
-    name: '',
-    coordinates: [
-      { latitude: 14.811479, longitude: 120.915624 },
-      { latitude: 14.81163, longitude: 120.915828 },
-      { latitude: 14.811645, longitude: 120.915876 },
-      { latitude: 14.81164, longitude: 120.915927 },
-      { latitude: 14.811591, longitude: 120.916021 },
-    ],
-  },
-  {
-    id: 'way/961470295',
-    name: '',
-    coordinates: [
-      { latitude: 14.814032, longitude: 120.91174 },
-      { latitude: 14.814081, longitude: 120.91178 },
-    ],
-  },
-  {
-    id: 'way/961470296',
-    name: '',
-    coordinates: [
-      { latitude: 14.811893, longitude: 120.909531 },
-      { latitude: 14.811533, longitude: 120.909548 },
-    ],
-  },
-  {
-    id: 'way/961470297',
-    name: '',
-    coordinates: [
-      { latitude: 14.810844, longitude: 120.907197 },
-      { latitude: 14.810925, longitude: 120.907189 },
-      { latitude: 14.810968, longitude: 120.907161 },
-      { latitude: 14.811005, longitude: 120.907105 },
-      { latitude: 14.811033, longitude: 120.907011 },
-    ],
-  },
-  {
-    id: 'way/961470298',
-    name: '',
+    id: "way/961470298",
+    name: "Daan sa San Juan (walang pangalan #49)",
     coordinates: [
       { latitude: 14.811718, longitude: 120.907731 },
       { latitude: 14.811604, longitude: 120.907703 },
@@ -8918,173 +6584,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/961470299',
-    name: '',
+    id: "way/961470299",
+    name: "Daan sa San Juan (walang pangalan #50)",
     coordinates: [
       { latitude: 14.813903, longitude: 120.909554 },
       { latitude: 14.813859, longitude: 120.909809 },
     ],
   },
   {
-    id: 'way/961472957',
-    name: '',
-    coordinates: [
-      { latitude: 14.808022, longitude: 120.915908 },
-      { latitude: 14.808007, longitude: 120.916257 },
-    ],
-  },
-  {
-    id: 'way/961472958',
-    name: '',
-    coordinates: [
-      { latitude: 14.811148, longitude: 120.91457 },
-      { latitude: 14.810997, longitude: 120.914411 },
-      { latitude: 14.810981, longitude: 120.914369 },
-      { latitude: 14.810999, longitude: 120.914299 },
-      { latitude: 14.811072, longitude: 120.91417 },
-      { latitude: 14.811072, longitude: 120.914132 },
-      { latitude: 14.811056, longitude: 120.914098 },
-      { latitude: 14.810891, longitude: 120.914031 },
-    ],
-  },
-  {
-    id: 'way/961472959',
-    name: '',
-    coordinates: [
-      { latitude: 14.811602, longitude: 120.91406 },
-      { latitude: 14.811503, longitude: 120.913921 },
-      { latitude: 14.811412, longitude: 120.913854 },
-      { latitude: 14.811326, longitude: 120.913811 },
-      { latitude: 14.810948, longitude: 120.913671 },
-    ],
-  },
-  {
-    id: 'way/961472960',
-    name: '',
-    coordinates: [
-      { latitude: 14.811934, longitude: 120.910699 },
-      { latitude: 14.81193, longitude: 120.910648 },
-      { latitude: 14.811935, longitude: 120.910597 },
-      { latitude: 14.811947, longitude: 120.910541 },
-    ],
-  },
-  {
-    id: 'way/961472961',
-    name: '',
-    coordinates: [
-      { latitude: 14.813075, longitude: 120.91147 },
-      { latitude: 14.813014, longitude: 120.911455 },
-      { latitude: 14.812975, longitude: 120.91145 },
-      { latitude: 14.812946, longitude: 120.911447 },
-      { latitude: 14.812881, longitude: 120.91146 },
-    ],
-  },
-  {
-    id: 'way/961472962',
-    name: '',
-    coordinates: [
-      { latitude: 14.812942, longitude: 120.91284 },
-      { latitude: 14.812934, longitude: 120.912781 },
-      { latitude: 14.812952, longitude: 120.912731 },
-      { latitude: 14.813018, longitude: 120.91267 },
-      { latitude: 14.813031, longitude: 120.912633 },
-      { latitude: 14.813023, longitude: 120.912594 },
-      { latitude: 14.813, longitude: 120.912573 },
-      { latitude: 14.812964, longitude: 120.91257 },
-      { latitude: 14.81269, longitude: 120.912632 },
-    ],
-  },
-  {
-    id: 'way/961472963',
-    name: '',
-    coordinates: [
-      { latitude: 14.811915, longitude: 120.913618 },
-      { latitude: 14.812172, longitude: 120.913365 },
-    ],
-  },
-  {
-    id: 'way/961472964',
-    name: '',
-    coordinates: [
-      { latitude: 14.81197, longitude: 120.913694 },
-      { latitude: 14.811915, longitude: 120.913618 },
-      { latitude: 14.811798, longitude: 120.913454 },
-    ],
-  },
-  {
-    id: 'way/961473849',
-    name: '',
-    coordinates: [
-      { latitude: 14.806712, longitude: 120.91124 },
-      { latitude: 14.806887, longitude: 120.91134 },
-      { latitude: 14.80691, longitude: 120.911359 },
-      { latitude: 14.806933, longitude: 120.911402 },
-      { latitude: 14.806949, longitude: 120.911464 },
-      { latitude: 14.806967, longitude: 120.911493 },
-      { latitude: 14.807009, longitude: 120.911525 },
-    ],
-  },
-  {
-    id: 'way/961473850',
-    name: '',
-    coordinates: [
-      { latitude: 14.806416, longitude: 120.91173 },
-      { latitude: 14.806783, longitude: 120.911893 },
-    ],
-  },
-  {
-    id: 'way/961473851',
-    name: '',
-    coordinates: [
-      { latitude: 14.807107, longitude: 120.915039 },
-      { latitude: 14.807076, longitude: 120.914843 },
-      { latitude: 14.807058, longitude: 120.914744 },
-      { latitude: 14.80704, longitude: 120.914473 },
-    ],
-  },
-  {
-    id: 'way/961498557',
-    name: '',
-    coordinates: [
-      { latitude: 14.815837, longitude: 120.913946 },
-      { latitude: 14.816251, longitude: 120.913708 },
-    ],
-  },
-  {
-    id: 'way/961500384',
-    name: '',
-    coordinates: [
-      { latitude: 14.818103, longitude: 120.907359 },
-      { latitude: 14.818179, longitude: 120.907257 },
-      { latitude: 14.818328, longitude: 120.907031 },
-      { latitude: 14.818334, longitude: 120.907001 },
-      { latitude: 14.818321, longitude: 120.906959 },
-      { latitude: 14.818255, longitude: 120.906868 },
-      { latitude: 14.818182, longitude: 120.906761 },
-      { latitude: 14.817844, longitude: 120.906531 },
-    ],
-  },
-  {
-    id: 'way/961503025',
-    name: '',
-    coordinates: [
-      { latitude: 14.815349, longitude: 120.914137 },
-      { latitude: 14.815062, longitude: 120.914094 },
-    ],
-  },
-  {
-    id: 'way/961503026',
-    name: '',
-    coordinates: [
-      { latitude: 14.81671, longitude: 120.914875 },
-      { latitude: 14.816681, longitude: 120.914846 },
-      { latitude: 14.816617, longitude: 120.914819 },
-      { latitude: 14.816415, longitude: 120.914827 },
-    ],
-  },
-  {
-    id: 'way/961505733',
-    name: '',
+    id: "way/961505733",
+    name: "Daan sa Wawa (walang pangalan #47)",
     coordinates: [
       { latitude: 14.824433, longitude: 120.906607 },
       { latitude: 14.824623, longitude: 120.906339 },
@@ -9097,18 +6606,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/961513085',
-    name: '',
-    coordinates: [
-      { latitude: 14.847539, longitude: 120.904444 },
-      { latitude: 14.847925, longitude: 120.904537 },
-      { latitude: 14.847949, longitude: 120.904538 },
-      { latitude: 14.84799, longitude: 120.904537 },
-    ],
-  },
-  {
-    id: 'way/961540526',
-    name: '',
+    id: "way/961540526",
+    name: "Daan sa Panginay (walang pangalan #128)",
     coordinates: [
       { latitude: 14.816211, longitude: 120.897847 },
       { latitude: 14.816235, longitude: 120.897833 },
@@ -9117,93 +6616,24 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/961569283',
-    name: '',
-    coordinates: [
-      { latitude: 14.835482, longitude: 120.903406 },
-      { latitude: 14.835444, longitude: 120.903701 },
-    ],
-  },
-  {
-    id: 'way/961572594',
-    name: '',
+    id: "way/961572594",
+    name: "Daan sa Santol (walang pangalan #26)",
     coordinates: [
       { latitude: 14.849978, longitude: 120.910823 },
       { latitude: 14.850249, longitude: 120.910714 },
     ],
   },
   {
-    id: 'way/961572595',
-    name: '',
-    coordinates: [
-      { latitude: 14.850375, longitude: 120.910431 },
-      { latitude: 14.850169, longitude: 120.910508 },
-    ],
-  },
-  {
-    id: 'way/961575329',
-    name: '',
-    coordinates: [
-      { latitude: 14.851445, longitude: 120.913359 },
-      { latitude: 14.85119, longitude: 120.913441 },
-    ],
-  },
-  {
-    id: 'way/961575330',
-    name: '',
+    id: "way/961575330",
+    name: "Daan sa Santol (walang pangalan #27)",
     coordinates: [
       { latitude: 14.852013, longitude: 120.915613 },
       { latitude: 14.851767, longitude: 120.915755 },
     ],
   },
   {
-    id: 'way/961575331',
-    name: '',
-    coordinates: [
-      { latitude: 14.853364, longitude: 120.909297 },
-      { latitude: 14.85318, longitude: 120.909369 },
-    ],
-  },
-  {
-    id: 'way/961575332',
-    name: '',
-    coordinates: [
-      { latitude: 14.853058, longitude: 120.909244 },
-      { latitude: 14.853105, longitude: 120.909334 },
-      { latitude: 14.853149, longitude: 120.90935 },
-      { latitude: 14.85318, longitude: 120.909369 },
-      { latitude: 14.8532, longitude: 120.909412 },
-      { latitude: 14.853232, longitude: 120.909573 },
-      { latitude: 14.853281, longitude: 120.910415 },
-      { latitude: 14.853335, longitude: 120.911092 },
-      { latitude: 14.853352, longitude: 120.911247 },
-      { latitude: 14.853366, longitude: 120.911273 },
-      { latitude: 14.853387, longitude: 120.911293 },
-      { latitude: 14.853445, longitude: 120.911318 },
-    ],
-  },
-  {
-    id: 'way/961575333',
-    name: '',
-    coordinates: [
-      { latitude: 14.85399, longitude: 120.908198 },
-      { latitude: 14.854134, longitude: 120.908696 },
-      { latitude: 14.854167, longitude: 120.908755 },
-      { latitude: 14.854209, longitude: 120.908841 },
-      { latitude: 14.854242, longitude: 120.9089 },
-    ],
-  },
-  {
-    id: 'way/961575334',
-    name: '',
-    coordinates: [
-      { latitude: 14.857686, longitude: 120.908484 },
-      { latitude: 14.857683, longitude: 120.908936 },
-    ],
-  },
-  {
-    id: 'way/961575336',
-    name: '',
+    id: "way/961575336",
+    name: "Daan sa Borol 2nd (walang pangalan #72)",
     coordinates: [
       { latitude: 14.849914, longitude: 120.906452 },
       { latitude: 14.8498, longitude: 120.906523 },
@@ -9219,160 +6649,24 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/961575337',
-    name: '',
+    id: "way/961575337",
+    name: "Daan sa Borol 2nd (walang pangalan #73)",
     coordinates: [
       { latitude: 14.849467, longitude: 120.907642 },
       { latitude: 14.849144, longitude: 120.907737 },
     ],
   },
   {
-    id: 'way/961639935',
-    name: '',
-    coordinates: [
-      { latitude: 14.840412, longitude: 120.904841 },
-      { latitude: 14.840404, longitude: 120.905245 },
-      { latitude: 14.840401, longitude: 120.905341 },
-      { latitude: 14.840414, longitude: 120.905381 },
-      { latitude: 14.840433, longitude: 120.90544 },
-    ],
-  },
-  {
-    id: 'way/961639936',
-    name: '',
-    coordinates: [
-      { latitude: 14.84227, longitude: 120.904864 },
-      { latitude: 14.842251, longitude: 120.905051 },
-    ],
-  },
-  {
-    id: 'way/961668550',
-    name: '',
+    id: "way/961668550",
+    name: "Daan sa Panginay (walang pangalan #129)",
     coordinates: [
       { latitude: 14.812642, longitude: 120.893603 },
       { latitude: 14.812729, longitude: 120.893946 },
     ],
   },
   {
-    id: 'way/961792952',
-    name: '',
-    coordinates: [
-      { latitude: 14.833755, longitude: 120.908011 },
-      { latitude: 14.833499, longitude: 120.90812 },
-    ],
-  },
-  {
-    id: 'way/961792953',
-    name: '',
-    coordinates: [
-      { latitude: 14.833405, longitude: 120.907012 },
-      { latitude: 14.833431, longitude: 120.907348 },
-    ],
-  },
-  {
-    id: 'way/961792954',
-    name: '',
-    coordinates: [
-      { latitude: 14.832945, longitude: 120.906861 },
-      { latitude: 14.832961, longitude: 120.90695 },
-      { latitude: 14.832959, longitude: 120.906963 },
-      { latitude: 14.832953, longitude: 120.906972 },
-      { latitude: 14.832946, longitude: 120.906976 },
-      { latitude: 14.832694, longitude: 120.907004 },
-    ],
-  },
-  {
-    id: 'way/961792955',
-    name: '',
-    coordinates: [
-      { latitude: 14.832439, longitude: 120.906357 },
-      { latitude: 14.832243, longitude: 120.906399 },
-    ],
-  },
-  {
-    id: 'way/961794506',
-    name: '',
-    coordinates: [
-      { latitude: 14.831195, longitude: 120.913178 },
-      { latitude: 14.831265, longitude: 120.913281 },
-      { latitude: 14.831269, longitude: 120.913291 },
-      { latitude: 14.831269, longitude: 120.913306 },
-      { latitude: 14.831265, longitude: 120.913319 },
-      { latitude: 14.831177, longitude: 120.913414 },
-    ],
-  },
-  {
-    id: 'way/961794507',
-    name: '',
-    coordinates: [
-      { latitude: 14.832524, longitude: 120.912311 },
-      { latitude: 14.832622, longitude: 120.912683 },
-    ],
-  },
-  {
-    id: 'way/961794508',
-    name: '',
-    coordinates: [
-      { latitude: 14.834383, longitude: 120.912088 },
-      { latitude: 14.83435, longitude: 120.91233 },
-      { latitude: 14.834352, longitude: 120.912355 },
-      { latitude: 14.83436, longitude: 120.912376 },
-      { latitude: 14.834377, longitude: 120.912394 },
-      { latitude: 14.834396, longitude: 120.912403 },
-      { latitude: 14.834527, longitude: 120.912424 },
-    ],
-  },
-  {
-    id: 'way/961794509',
-    name: '',
-    coordinates: [
-      { latitude: 14.834686, longitude: 120.9121 },
-      { latitude: 14.834761, longitude: 120.911692 },
-    ],
-  },
-  {
-    id: 'way/961794510',
-    name: '',
-    coordinates: [
-      { latitude: 14.834989, longitude: 120.90991 },
-      { latitude: 14.835092, longitude: 120.909891 },
-      { latitude: 14.835099, longitude: 120.909894 },
-      { latitude: 14.835107, longitude: 120.909901 },
-      { latitude: 14.83511, longitude: 120.909911 },
-      { latitude: 14.835101, longitude: 120.909999 },
-    ],
-  },
-  {
-    id: 'way/961795571',
-    name: '',
-    coordinates: [
-      { latitude: 14.828526, longitude: 120.90813 },
-      { latitude: 14.828679, longitude: 120.908035 },
-    ],
-  },
-  {
-    id: 'way/961795572',
-    name: '',
-    coordinates: [
-      { latitude: 14.828783, longitude: 120.907407 },
-      { latitude: 14.828816, longitude: 120.907414 },
-      { latitude: 14.82883, longitude: 120.907418 },
-      { latitude: 14.828844, longitude: 120.907424 },
-      { latitude: 14.828855, longitude: 120.907436 },
-      { latitude: 14.828885, longitude: 120.907483 },
-    ],
-  },
-  {
-    id: 'way/961795573',
-    name: '',
-    coordinates: [
-      { latitude: 14.828674, longitude: 120.907184 },
-      { latitude: 14.828541, longitude: 120.907238 },
-    ],
-  },
-  {
-    id: 'way/961796991',
-    name: '',
+    id: "way/961796991",
+    name: "Daan sa Borol 1st (walang pangalan #18)",
     coordinates: [
       { latitude: 14.82729, longitude: 120.905967 },
       { latitude: 14.827322, longitude: 120.906452 },
@@ -9380,76 +6674,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/961796992',
-    name: '',
-    coordinates: [
-      { latitude: 14.826909, longitude: 120.907587 },
-      { latitude: 14.827267, longitude: 120.908217 },
-      { latitude: 14.827285, longitude: 120.908252 },
-      { latitude: 14.8273, longitude: 120.908283 },
-      { latitude: 14.827303, longitude: 120.908312 },
-      { latitude: 14.827297, longitude: 120.908339 },
-      { latitude: 14.827237, longitude: 120.908421 },
-      { latitude: 14.827191, longitude: 120.908501 },
-      { latitude: 14.827154, longitude: 120.908589 },
-      { latitude: 14.827158, longitude: 120.908687 },
-      { latitude: 14.827207, longitude: 120.908898 },
-      { latitude: 14.827242, longitude: 120.909003 },
-      { latitude: 14.827272, longitude: 120.909091 },
-      { latitude: 14.82733, longitude: 120.909195 },
-      { latitude: 14.827349, longitude: 120.909228 },
-      { latitude: 14.827368, longitude: 120.90926 },
-      { latitude: 14.827393, longitude: 120.909306 },
-      { latitude: 14.827424, longitude: 120.909373 },
-    ],
-  },
-  {
-    id: 'way/961798050',
-    name: '',
-    coordinates: [
-      { latitude: 14.826425, longitude: 120.905756 },
-      { latitude: 14.826434, longitude: 120.905859 },
-      { latitude: 14.826436, longitude: 120.905881 },
-      { latitude: 14.826425, longitude: 120.905903 },
-      { latitude: 14.826407, longitude: 120.905917 },
-      { latitude: 14.826319, longitude: 120.905948 },
-      { latitude: 14.825891, longitude: 120.906086 },
-    ],
-  },
-  {
-    id: 'way/961798051',
-    name: '',
-    coordinates: [
-      { latitude: 14.826703, longitude: 120.906196 },
-      { latitude: 14.826773, longitude: 120.90647 },
-      { latitude: 14.826771, longitude: 120.906498 },
-      { latitude: 14.826763, longitude: 120.906516 },
-      { latitude: 14.826743, longitude: 120.906533 },
-      { latitude: 14.826039, longitude: 120.906738 },
-    ],
-  },
-  {
-    id: 'way/961798052',
-    name: '',
-    coordinates: [
-      { latitude: 14.826157, longitude: 120.907648 },
-      { latitude: 14.826146, longitude: 120.907624 },
-      { latitude: 14.826133, longitude: 120.907596 },
-      { latitude: 14.826126, longitude: 120.907579 },
-      { latitude: 14.826095, longitude: 120.907522 },
-    ],
-  },
-  {
-    id: 'way/961800450',
-    name: '',
-    coordinates: [
-      { latitude: 14.830454, longitude: 120.913867 },
-      { latitude: 14.830561, longitude: 120.91399 },
-    ],
-  },
-  {
-    id: 'way/961813310',
-    name: '',
+    id: "way/961813310",
+    name: "Daan sa Pulong Gubat (walang pangalan #73)",
     coordinates: [
       { latitude: 14.865544, longitude: 120.911529 },
       { latitude: 14.865593, longitude: 120.911711 },
@@ -9459,8 +6685,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/961813311',
-    name: '',
+    id: "way/961813311",
+    name: "Daan sa Pulong Gubat (walang pangalan #74)",
     coordinates: [
       { latitude: 14.865011, longitude: 120.911446 },
       { latitude: 14.865086, longitude: 120.911453 },
@@ -9469,88 +6695,88 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/961813312',
-    name: '',
+    id: "way/961813312",
+    name: "Daan sa Pulong Gubat (walang pangalan #75)",
     coordinates: [
       { latitude: 14.86526, longitude: 120.911448 },
       { latitude: 14.865292, longitude: 120.911651 },
     ],
   },
   {
-    id: 'way/961813313',
-    name: '',
+    id: "way/961813313",
+    name: "Daan sa Pulong Gubat (walang pangalan #76)",
     coordinates: [
       { latitude: 14.865086, longitude: 120.911453 },
       { latitude: 14.865101, longitude: 120.911743 },
     ],
   },
   {
-    id: 'way/961813314',
-    name: '',
+    id: "way/961813314",
+    name: "Daan sa Pulong Gubat (walang pangalan #77)",
     coordinates: [
       { latitude: 14.864677, longitude: 120.911362 },
       { latitude: 14.864714, longitude: 120.91193 },
     ],
   },
   {
-    id: 'way/961813315',
-    name: '',
+    id: "way/961813315",
+    name: "Daan sa Pulong Gubat (walang pangalan #78)",
     coordinates: [
       { latitude: 14.864505, longitude: 120.911372 },
       { latitude: 14.864549, longitude: 120.91201 },
     ],
   },
   {
-    id: 'way/961813316',
-    name: '',
+    id: "way/961813316",
+    name: "Daan sa Pulong Gubat (walang pangalan #79)",
     coordinates: [
       { latitude: 14.86367, longitude: 120.911966 },
       { latitude: 14.863662, longitude: 120.912438 },
     ],
   },
   {
-    id: 'way/961813317',
-    name: '',
+    id: "way/961813317",
+    name: "Daan sa Pulong Gubat (walang pangalan #80)",
     coordinates: [
       { latitude: 14.863496, longitude: 120.91196 },
       { latitude: 14.863475, longitude: 120.912529 },
     ],
   },
   {
-    id: 'way/961813318',
-    name: '',
+    id: "way/961813318",
+    name: "Daan sa Pulong Gubat (walang pangalan #81)",
     coordinates: [
       { latitude: 14.863285, longitude: 120.911952 },
       { latitude: 14.862938, longitude: 120.911923 },
     ],
   },
   {
-    id: 'way/961813319',
-    name: '',
+    id: "way/961813319",
+    name: "Daan sa Pulong Gubat (walang pangalan #82)",
     coordinates: [
       { latitude: 14.861876, longitude: 120.912939 },
       { latitude: 14.862431, longitude: 120.912995 },
     ],
   },
   {
-    id: 'way/961813320',
-    name: '',
+    id: "way/961813320",
+    name: "Daan sa Pulong Gubat (walang pangalan #83)",
     coordinates: [
       { latitude: 14.862608, longitude: 120.912833 },
       { latitude: 14.861899, longitude: 120.912766 },
     ],
   },
   {
-    id: 'way/961813321',
-    name: '',
+    id: "way/961813321",
+    name: "Daan sa Santol (walang pangalan #28)",
     coordinates: [
       { latitude: 14.858789, longitude: 120.914351 },
       { latitude: 14.858479, longitude: 120.914593 },
     ],
   },
   {
-    id: 'way/961813322',
-    name: '',
+    id: "way/961813322",
+    name: "Daan sa Pulong Gubat (walang pangalan #84)",
     coordinates: [
       { latitude: 14.858716, longitude: 120.91426 },
       { latitude: 14.858789, longitude: 120.914351 },
@@ -9562,40 +6788,40 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/961813323',
-    name: '',
+    id: "way/961813323",
+    name: "Daan sa Santol (walang pangalan #29)",
     coordinates: [
       { latitude: 14.858373, longitude: 120.914058 },
       { latitude: 14.858599, longitude: 120.914343 },
     ],
   },
   {
-    id: 'way/961813324',
-    name: '',
+    id: "way/961813324",
+    name: "Daan sa Santol (walang pangalan #30)",
     coordinates: [
       { latitude: 14.858615, longitude: 120.913835 },
       { latitude: 14.858544, longitude: 120.913904 },
     ],
   },
   {
-    id: 'way/961813325',
-    name: '',
+    id: "way/961813325",
+    name: "Daan sa Santol (walang pangalan #31)",
     coordinates: [
       { latitude: 14.858082, longitude: 120.914316 },
       { latitude: 14.858202, longitude: 120.91446 },
     ],
   },
   {
-    id: 'way/961813326',
-    name: '',
+    id: "way/961813326",
+    name: "Daan sa Santol (walang pangalan #32)",
     coordinates: [
       { latitude: 14.857781, longitude: 120.914587 },
       { latitude: 14.857906, longitude: 120.914752 },
     ],
   },
   {
-    id: 'way/961813327',
-    name: '',
+    id: "way/961813327",
+    name: "Daan sa Santol (walang pangalan #33)",
     coordinates: [
       { latitude: 14.858041, longitude: 120.914573 },
       { latitude: 14.857979, longitude: 120.914522 },
@@ -9603,49 +6829,32 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/961813328',
-    name: '',
-    coordinates: [
-      { latitude: 14.858128, longitude: 120.915295 },
-      { latitude: 14.857962, longitude: 120.91544 },
-    ],
-  },
-  {
-    id: 'way/961813329',
-    name: '',
-    coordinates: [
-      { latitude: 14.858034, longitude: 120.915193 },
-      { latitude: 14.858128, longitude: 120.915295 },
-      { latitude: 14.858231, longitude: 120.915368 },
-    ],
-  },
-  {
-    id: 'way/961813330',
-    name: '',
+    id: "way/961813330",
+    name: "Daan sa Santol (walang pangalan #34)",
     coordinates: [
       { latitude: 14.858677, longitude: 120.914843 },
       { latitude: 14.85868, longitude: 120.914801 },
     ],
   },
   {
-    id: 'way/961813331',
-    name: '',
+    id: "way/961813331",
+    name: "Daan sa Santol (walang pangalan #35)",
     coordinates: [
       { latitude: 14.858706, longitude: 120.91488 },
       { latitude: 14.858677, longitude: 120.914843 },
     ],
   },
   {
-    id: 'way/961813332',
-    name: '',
+    id: "way/961813332",
+    name: "Daan sa Santol (walang pangalan #36)",
     coordinates: [
       { latitude: 14.858771, longitude: 120.914959 },
       { latitude: 14.858706, longitude: 120.91488 },
     ],
   },
   {
-    id: 'way/961813333',
-    name: '',
+    id: "way/961813333",
+    name: "Daan sa Santol (walang pangalan #37)",
     coordinates: [
       { latitude: 14.85823, longitude: 120.915273 },
       { latitude: 14.858771, longitude: 120.914959 },
@@ -9653,32 +6862,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/961841205',
-    name: '',
+    id: "way/961841205",
+    name: "Daan sa Borol 1st (walang pangalan #19)",
     coordinates: [
       { latitude: 14.829032, longitude: 120.905812 },
       { latitude: 14.828991, longitude: 120.905207 },
     ],
   },
   {
-    id: 'way/961845412',
-    name: '',
-    coordinates: [
-      { latitude: 14.861922, longitude: 120.90679 },
-      { latitude: 14.862034, longitude: 120.906904 },
-    ],
-  },
-  {
-    id: 'way/961845413',
-    name: '',
-    coordinates: [
-      { latitude: 14.857808, longitude: 120.905413 },
-      { latitude: 14.857854, longitude: 120.90576 },
-    ],
-  },
-  {
-    id: 'way/961845414',
-    name: '',
+    id: "way/961845414",
+    name: "Daan sa Pulong Gubat (walang pangalan #85)",
     coordinates: [
       { latitude: 14.858595, longitude: 120.90703 },
       { latitude: 14.858571, longitude: 120.906947 },
@@ -9687,238 +6880,72 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/961845415',
-    name: '',
-    coordinates: [
-      { latitude: 14.857821, longitude: 120.907194 },
-      { latitude: 14.857855, longitude: 120.907674 },
-    ],
-  },
-  {
-    id: 'way/961845417',
-    name: '',
+    id: "way/961845417",
+    name: "Daan sa Pulong Gubat (walang pangalan #86)",
     coordinates: [
       { latitude: 14.860115, longitude: 120.907836 },
       { latitude: 14.860222, longitude: 120.908178 },
     ],
   },
   {
-    id: 'way/961845418',
-    name: '',
+    id: "way/961845418",
+    name: "Daan sa Pulong Gubat (walang pangalan #87)",
     coordinates: [
       { latitude: 14.858467, longitude: 120.908854 },
       { latitude: 14.858467, longitude: 120.908895 },
     ],
   },
   {
-    id: 'way/961845419',
-    name: '',
+    id: "way/961845419",
+    name: "Daan sa Pulong Gubat (walang pangalan #88)",
     coordinates: [
       { latitude: 14.858463, longitude: 120.908768 },
       { latitude: 14.858467, longitude: 120.908854 },
     ],
   },
   {
-    id: 'way/961845420',
-    name: '',
+    id: "way/961845420",
+    name: "Daan sa Pulong Gubat (walang pangalan #89)",
     coordinates: [
       { latitude: 14.858466, longitude: 120.908409 },
       { latitude: 14.858463, longitude: 120.908768 },
     ],
   },
   {
-    id: 'way/961845421',
-    name: '',
+    id: "way/961845421",
+    name: "Daan sa Pulong Gubat (walang pangalan #90)",
     coordinates: [
       { latitude: 14.860706, longitude: 120.906143 },
       { latitude: 14.86041, longitude: 120.906274 },
     ],
   },
   {
-    id: 'way/961845422',
-    name: '',
+    id: "way/961845422",
+    name: "Daan sa Pulong Gubat (walang pangalan #91)",
     coordinates: [
       { latitude: 14.860619, longitude: 120.905983 },
       { latitude: 14.860353, longitude: 120.906091 },
     ],
   },
   {
-    id: 'way/961845423',
-    name: '',
-    coordinates: [
-      { latitude: 14.860856, longitude: 120.907732 },
-      { latitude: 14.860772, longitude: 120.907564 },
-      { latitude: 14.860758, longitude: 120.907565 },
-      { latitude: 14.860705, longitude: 120.907613 },
-    ],
-  },
-  {
-    id: 'way/961845424',
-    name: '',
-    coordinates: [
-      { latitude: 14.860656, longitude: 120.906689 },
-      { latitude: 14.860837, longitude: 120.906915 },
-    ],
-  },
-  {
-    id: 'way/961845425',
-    name: '',
-    coordinates: [
-      { latitude: 14.860974, longitude: 120.906295 },
-      { latitude: 14.861111, longitude: 120.906499 },
-    ],
-  },
-  {
-    id: 'way/961845426',
-    name: '',
+    id: "way/961845426",
+    name: "Daan sa Pulong Gubat (walang pangalan #92)",
     coordinates: [
       { latitude: 14.861066, longitude: 120.905829 },
       { latitude: 14.860933, longitude: 120.905924 },
     ],
   },
   {
-    id: 'way/961845427',
-    name: '',
-    coordinates: [
-      { latitude: 14.861942, longitude: 120.906643 },
-      { latitude: 14.862109, longitude: 120.906849 },
-    ],
-  },
-  {
-    id: 'way/961845428',
-    name: '',
-    coordinates: [
-      { latitude: 14.86268, longitude: 120.90646 },
-      { latitude: 14.862611, longitude: 120.906287 },
-      { latitude: 14.862587, longitude: 120.906241 },
-      { latitude: 14.862467, longitude: 120.906062 },
-      { latitude: 14.862362, longitude: 120.905875 },
-      { latitude: 14.862348, longitude: 120.905853 },
-      { latitude: 14.86235, longitude: 120.905824 },
-      { latitude: 14.862352, longitude: 120.905786 },
-      { latitude: 14.862369, longitude: 120.905659 },
-      { latitude: 14.862364, longitude: 120.905617 },
-      { latitude: 14.862338, longitude: 120.905553 },
-      { latitude: 14.862118, longitude: 120.905225 },
-    ],
-  },
-  {
-    id: 'way/961845429',
-    name: '',
-    coordinates: [
-      { latitude: 14.865468, longitude: 120.90541 },
-      { latitude: 14.865474, longitude: 120.905501 },
-      { latitude: 14.865494, longitude: 120.905555 },
-      { latitude: 14.865541, longitude: 120.905627 },
-      { latitude: 14.865564, longitude: 120.905659 },
-      { latitude: 14.865575, longitude: 120.905708 },
-      { latitude: 14.865447, longitude: 120.906544 },
-    ],
-  },
-  {
-    id: 'way/961845431',
-    name: '',
+    id: "way/961845431",
+    name: "Daan sa Pulong Gubat (walang pangalan #93)",
     coordinates: [
       { latitude: 14.86685, longitude: 120.912794 },
       { latitude: 14.866586, longitude: 120.912862 },
     ],
   },
   {
-    id: 'way/961845432',
-    name: '',
-    coordinates: [
-      { latitude: 14.86577, longitude: 120.911424 },
-      { latitude: 14.865842, longitude: 120.911743 },
-    ],
-  },
-  {
-    id: 'way/961847909',
-    name: '',
-    coordinates: [
-      { latitude: 14.857724, longitude: 120.906071 },
-      { latitude: 14.858272, longitude: 120.906026 },
-    ],
-  },
-  {
-    id: 'way/961847910',
-    name: '',
-    coordinates: [
-      { latitude: 14.857713, longitude: 120.905964 },
-      { latitude: 14.85812, longitude: 120.905882 },
-    ],
-  },
-  {
-    id: 'way/961848750',
-    name: '',
-    coordinates: [
-      { latitude: 14.858274, longitude: 120.914607 },
-      { latitude: 14.858364, longitude: 120.914673 },
-      { latitude: 14.858403, longitude: 120.914721 },
-      { latitude: 14.858444, longitude: 120.914791 },
-      { latitude: 14.858483, longitude: 120.914895 },
-    ],
-  },
-  {
-    id: 'way/961899123',
-    name: '',
-    coordinates: [
-      { latitude: 14.848352, longitude: 120.918265 },
-      { latitude: 14.848415, longitude: 120.918476 },
-    ],
-  },
-  {
-    id: 'way/961899124',
-    name: '',
-    coordinates: [
-      { latitude: 14.855385, longitude: 120.9191 },
-      { latitude: 14.855046, longitude: 120.919189 },
-    ],
-  },
-  {
-    id: 'way/961899125',
-    name: '',
-    coordinates: [
-      { latitude: 14.855936, longitude: 120.920294 },
-      { latitude: 14.855468, longitude: 120.92037 },
-    ],
-  },
-  {
-    id: 'way/961899126',
-    name: '',
-    coordinates: [
-      { latitude: 14.853799, longitude: 120.921148 },
-      { latitude: 14.854252, longitude: 120.921038 },
-      { latitude: 14.854963, longitude: 120.920865 },
-      { latitude: 14.85559, longitude: 120.920713 },
-    ],
-  },
-  {
-    id: 'way/962104103',
-    name: '',
-    coordinates: [
-      { latitude: 14.865422, longitude: 120.903861 },
-      { latitude: 14.865453, longitude: 120.904163 },
-    ],
-  },
-  {
-    id: 'way/962104127',
-    name: '',
-    coordinates: [
-      { latitude: 14.861283, longitude: 120.904817 },
-      { latitude: 14.861414, longitude: 120.905146 },
-    ],
-  },
-  {
-    id: 'way/962104128',
-    name: '',
-    coordinates: [
-      { latitude: 14.861721, longitude: 120.904612 },
-      { latitude: 14.861586, longitude: 120.904234 },
-    ],
-  },
-  {
-    id: 'way/962128152',
-    name: '',
+    id: "way/962128152",
+    name: "Daan sa Borol 2nd (walang pangalan #74)",
     coordinates: [
       { latitude: 14.846682, longitude: 120.903958 },
       { latitude: 14.84669, longitude: 120.903915 },
@@ -9930,362 +6957,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/962142963',
-    name: '',
-    coordinates: [
-      { latitude: 14.837175, longitude: 120.913109 },
-      { latitude: 14.83713, longitude: 120.913227 },
-      { latitude: 14.837048, longitude: 120.91432 },
-    ],
-  },
-  {
-    id: 'way/962159999',
-    name: '',
-    coordinates: [
-      { latitude: 14.844898, longitude: 120.919327 },
-      { latitude: 14.844877, longitude: 120.919358 },
-      { latitude: 14.844853, longitude: 120.919409 },
-      { latitude: 14.844856, longitude: 120.919548 },
-    ],
-  },
-  {
-    id: 'way/962160000',
-    name: '',
-    coordinates: [
-      { latitude: 14.845218, longitude: 120.91921 },
-      { latitude: 14.845078, longitude: 120.91926 },
-      { latitude: 14.844935, longitude: 120.919316 },
-      { latitude: 14.844898, longitude: 120.919327 },
-      { latitude: 14.844877, longitude: 120.919324 },
-      { latitude: 14.844861, longitude: 120.919309 },
-      { latitude: 14.844865, longitude: 120.918802 },
-    ],
-  },
-  {
-    id: 'way/962160001',
-    name: '',
-    coordinates: [
-      { latitude: 14.845222, longitude: 120.919038 },
-      { latitude: 14.845569, longitude: 120.919063 },
-    ],
-  },
-  {
-    id: 'way/962160002',
-    name: '',
-    coordinates: [
-      { latitude: 14.845227, longitude: 120.918956 },
-      { latitude: 14.845572, longitude: 120.918974 },
-    ],
-  },
-  {
-    id: 'way/962160003',
-    name: '',
-    coordinates: [
-      { latitude: 14.845233, longitude: 120.918788 },
-      { latitude: 14.845582, longitude: 120.918801 },
-    ],
-  },
-  {
-    id: 'way/962160004',
-    name: '',
-    coordinates: [
-      { latitude: 14.84523, longitude: 120.918782 },
-      { latitude: 14.845256, longitude: 120.918779 },
-      { latitude: 14.845281, longitude: 120.918767 },
-      { latitude: 14.845301, longitude: 120.918748 },
-      { latitude: 14.845319, longitude: 120.918693 },
-      { latitude: 14.845318, longitude: 120.918677 },
-      { latitude: 14.845311, longitude: 120.918652 },
-      { latitude: 14.845302, longitude: 120.918638 },
-      { latitude: 14.845286, longitude: 120.918623 },
-      { latitude: 14.845262, longitude: 120.918609 },
-      { latitude: 14.845255, longitude: 120.918608 },
-      { latitude: 14.845236, longitude: 120.918604 },
-      { latitude: 14.845209, longitude: 120.918607 },
-      { latitude: 14.845201, longitude: 120.91861 },
-      { latitude: 14.845185, longitude: 120.918619 },
-      { latitude: 14.845165, longitude: 120.918638 },
-      { latitude: 14.845152, longitude: 120.918662 },
-      { latitude: 14.845147, longitude: 120.91869 },
-      { latitude: 14.845147, longitude: 120.918708 },
-      { latitude: 14.84515, longitude: 120.918717 },
-      { latitude: 14.845161, longitude: 120.918743 },
-      { latitude: 14.845179, longitude: 120.918763 },
-      { latitude: 14.845203, longitude: 120.918777 },
-      { latitude: 14.84523, longitude: 120.918782 },
-    ],
-  },
-  {
-    id: 'way/962160005',
-    name: '',
-    coordinates: [
-      { latitude: 14.845616, longitude: 120.918592 },
-      { latitude: 14.84543, longitude: 120.918582 },
-      { latitude: 14.845352, longitude: 120.918571 },
-      { latitude: 14.845337, longitude: 120.918628 },
-      { latitude: 14.845302, longitude: 120.918638 },
-    ],
-  },
-  {
-    id: 'way/962160006',
-    name: '',
-    coordinates: [
-      { latitude: 14.845147, longitude: 120.918708 },
-      { latitude: 14.844867, longitude: 120.918703 },
-    ],
-  },
-  {
-    id: 'way/962160007',
-    name: '',
-    coordinates: [
-      { latitude: 14.845201, longitude: 120.91861 },
-      { latitude: 14.845025, longitude: 120.918605 },
-      { latitude: 14.84495, longitude: 120.918601 },
-      { latitude: 14.844864, longitude: 120.918598 },
-      { latitude: 14.844845, longitude: 120.918603 },
-    ],
-  },
-  {
-    id: 'way/962160008',
-    name: '',
-    coordinates: [
-      { latitude: 14.845278, longitude: 120.918246 },
-      { latitude: 14.845266, longitude: 120.918428 },
-      { latitude: 14.845255, longitude: 120.918608 },
-    ],
-  },
-  {
-    id: 'way/962160009',
-    name: '',
-    coordinates: [
-      { latitude: 14.845229, longitude: 120.918862 },
-      { latitude: 14.845579, longitude: 120.918888 },
-      { latitude: 14.845582, longitude: 120.918801 },
-      { latitude: 14.845588, longitude: 120.918709 },
-      { latitude: 14.845319, longitude: 120.918693 },
-    ],
-  },
-  {
-    id: 'way/962167646',
-    name: '',
-    coordinates: [
-      { latitude: 14.845579, longitude: 120.918888 },
-      { latitude: 14.845572, longitude: 120.918974 },
-      { latitude: 14.845569, longitude: 120.919063 },
-    ],
-  },
-  {
-    id: 'way/962167647',
-    name: '',
-    coordinates: [
-      { latitude: 14.83702, longitude: 120.91726 },
-      { latitude: 14.836978, longitude: 120.91718 },
-      { latitude: 14.836991, longitude: 120.917072 },
-      { latitude: 14.83697, longitude: 120.917019 },
-      { latitude: 14.8369, longitude: 120.916957 },
-      { latitude: 14.83681, longitude: 120.916868 },
-      { latitude: 14.836835, longitude: 120.916775 },
-      { latitude: 14.836856, longitude: 120.916737 },
-      { latitude: 14.83688, longitude: 120.9166 },
-    ],
-  },
-  {
-    id: 'way/962167648',
-    name: '',
-    coordinates: [
-      { latitude: 14.837119, longitude: 120.917239 },
-      { latitude: 14.837079, longitude: 120.917113 },
-      { latitude: 14.837087, longitude: 120.916949 },
-    ],
-  },
-  {
-    id: 'way/962167649',
-    name: '',
-    coordinates: [
-      { latitude: 14.838952, longitude: 120.916856 },
-      { latitude: 14.838954, longitude: 120.917547 },
-      { latitude: 14.838968, longitude: 120.917673 },
-      { latitude: 14.838942, longitude: 120.917716 },
-      { latitude: 14.838912, longitude: 120.917745 },
-      { latitude: 14.83886, longitude: 120.917748 },
-      { latitude: 14.838831, longitude: 120.917747 },
-    ],
-  },
-  {
-    id: 'way/962167650',
-    name: '',
-    coordinates: [
-      { latitude: 14.837926, longitude: 120.917071 },
-      { latitude: 14.837892, longitude: 120.91678 },
-    ],
-  },
-  {
-    id: 'way/962167651',
-    name: '',
-    coordinates: [
-      { latitude: 14.84032, longitude: 120.921668 },
-      { latitude: 14.840354, longitude: 120.921608 },
-      { latitude: 14.840355, longitude: 120.921475 },
-      { latitude: 14.840341, longitude: 120.921309 },
-    ],
-  },
-  {
-    id: 'way/962167652',
-    name: '',
-    coordinates: [
-      { latitude: 14.841066, longitude: 120.921887 },
-      { latitude: 14.841528, longitude: 120.921865 },
-    ],
-  },
-  {
-    id: 'way/962167653',
-    name: '',
-    coordinates: [
-      { latitude: 14.840501, longitude: 120.922584 },
-      { latitude: 14.840472, longitude: 120.922498 },
-      { latitude: 14.840447, longitude: 120.922413 },
-      { latitude: 14.840407, longitude: 120.922335 },
-      { latitude: 14.840357, longitude: 120.922313 },
-    ],
-  },
-  {
-    id: 'way/962167654',
-    name: '',
-    coordinates: [
-      { latitude: 14.842318, longitude: 120.920776 },
-      { latitude: 14.842368, longitude: 120.920805 },
-      { latitude: 14.842413, longitude: 120.920837 },
-      { latitude: 14.842436, longitude: 120.92088 },
-      { latitude: 14.842448, longitude: 120.92092 },
-      { latitude: 14.842434, longitude: 120.921047 },
-      { latitude: 14.842403, longitude: 120.921236 },
-    ],
-  },
-  {
-    id: 'way/962167655',
-    name: '',
-    coordinates: [
-      { latitude: 14.841541, longitude: 120.921103 },
-      { latitude: 14.841504, longitude: 120.920779 },
-    ],
-  },
-  {
-    id: 'way/962167656',
-    name: '',
-    coordinates: [
-      { latitude: 14.840077, longitude: 120.919499 },
-      { latitude: 14.840248, longitude: 120.91951 },
-      { latitude: 14.840434, longitude: 120.919476 },
-      { latitude: 14.840603, longitude: 120.919392 },
-      { latitude: 14.840727, longitude: 120.919234 },
-    ],
-  },
-  {
-    id: 'way/962167657',
-    name: '',
-    coordinates: [
-      { latitude: 14.840329, longitude: 120.920101 },
-      { latitude: 14.840226, longitude: 120.920225 },
-      { latitude: 14.840171, longitude: 120.92027 },
-      { latitude: 14.840126, longitude: 120.920305 },
-    ],
-  },
-  {
-    id: 'way/962167658',
-    name: '',
-    coordinates: [
-      { latitude: 14.839397, longitude: 120.922126 },
-      { latitude: 14.839351, longitude: 120.922014 },
-      { latitude: 14.839319, longitude: 120.921918 },
-    ],
-  },
-  {
-    id: 'way/962167659',
-    name: '',
-    coordinates: [
-      { latitude: 14.837854, longitude: 120.922639 },
-      { latitude: 14.837851, longitude: 120.922781 },
-      { latitude: 14.837844, longitude: 120.922877 },
-      { latitude: 14.837834, longitude: 120.922935 },
-      { latitude: 14.837829, longitude: 120.922966 },
-      { latitude: 14.837671, longitude: 120.922963 },
-    ],
-  },
-  {
-    id: 'way/962167666',
-    name: '',
-    coordinates: [
-      { latitude: 14.844895, longitude: 120.919894 },
-      { latitude: 14.845005, longitude: 120.919854 },
-      { latitude: 14.845135, longitude: 120.919816 },
-      { latitude: 14.845202, longitude: 120.919808 },
-      { latitude: 14.845285, longitude: 120.919827 },
-      { latitude: 14.845363, longitude: 120.919891 },
-      { latitude: 14.845415, longitude: 120.919907 },
-      { latitude: 14.845495, longitude: 120.919915 },
-      { latitude: 14.845589, longitude: 120.919945 },
-      { latitude: 14.845754, longitude: 120.920047 },
-      { latitude: 14.845827, longitude: 120.920103 },
-    ],
-  },
-  {
-    id: 'way/962167667',
-    name: '',
-    coordinates: [
-      { latitude: 14.845631, longitude: 120.919448 },
-      { latitude: 14.845669, longitude: 120.919556 },
-      { latitude: 14.845697, longitude: 120.919669 },
-      { latitude: 14.845713, longitude: 120.919709 },
-      { latitude: 14.845739, longitude: 120.919736 },
-      { latitude: 14.845822, longitude: 120.919784 },
-      { latitude: 14.845879, longitude: 120.919838 },
-    ],
-  },
-  {
-    id: 'way/962221692',
-    name: '',
-    coordinates: [
-      { latitude: 14.809439, longitude: 120.89539 },
-      { latitude: 14.809162, longitude: 120.895486 },
-    ],
-  },
-  {
-    id: 'way/962221693',
-    name: '',
+    id: "way/962221693",
+    name: "Daan sa Panginay (walang pangalan #130)",
     coordinates: [
       { latitude: 14.80914, longitude: 120.897063 },
       { latitude: 14.809004, longitude: 120.896845 },
     ],
   },
   {
-    id: 'way/962221694',
-    name: '',
-    coordinates: [
-      { latitude: 14.808365, longitude: 120.895888 },
-      { latitude: 14.808237, longitude: 120.89611 },
-    ],
-  },
-  {
-    id: 'way/962221695',
-    name: '',
-    coordinates: [
-      { latitude: 14.807839, longitude: 120.895059 },
-      { latitude: 14.807574, longitude: 120.895169 },
-      { latitude: 14.807549, longitude: 120.89519 },
-      { latitude: 14.807544, longitude: 120.895207 },
-      { latitude: 14.807529, longitude: 120.89525 },
-      { latitude: 14.807517, longitude: 120.895271 },
-      { latitude: 14.807499, longitude: 120.895281 },
-      { latitude: 14.807369, longitude: 120.895286 },
-      { latitude: 14.807302, longitude: 120.895294 },
-      { latitude: 14.807267, longitude: 120.89531 },
-      { latitude: 14.807245, longitude: 120.895328 },
-      { latitude: 14.807274, longitude: 120.895721 },
-    ],
-  },
-  {
-    id: 'way/962221696',
-    name: '',
+    id: "way/962221696",
+    name: "Daan sa Panginay (walang pangalan #131)",
     coordinates: [
       { latitude: 14.806818, longitude: 120.89566 },
       { latitude: 14.806861, longitude: 120.895467 },
@@ -10294,16 +6975,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/962221697',
-    name: '',
-    coordinates: [
-      { latitude: 14.806266, longitude: 120.897019 },
-      { latitude: 14.80632, longitude: 120.896759 },
-    ],
-  },
-  {
-    id: 'way/962221698',
-    name: '',
+    id: "way/962221698",
+    name: "Daan sa Panginay (walang pangalan #132)",
     coordinates: [
       { latitude: 14.806786, longitude: 120.897044 },
       { latitude: 14.806782, longitude: 120.89708 },
@@ -10315,8 +6988,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/962221699',
-    name: '',
+    id: "way/962221699",
+    name: "Daan sa Panginay (walang pangalan #133)",
     coordinates: [
       { latitude: 14.80607, longitude: 120.897916 },
       { latitude: 14.80606, longitude: 120.897905 },
@@ -10346,29 +7019,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/962221700',
-    name: '',
-    coordinates: [
-      { latitude: 14.808642, longitude: 120.902578 },
-      { latitude: 14.808627, longitude: 120.90283 },
-      { latitude: 14.808609, longitude: 120.902875 },
-      { latitude: 14.808568, longitude: 120.902964 },
-      { latitude: 14.808554, longitude: 120.903007 },
-      { latitude: 14.808559, longitude: 120.903066 },
-    ],
-  },
-  {
-    id: 'way/962221701',
-    name: '',
-    coordinates: [
-      { latitude: 14.80892, longitude: 120.902587 },
-      { latitude: 14.808642, longitude: 120.902578 },
-      { latitude: 14.80847, longitude: 120.902572 },
-    ],
-  },
-  {
-    id: 'way/962221703',
-    name: '',
+    id: "way/962221703",
+    name: "Daan sa San Juan (walang pangalan #51)",
     coordinates: [
       { latitude: 14.811506, longitude: 120.905506 },
       { latitude: 14.811546, longitude: 120.90558 },
@@ -10378,40 +7030,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/962221823',
-    name: '',
-    coordinates: [
-      { latitude: 14.814455, longitude: 120.89524 },
-      { latitude: 14.814136, longitude: 120.896181 },
-    ],
-  },
-  {
-    id: 'way/962465414',
-    name: '',
-    coordinates: [
-      { latitude: 14.828856, longitude: 120.904568 },
-      { latitude: 14.829126, longitude: 120.904597 },
-    ],
-  },
-  {
-    id: 'way/962529420',
-    name: '',
-    coordinates: [
-      { latitude: 14.837848, longitude: 120.915503 },
-      { latitude: 14.837783, longitude: 120.915845 },
-    ],
-  },
-  {
-    id: 'way/962529421',
-    name: '',
-    coordinates: [
-      { latitude: 14.837886, longitude: 120.913623 },
-      { latitude: 14.837649, longitude: 120.913775 },
-    ],
-  },
-  {
-    id: 'way/964638386',
-    name: '',
+    id: "way/964638386",
+    name: "Daan sa San Juan (walang pangalan #52)",
     coordinates: [
       { latitude: 14.809026, longitude: 120.902394 },
       { latitude: 14.808941, longitude: 120.90254 },
@@ -10429,34 +7049,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/971356931',
-    name: '',
-    coordinates: [
-      { latitude: 14.819765, longitude: 120.902657 },
-      { latitude: 14.819818, longitude: 120.90291 },
-      { latitude: 14.819551, longitude: 120.90297 },
-    ],
-  },
-  {
-    id: 'way/971356932',
-    name: '',
-    coordinates: [
-      { latitude: 14.820811, longitude: 120.903176 },
-      { latitude: 14.820694, longitude: 120.903058 },
-      { latitude: 14.820149, longitude: 120.902509 },
-    ],
-  },
-  {
-    id: 'way/971356933',
-    name: '',
-    coordinates: [
-      { latitude: 14.820861, longitude: 120.903219 },
-      { latitude: 14.820811, longitude: 120.903176 },
-    ],
-  },
-  {
-    id: 'way/971356934',
-    name: 'MacArthur Highway',
+    id: "way/971356934",
+    name: "MacArthur Highway",
     coordinates: [
       { latitude: 14.820177, longitude: 120.903907 },
       { latitude: 14.820057, longitude: 120.904039 },
@@ -10465,8 +7059,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/971356935',
-    name: 'MacArthur Highway',
+    id: "way/971356935",
+    name: "MacArthur Highway",
     coordinates: [
       { latitude: 14.819655, longitude: 120.904544 },
       { latitude: 14.819794, longitude: 120.904398 },
@@ -10474,8 +7068,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/998957149',
-    name: 'MacArthur Highway',
+    id: "way/998957149",
+    name: "MacArthur Highway",
     coordinates: [
       { latitude: 14.817088, longitude: 120.908079 },
       { latitude: 14.817118, longitude: 120.908017 },
@@ -10486,8 +7080,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/998957150',
-    name: 'MacArthur Highway',
+    id: "way/998957150",
+    name: "MacArthur Highway",
     coordinates: [
       { latitude: 14.817773, longitude: 120.906498 },
       { latitude: 14.817707, longitude: 120.906631 },
@@ -10498,26 +7092,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/1016244569',
-    name: '',
-    coordinates: [
-      { latitude: 14.824087, longitude: 120.892229 },
-      { latitude: 14.824062, longitude: 120.892489 },
-      { latitude: 14.824058, longitude: 120.892533 },
-    ],
-  },
-  {
-    id: 'way/1016244570',
-    name: '',
-    coordinates: [
-      { latitude: 14.823513, longitude: 120.891841 },
-      { latitude: 14.82349, longitude: 120.892451 },
-      { latitude: 14.823489, longitude: 120.892497 },
-    ],
-  },
-  {
-    id: 'way/1020799986',
-    name: 'P. Castro Street',
+    id: "way/1020799986",
+    name: "P. Castro Street",
     coordinates: [
       { latitude: 14.818111, longitude: 120.908888 },
       { latitude: 14.818312, longitude: 120.908754 },
@@ -10526,8 +7102,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/1020799988',
-    name: 'Provincial Road',
+    id: "way/1020799988",
+    name: "Provincial Road",
     coordinates: [
       { latitude: 14.823521, longitude: 120.90457 },
       { latitude: 14.822233, longitude: 120.904097 },
@@ -10541,8 +7117,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/1023147816',
-    name: '',
+    id: "way/1023147816",
+    name: "Daan sa Borol 1st (walang pangalan #20)",
     coordinates: [
       { latitude: 14.828493, longitude: 120.907454 },
       { latitude: 14.828605, longitude: 120.907447 },
@@ -10550,293 +7126,24 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/1037917606',
-    name: '',
-    coordinates: [
-      { latitude: 14.823454, longitude: 120.900251 },
-      { latitude: 14.823259, longitude: 120.900094 },
-      { latitude: 14.822017, longitude: 120.899532 },
-    ],
-  },
-  {
-    id: 'way/1038618305',
-    name: '',
-    coordinates: [
-      { latitude: 14.854715, longitude: 120.914031 },
-      { latitude: 14.854716, longitude: 120.915941 },
-    ],
-  },
-  {
-    id: 'way/1039000470',
-    name: '',
-    coordinates: [
-      { latitude: 14.853368, longitude: 120.905197 },
-      { latitude: 14.853447, longitude: 120.906818 },
-      { latitude: 14.853486, longitude: 120.9074 },
-      { latitude: 14.853514, longitude: 120.907521 },
-      { latitude: 14.85362, longitude: 120.907709 },
-      { latitude: 14.853727, longitude: 120.907874 },
-      { latitude: 14.853766, longitude: 120.907894 },
-      { latitude: 14.853803, longitude: 120.90789 },
-      { latitude: 14.854059, longitude: 120.907699 },
-      { latitude: 14.854177, longitude: 120.907612 },
-      { latitude: 14.854241, longitude: 120.907588 },
-      { latitude: 14.854397, longitude: 120.90755 },
-      { latitude: 14.855059, longitude: 120.907379 },
-    ],
-  },
-  {
-    id: 'way/1067555337',
-    name: '',
-    coordinates: [
-      { latitude: 14.833901, longitude: 120.904565 },
-      { latitude: 14.833933, longitude: 120.904916 },
-      { latitude: 14.833936, longitude: 120.904952 },
-    ],
-  },
-  {
-    id: 'way/1085655013',
-    name: '',
-    coordinates: [
-      { latitude: 14.829235, longitude: 120.905211 },
-      { latitude: 14.829243, longitude: 120.905278 },
-      { latitude: 14.829259, longitude: 120.905462 },
-      { latitude: 14.829301, longitude: 120.906004 },
-    ],
-  },
-  {
-    id: 'way/1086484733',
-    name: '',
-    coordinates: [
-      { latitude: 14.825971, longitude: 120.897352 },
-      { latitude: 14.82593, longitude: 120.897337 },
-    ],
-  },
-  {
-    id: 'way/1086484734',
-    name: '',
-    coordinates: [
-      { latitude: 14.825928, longitude: 120.897436 },
-      { latitude: 14.826246, longitude: 120.897611 },
-    ],
-  },
-  {
-    id: 'way/1086484735',
-    name: '',
-    coordinates: [
-      { latitude: 14.824974, longitude: 120.898792 },
-      { latitude: 14.825015, longitude: 120.898831 },
-    ],
-  },
-  {
-    id: 'way/1086484737',
-    name: '',
-    coordinates: [
-      { latitude: 14.824915, longitude: 120.898747 },
-      { latitude: 14.824974, longitude: 120.898792 },
-    ],
-  },
-  {
-    id: 'way/1086484738',
-    name: '',
-    coordinates: [
-      { latitude: 14.824489, longitude: 120.899202 },
-      { latitude: 14.82444, longitude: 120.899187 },
-    ],
-  },
-  {
-    id: 'way/1086484739',
-    name: '',
-    coordinates: [
-      { latitude: 14.824573, longitude: 120.899223 },
-      { latitude: 14.824489, longitude: 120.899202 },
-    ],
-  },
-  {
-    id: 'way/1086484740',
-    name: '',
-    coordinates: [
-      { latitude: 14.823886, longitude: 120.89986 },
-      { latitude: 14.82394, longitude: 120.899911 },
-    ],
-  },
-  {
-    id: 'way/1086484741',
-    name: '',
-    coordinates: [
-      { latitude: 14.823747, longitude: 120.899767 },
-      { latitude: 14.823792, longitude: 120.899791 },
-    ],
-  },
-  {
-    id: 'way/1086484742',
-    name: '',
-    coordinates: [
-      { latitude: 14.823546, longitude: 120.900339 },
-      { latitude: 14.823503, longitude: 120.900291 },
-    ],
-  },
-  {
-    id: 'way/1086514152',
-    name: '',
-    coordinates: [
-      { latitude: 14.809517, longitude: 120.91583 },
-      { latitude: 14.809472, longitude: 120.915815 },
-    ],
-  },
-  {
-    id: 'way/1086514157',
-    name: '',
-    coordinates: [
-      { latitude: 14.809592, longitude: 120.915896 },
-      { latitude: 14.809553, longitude: 120.915853 },
-      { latitude: 14.809517, longitude: 120.91583 },
-    ],
-  },
-  {
-    id: 'way/1086514170',
-    name: '',
-    coordinates: [
-      { latitude: 14.807581, longitude: 120.915792 },
-      { latitude: 14.807668, longitude: 120.915753 },
-    ],
-  },
-  {
-    id: 'way/1086521202',
-    name: '',
-    coordinates: [
-      { latitude: 14.822598, longitude: 120.901361 },
-      { latitude: 14.822634, longitude: 120.901387 },
-    ],
-  },
-  {
-    id: 'way/1086521203',
-    name: '',
-    coordinates: [
-      { latitude: 14.822534, longitude: 120.901306 },
-      { latitude: 14.822598, longitude: 120.901361 },
-    ],
-  },
-  {
-    id: 'way/1086521204',
-    name: '',
-    coordinates: [
-      { latitude: 14.821723, longitude: 120.902387 },
-      { latitude: 14.821696, longitude: 120.902342 },
-      { latitude: 14.821639, longitude: 120.90228 },
-    ],
-  },
-  {
-    id: 'way/1086521209',
-    name: '',
-    coordinates: [
-      { latitude: 14.821325, longitude: 120.902611 },
-      { latitude: 14.821389, longitude: 120.902661 },
-      { latitude: 14.82143, longitude: 120.902687 },
-    ],
-  },
-  {
-    id: 'way/1086521211',
-    name: '',
-    coordinates: [
-      { latitude: 14.815184, longitude: 120.910607 },
-      { latitude: 14.815255, longitude: 120.910677 },
-    ],
-  },
-  {
-    id: 'way/1086521232',
-    name: '',
-    coordinates: [
-      { latitude: 14.813274, longitude: 120.912695 },
-      { latitude: 14.81332, longitude: 120.912781 },
-    ],
-  },
-  {
-    id: 'way/1086521233',
-    name: '',
-    coordinates: [
-      { latitude: 14.813235, longitude: 120.912649 },
-      { latitude: 14.813274, longitude: 120.912695 },
-    ],
-  },
-  {
-    id: 'way/1086521234',
-    name: '',
-    coordinates: [
-      { latitude: 14.812977, longitude: 120.912899 },
-      { latitude: 14.812942, longitude: 120.91284 },
-    ],
-  },
-  {
-    id: 'way/1086521235',
-    name: '',
-    coordinates: [
-      { latitude: 14.813016, longitude: 120.912943 },
-      { latitude: 14.812977, longitude: 120.912899 },
-    ],
-  },
-  {
-    id: 'way/1086521236',
-    name: '',
-    coordinates: [
-      { latitude: 14.812044, longitude: 120.9138 },
-      { latitude: 14.81197, longitude: 120.913694 },
-    ],
-  },
-  {
-    id: 'way/1086521238',
-    name: '',
-    coordinates: [
-      { latitude: 14.811959, longitude: 120.913882 },
-      { latitude: 14.812, longitude: 120.913933 },
-    ],
-  },
-  {
-    id: 'way/1086521242',
-    name: '',
-    coordinates: [
-      { latitude: 14.811246, longitude: 120.914485 },
-      { latitude: 14.811325, longitude: 120.914576 },
-    ],
-  },
-  {
-    id: 'way/1087237609',
-    name: '',
-    coordinates: [
-      { latitude: 14.812479, longitude: 120.913421 },
-      { latitude: 14.81249, longitude: 120.913349 },
-      { latitude: 14.812487, longitude: 120.913278 },
-      { latitude: 14.812488, longitude: 120.91302 },
-    ],
-  },
-  {
-    id: 'way/1087237610',
-    name: '',
-    coordinates: [
-      { latitude: 14.810365, longitude: 120.915094 },
-      { latitude: 14.810396, longitude: 120.915136 },
-      { latitude: 14.810434, longitude: 120.915179 },
-    ],
-  },
-  {
-    id: 'way/1087241196',
-    name: 'Provincial Road',
+    id: "way/1087241196",
+    name: "Provincial Road",
     coordinates: [
       { latitude: 14.820402, longitude: 120.903739 },
       { latitude: 14.820352, longitude: 120.903714 },
     ],
   },
   {
-    id: 'way/1087241197',
-    name: 'MacArthur Highway',
+    id: "way/1087241197",
+    name: "MacArthur Highway",
     coordinates: [
       { latitude: 14.820352, longitude: 120.903714 },
       { latitude: 14.820177, longitude: 120.903907 },
     ],
   },
   {
-    id: 'way/1087241198',
-    name: 'MacArthur Highway',
+    id: "way/1087241198",
+    name: "MacArthur Highway",
     coordinates: [
       { latitude: 14.820811, longitude: 120.903176 },
       { latitude: 14.820769, longitude: 120.903226 },
@@ -10848,8 +7155,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/1087241199',
-    name: 'MacArthur Highway',
+    id: "way/1087241199",
+    name: "MacArthur Highway",
     coordinates: [
       { latitude: 14.820402, longitude: 120.903739 },
       { latitude: 14.820626, longitude: 120.903483 },
@@ -10861,8 +7168,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/1087241200',
-    name: 'MacArthur Highway',
+    id: "way/1087241200",
+    name: "MacArthur Highway",
     coordinates: [
       { latitude: 14.820214, longitude: 120.903948 },
       { latitude: 14.820315, longitude: 120.903829 },
@@ -10870,56 +7177,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/1087321329',
-    name: '',
-    coordinates: [
-      { latitude: 14.843569, longitude: 120.903811 },
-      { latitude: 14.843684, longitude: 120.903856 },
-    ],
-  },
-  {
-    id: 'way/1087326202',
-    name: '',
-    coordinates: [
-      { latitude: 14.833474, longitude: 120.904984 },
-      { latitude: 14.833463, longitude: 120.904874 },
-    ],
-  },
-  {
-    id: 'way/1087326203',
-    name: '',
-    coordinates: [
-      { latitude: 14.836629, longitude: 120.904744 },
-      { latitude: 14.836638, longitude: 120.904907 },
-    ],
-  },
-  {
-    id: 'way/1087326204',
-    name: '',
-    coordinates: [
-      { latitude: 14.839379, longitude: 120.904724 },
-      { latitude: 14.839371, longitude: 120.904805 },
-    ],
-  },
-  {
-    id: 'way/1087326205',
-    name: '',
-    coordinates: [
-      { latitude: 14.842251, longitude: 120.905051 },
-      { latitude: 14.842233, longitude: 120.905128 },
-    ],
-  },
-  {
-    id: 'way/1087330697',
-    name: '',
+    id: "way/1087330697",
+    name: "Daan sa Wawa (walang pangalan #48)",
     coordinates: [
       { latitude: 14.823493, longitude: 120.905596 },
       { latitude: 14.823352, longitude: 120.905662 },
     ],
   },
   {
-    id: 'way/1087330698',
-    name: 'P. Castro Street',
+    id: "way/1087330698",
+    name: "P. Castro Street",
     coordinates: [
       { latitude: 14.823484, longitude: 120.906111 },
       { latitude: 14.824089, longitude: 120.905884 },
@@ -10930,8 +7197,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/1087330699',
-    name: 'Provincial Road',
+    id: "way/1087330699",
+    name: "Provincial Road",
     coordinates: [
       { latitude: 14.825627, longitude: 120.9053 },
       { latitude: 14.82523, longitude: 120.905185 },
@@ -10942,40 +7209,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/1087330700',
-    name: '',
-    coordinates: [
-      { latitude: 14.826301, longitude: 120.905305 },
-      { latitude: 14.826284, longitude: 120.905154 },
-    ],
-  },
-  {
-    id: 'way/1087330701',
-    name: '',
-    coordinates: [
-      { latitude: 14.82737, longitude: 120.905062 },
-      { latitude: 14.827346, longitude: 120.90512 },
-    ],
-  },
-  {
-    id: 'way/1087340782',
-    name: '',
-    coordinates: [
-      { latitude: 14.817834, longitude: 120.905629 },
-      { latitude: 14.817904, longitude: 120.905649 },
-    ],
-  },
-  {
-    id: 'way/1087340783',
-    name: '',
-    coordinates: [
-      { latitude: 14.817755, longitude: 120.906019 },
-      { latitude: 14.817823, longitude: 120.906033 },
-    ],
-  },
-  {
-    id: 'way/1087340784',
-    name: 'MacArthur Highway',
+    id: "way/1087340784",
+    name: "MacArthur Highway",
     coordinates: [
       { latitude: 14.818938, longitude: 120.9053 },
       { latitude: 14.819078, longitude: 120.905144 },
@@ -10985,8 +7220,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/1087340785',
-    name: 'MacArthur Highway',
+    id: "way/1087340785",
+    name: "MacArthur Highway",
     coordinates: [
       { latitude: 14.819497, longitude: 120.904618 },
       { latitude: 14.819246, longitude: 120.904886 },
@@ -10996,97 +7231,24 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/1087340786',
-    name: '',
-    coordinates: [
-      { latitude: 14.818894, longitude: 120.90526 },
-      { latitude: 14.818938, longitude: 120.9053 },
-    ],
-  },
-  {
-    id: 'way/1087340787',
-    name: '',
-    coordinates: [
-      { latitude: 14.82125, longitude: 120.90374 },
-      { latitude: 14.821239, longitude: 120.903809 },
-    ],
-  },
-  {
-    id: 'way/1096470941',
-    name: '',
+    id: "way/1096470941",
+    name: "Daan sa San Juan (walang pangalan #53)",
     coordinates: [
       { latitude: 14.816901, longitude: 120.914672 },
       { latitude: 14.816725, longitude: 120.914611 },
     ],
   },
   {
-    id: 'way/1096482153',
-    name: '',
-    coordinates: [
-      { latitude: 14.809973, longitude: 120.915383 },
-      { latitude: 14.809775, longitude: 120.915568 },
-    ],
-  },
-  {
-    id: 'way/1096482154',
-    name: '',
-    coordinates: [
-      { latitude: 14.809349, longitude: 120.916233 },
-      { latitude: 14.809467, longitude: 120.916391 },
-      { latitude: 14.809558, longitude: 120.916449 },
-      { latitude: 14.809646, longitude: 120.916486 },
-      { latitude: 14.809686, longitude: 120.916518 },
-      { latitude: 14.809717, longitude: 120.916576 },
-      { latitude: 14.80972, longitude: 120.916659 },
-      { latitude: 14.8097, longitude: 120.916762 },
-      { latitude: 14.809628, longitude: 120.917127 },
-      { latitude: 14.809633, longitude: 120.917212 },
-      { latitude: 14.809674, longitude: 120.917272 },
-      { latitude: 14.809737, longitude: 120.917306 },
-      { latitude: 14.81073, longitude: 120.917547 },
-      { latitude: 14.810775, longitude: 120.917581 },
-      { latitude: 14.8108, longitude: 120.91763 },
-      { latitude: 14.810801, longitude: 120.917684 },
-      { latitude: 14.81055, longitude: 120.918995 },
-    ],
-  },
-  {
-    id: 'way/1096482155',
-    name: '',
-    coordinates: [
-      { latitude: 14.810099, longitude: 120.915469 },
-      { latitude: 14.809973, longitude: 120.915383 },
-      { latitude: 14.80992, longitude: 120.915346 },
-      { latitude: 14.809875, longitude: 120.915321 },
-      { latitude: 14.809848, longitude: 120.915311 },
-      { latitude: 14.809821, longitude: 120.915314 },
-      { latitude: 14.80972, longitude: 120.915391 },
-      { latitude: 14.809709, longitude: 120.91542 },
-      { latitude: 14.809709, longitude: 120.915451 },
-      { latitude: 14.809717, longitude: 120.915476 },
-      { latitude: 14.809775, longitude: 120.915568 },
-      { latitude: 14.809863, longitude: 120.915677 },
-    ],
-  },
-  {
-    id: 'way/1096482633',
-    name: '',
-    coordinates: [
-      { latitude: 14.809291, longitude: 120.916154 },
-      { latitude: 14.809349, longitude: 120.916233 },
-    ],
-  },
-  {
-    id: 'way/1097237511',
-    name: '',
+    id: "way/1097237511",
+    name: "Daan sa San Juan (walang pangalan #54)",
     coordinates: [
       { latitude: 14.815946, longitude: 120.908108 },
       { latitude: 14.815776, longitude: 120.908706 },
     ],
   },
   {
-    id: 'way/1097237512',
-    name: '',
+    id: "way/1097237512",
+    name: "Daan sa San Juan (walang pangalan #55)",
     coordinates: [
       { latitude: 14.810803, longitude: 120.906915 },
       { latitude: 14.810619, longitude: 120.906958 },
@@ -11103,8 +7265,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/1097267211',
-    name: '',
+    id: "way/1097267211",
+    name: "Daan sa Panginay (walang pangalan #134)",
     coordinates: [
       { latitude: 14.827305, longitude: 120.900082 },
       { latitude: 14.827445, longitude: 120.900148 },
@@ -11115,51 +7277,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/1097267212',
-    name: '',
-    coordinates: [
-      { latitude: 14.823613, longitude: 120.89495 },
-      { latitude: 14.823218, longitude: 120.896148 },
-    ],
-  },
-  {
-    id: 'way/1097874605',
-    name: '',
-    coordinates: [
-      { latitude: 14.823577, longitude: 120.904419 },
-      { latitude: 14.823704, longitude: 120.904457 },
-      { latitude: 14.823651, longitude: 120.904614 },
-    ],
-  },
-  {
-    id: 'way/1097874606',
-    name: '',
-    coordinates: [
-      { latitude: 14.824674, longitude: 120.904958 },
-      { latitude: 14.824615, longitude: 120.90511 },
-      { latitude: 14.824707, longitude: 120.905147 },
-      { latitude: 14.824759, longitude: 120.904987 },
-    ],
-  },
-  {
-    id: 'way/1097877328',
-    name: '',
-    coordinates: [
-      { latitude: 14.819608, longitude: 120.904506 },
-      { latitude: 14.819655, longitude: 120.904544 },
-    ],
-  },
-  {
-    id: 'way/1097877329',
-    name: 'MacArthur Highway',
+    id: "way/1097877329",
+    name: "MacArthur Highway",
     coordinates: [
       { latitude: 14.819571, longitude: 120.904627 },
       { latitude: 14.819655, longitude: 120.904544 },
     ],
   },
   {
-    id: 'way/1097877330',
-    name: 'MacArthur Highway',
+    id: "way/1097877330",
+    name: "MacArthur Highway",
     coordinates: [
       { latitude: 14.819608, longitude: 120.904506 },
       { latitude: 14.819561, longitude: 120.904553 },
@@ -11168,176 +7295,24 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/1097883232',
-    name: '',
-    coordinates: [
-      { latitude: 14.820665, longitude: 120.903343 },
-      { latitude: 14.820709, longitude: 120.903388 },
-      { latitude: 14.820881, longitude: 120.903561 },
-    ],
-  },
-  {
-    id: 'way/1097883233',
-    name: '',
-    coordinates: [
-      { latitude: 14.820881, longitude: 120.903561 },
-      { latitude: 14.82099, longitude: 120.903443 },
-      { latitude: 14.820814, longitude: 120.90327 },
-      { latitude: 14.820769, longitude: 120.903226 },
-    ],
-  },
-  {
-    id: 'way/1097885714',
-    name: '',
-    coordinates: [
-      { latitude: 14.821347, longitude: 120.902315 },
-      { latitude: 14.821293, longitude: 120.902368 },
-    ],
-  },
-  {
-    id: 'way/1097885715',
-    name: '',
-    coordinates: [
-      { latitude: 14.821498, longitude: 120.902421 },
-      { latitude: 14.821381, longitude: 120.902277 },
-      { latitude: 14.821347, longitude: 120.902315 },
-    ],
-  },
-  {
-    id: 'way/1097885716',
-    name: '',
-    coordinates: [
-      { latitude: 14.821293, longitude: 120.902368 },
-      { latitude: 14.821276, longitude: 120.902387 },
-      { latitude: 14.821414, longitude: 120.902514 },
-    ],
-  },
-  {
-    id: 'way/1097897250',
-    name: '',
-    coordinates: [
-      { latitude: 14.818179, longitude: 120.907257 },
-      { latitude: 14.818088, longitude: 120.907168 },
-      { latitude: 14.818081, longitude: 120.907147 },
-      { latitude: 14.818084, longitude: 120.907118 },
-      { latitude: 14.818255, longitude: 120.906868 },
-      { latitude: 14.818353, longitude: 120.906764 },
-      { latitude: 14.818364, longitude: 120.906737 },
-      { latitude: 14.818363, longitude: 120.906714 },
-      { latitude: 14.818349, longitude: 120.906679 },
-      { latitude: 14.818221, longitude: 120.906525 },
-    ],
-  },
-  {
-    id: 'way/1097897251',
-    name: '',
-    coordinates: [
-      { latitude: 14.818014, longitude: 120.906982 },
-      { latitude: 14.818182, longitude: 120.906761 },
-    ],
-  },
-  {
-    id: 'way/1097897252',
-    name: '',
+    id: "way/1097897252",
+    name: "Daan sa Wawa (walang pangalan #49)",
     coordinates: [
       { latitude: 14.820021, longitude: 120.909634 },
       { latitude: 14.819771, longitude: 120.909788 },
     ],
   },
   {
-    id: 'way/1097897253',
-    name: '',
+    id: "way/1097897253",
+    name: "Daan sa Panginay (walang pangalan #135)",
     coordinates: [
       { latitude: 14.825526, longitude: 120.904958 },
       { latitude: 14.82525, longitude: 120.90437 },
     ],
   },
   {
-    id: 'way/1098446015',
-    name: '',
-    coordinates: [
-      { latitude: 14.817315, longitude: 120.905197 },
-      { latitude: 14.817277, longitude: 120.905434 },
-      { latitude: 14.817273, longitude: 120.905476 },
-      { latitude: 14.81728, longitude: 120.905496 },
-      { latitude: 14.817303, longitude: 120.905512 },
-      { latitude: 14.817382, longitude: 120.905532 },
-      { latitude: 14.817517, longitude: 120.905554 },
-      { latitude: 14.817596, longitude: 120.905569 },
-      { latitude: 14.81766, longitude: 120.905584 },
-      { latitude: 14.817834, longitude: 120.905629 },
-    ],
-  },
-  {
-    id: 'way/1098454196',
-    name: '',
-    coordinates: [
-      { latitude: 14.81087, longitude: 120.908724 },
-      { latitude: 14.810896, longitude: 120.908802 },
-    ],
-  },
-  {
-    id: 'way/1098454197',
-    name: '',
-    coordinates: [
-      { latitude: 14.81087, longitude: 120.908724 },
-      { latitude: 14.810825, longitude: 120.908738 },
-      { latitude: 14.8108, longitude: 120.908741 },
-      { latitude: 14.810783, longitude: 120.908735 },
-      { latitude: 14.810767, longitude: 120.908709 },
-      { latitude: 14.810743, longitude: 120.908608 },
-      { latitude: 14.810745, longitude: 120.90857 },
-      { latitude: 14.810756, longitude: 120.908534 },
-      { latitude: 14.810771, longitude: 120.908526 },
-      { latitude: 14.810792, longitude: 120.908524 },
-      { latitude: 14.810806, longitude: 120.908536 },
-      { latitude: 14.810827, longitude: 120.908583 },
-      { latitude: 14.81087, longitude: 120.908724 },
-    ],
-  },
-  {
-    id: 'way/1098466103',
-    name: '',
-    coordinates: [
-      { latitude: 14.823875, longitude: 120.899501 },
-      { latitude: 14.823945, longitude: 120.899487 },
-      { latitude: 14.823986, longitude: 120.899473 },
-      { latitude: 14.824018, longitude: 120.899435 },
-      { latitude: 14.824048, longitude: 120.899375 },
-      { latitude: 14.824063, longitude: 120.899327 },
-      { latitude: 14.824061, longitude: 120.899267 },
-      { latitude: 14.824065, longitude: 120.89922 },
-      { latitude: 14.82408, longitude: 120.899182 },
-      { latitude: 14.824141, longitude: 120.89906 },
-    ],
-  },
-  {
-    id: 'way/1098466104',
-    name: '',
-    coordinates: [
-      { latitude: 14.82256, longitude: 120.898567 },
-      { latitude: 14.822711, longitude: 120.898276 },
-    ],
-  },
-  {
-    id: 'way/1098466105',
-    name: '',
-    coordinates: [
-      { latitude: 14.820987, longitude: 120.902741 },
-      { latitude: 14.820694, longitude: 120.903058 },
-    ],
-  },
-  {
-    id: 'way/1098466106',
-    name: '',
-    coordinates: [
-      { latitude: 14.819721, longitude: 120.899401 },
-      { latitude: 14.819805, longitude: 120.899762 },
-    ],
-  },
-  {
-    id: 'way/1098466107',
-    name: '',
+    id: "way/1098466107",
+    name: "Daan sa Panginay (walang pangalan #136)",
     coordinates: [
       { latitude: 14.820916, longitude: 120.898839 },
       { latitude: 14.820786, longitude: 120.899077 },
@@ -11349,16 +7324,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/1098466108',
-    name: '',
-    coordinates: [
-      { latitude: 14.820473, longitude: 120.899568 },
-      { latitude: 14.820145, longitude: 120.899659 },
-    ],
-  },
-  {
-    id: 'way/1098466109',
-    name: '',
+    id: "way/1098466109",
+    name: "Daan sa Panginay (walang pangalan #137)",
     coordinates: [
       { latitude: 14.820341, longitude: 120.895427 },
       { latitude: 14.820305, longitude: 120.895386 },
@@ -11370,56 +7337,24 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/1098466110',
-    name: '',
+    id: "way/1098466110",
+    name: "Daan sa Wawa (walang pangalan #50)",
     coordinates: [
       { latitude: 14.815516, longitude: 120.905646 },
       { latitude: 14.815488, longitude: 120.905559 },
     ],
   },
   {
-    id: 'way/1098466111',
-    name: '',
-    coordinates: [
-      { latitude: 14.816011, longitude: 120.905737 },
-      { latitude: 14.815755, longitude: 120.905971 },
-    ],
-  },
-  {
-    id: 'way/1098468456',
-    name: '',
+    id: "way/1098468456",
+    name: "Daan sa Wawa (walang pangalan #51)",
     coordinates: [
       { latitude: 14.821834, longitude: 120.907392 },
       { latitude: 14.821578, longitude: 120.906816 },
     ],
   },
   {
-    id: 'way/1098468457',
-    name: '',
-    coordinates: [
-      { latitude: 14.824061, longitude: 120.899267 },
-      { latitude: 14.823998, longitude: 120.899238 },
-    ],
-  },
-  {
-    id: 'way/1098470718',
-    name: '',
-    coordinates: [
-      { latitude: 14.820263, longitude: 120.903998 },
-      { latitude: 14.82065, longitude: 120.904349 },
-    ],
-  },
-  {
-    id: 'way/1098470719',
-    name: '',
-    coordinates: [
-      { latitude: 14.820121, longitude: 120.89878 },
-      { latitude: 14.820031, longitude: 120.898828 },
-    ],
-  },
-  {
-    id: 'way/1098470720',
-    name: '',
+    id: "way/1098470720",
+    name: "Daan sa Panginay (walang pangalan #138)",
     coordinates: [
       { latitude: 14.820786, longitude: 120.899077 },
       { latitude: 14.820732, longitude: 120.899044 },
@@ -11428,93 +7363,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/1098476143',
-    name: '',
-    coordinates: [
-      { latitude: 14.82049, longitude: 120.905777 },
-      { latitude: 14.820757, longitude: 120.905712 },
-      { latitude: 14.820815, longitude: 120.905703 },
-    ],
-  },
-  {
-    id: 'way/1098476144',
-    name: '',
-    coordinates: [
-      { latitude: 14.82024, longitude: 120.905412 },
-      { latitude: 14.820329, longitude: 120.905588 },
-    ],
-  },
-  {
-    id: 'way/1098507177',
-    name: '',
-    coordinates: [
-      { latitude: 14.82437, longitude: 120.899336 },
-      { latitude: 14.824435, longitude: 120.899371 },
-      { latitude: 14.824595, longitude: 120.89945 },
-      { latitude: 14.824611, longitude: 120.899448 },
-      { latitude: 14.824626, longitude: 120.89944 },
-      { latitude: 14.8247, longitude: 120.899339 },
-      { latitude: 14.824704, longitude: 120.899319 },
-      { latitude: 14.824694, longitude: 120.899301 },
-      { latitude: 14.824573, longitude: 120.899223 },
-    ],
-  },
-  {
-    id: 'way/1098510281',
-    name: '',
-    coordinates: [
-      { latitude: 14.818043, longitude: 120.90803 },
-      { latitude: 14.817877, longitude: 120.908277 },
-      { latitude: 14.817879, longitude: 120.908365 },
-      { latitude: 14.817901, longitude: 120.90844 },
-      { latitude: 14.817927, longitude: 120.908491 },
-      { latitude: 14.818067, longitude: 120.908659 },
-    ],
-  },
-  {
-    id: 'way/1098510282',
-    name: '',
-    coordinates: [
-      { latitude: 14.817712, longitude: 120.908136 },
-      { latitude: 14.817877, longitude: 120.908277 },
-      { latitude: 14.81789, longitude: 120.908303 },
-      { latitude: 14.818281, longitude: 120.908718 },
-      { latitude: 14.818312, longitude: 120.908754 },
-    ],
-  },
-  {
-    id: 'way/1098520389',
-    name: '',
-    coordinates: [
-      { latitude: 14.819919, longitude: 120.90441 },
-      { latitude: 14.820005, longitude: 120.904323 },
-    ],
-  },
-  {
-    id: 'way/1098520390',
-    name: '',
-    coordinates: [
-      { latitude: 14.819731, longitude: 120.904599 },
-      { latitude: 14.819919, longitude: 120.90441 },
-    ],
-  },
-  {
-    id: 'way/1098750531',
-    name: '',
-    coordinates: [
-      { latitude: 14.821759, longitude: 120.902273 },
-      { latitude: 14.821791, longitude: 120.902305 },
-      { latitude: 14.821949, longitude: 120.902462 },
-      { latitude: 14.821969, longitude: 120.902503 },
-      { latitude: 14.821969, longitude: 120.902564 },
-      { latitude: 14.821942, longitude: 120.902622 },
-      { latitude: 14.821851, longitude: 120.902688 },
-      { latitude: 14.821722, longitude: 120.902755 },
-    ],
-  },
-  {
-    id: 'way/1100581907',
-    name: '',
+    id: "way/1100581907",
+    name: "Daan sa Borol 2nd (walang pangalan #75)",
     coordinates: [
       { latitude: 14.838794, longitude: 120.904781 },
       { latitude: 14.83881, longitude: 120.905246 },
@@ -11523,48 +7373,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/1101616847',
-    name: '',
-    coordinates: [
-      { latitude: 14.843856, longitude: 120.903498 },
-      { latitude: 14.843951, longitude: 120.90362 },
-    ],
-  },
-  {
-    id: 'way/1101616848',
-    name: '',
-    coordinates: [
-      { latitude: 14.843739, longitude: 120.903385 },
-      { latitude: 14.843856, longitude: 120.903498 },
-    ],
-  },
-  {
-    id: 'way/1101625668',
-    name: '',
+    id: "way/1101625668",
+    name: "Daan sa Borol 2nd (walang pangalan #76)",
     coordinates: [
       { latitude: 14.829379, longitude: 120.903626 },
       { latitude: 14.829368, longitude: 120.902929 },
     ],
   },
   {
-    id: 'way/1104610464',
-    name: '',
-    coordinates: [
-      { latitude: 14.851209, longitude: 120.902538 },
-      { latitude: 14.851221, longitude: 120.902478 },
-      { latitude: 14.851235, longitude: 120.902445 },
-      { latitude: 14.851304, longitude: 120.902413 },
-      { latitude: 14.851357, longitude: 120.902433 },
-      { latitude: 14.851391, longitude: 120.902482 },
-      { latitude: 14.851391, longitude: 120.902544 },
-      { latitude: 14.85137, longitude: 120.902606 },
-      { latitude: 14.851331, longitude: 120.902639 },
-      { latitude: 14.85127, longitude: 120.902659 },
-    ],
-  },
-  {
-    id: 'way/1104658316',
-    name: '',
+    id: "way/1104658316",
+    name: "Daan sa Santol (walang pangalan #38)",
     coordinates: [
       { latitude: 14.850249, longitude: 120.910714 },
       { latitude: 14.850668, longitude: 120.910571 },
@@ -11579,8 +7397,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/1104658317',
-    name: '',
+    id: "way/1104658317",
+    name: "Daan sa Santol (walang pangalan #39)",
     coordinates: [
       { latitude: 14.847468, longitude: 120.91235 },
       { latitude: 14.847595, longitude: 120.912543 },
@@ -11588,197 +7406,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/1104658318',
-    name: '',
-    coordinates: [
-      { latitude: 14.846919, longitude: 120.906596 },
-      { latitude: 14.84688, longitude: 120.906542 },
-      { latitude: 14.846861, longitude: 120.906502 },
-      { latitude: 14.846858, longitude: 120.906477 },
-      { latitude: 14.846877, longitude: 120.90639 },
-    ],
-  },
-  {
-    id: 'way/1104658319',
-    name: '',
-    coordinates: [
-      { latitude: 14.852269, longitude: 120.911748 },
-      { latitude: 14.85225, longitude: 120.911782 },
-      { latitude: 14.852215, longitude: 120.911818 },
-      { latitude: 14.852192, longitude: 120.911827 },
-      { latitude: 14.851911, longitude: 120.911908 },
-    ],
-  },
-  {
-    id: 'way/1104658320',
-    name: '',
-    coordinates: [
-      { latitude: 14.85277, longitude: 120.913143 },
-      { latitude: 14.851994, longitude: 120.913379 },
-      { latitude: 14.851938, longitude: 120.913344 },
-      { latitude: 14.851927, longitude: 120.913287 },
-      { latitude: 14.851807, longitude: 120.912942 },
-    ],
-  },
-  {
-    id: 'way/1104665612',
-    name: '',
-    coordinates: [
-      { latitude: 14.85189, longitude: 120.905323 },
-      { latitude: 14.851771, longitude: 120.90533 },
-      { latitude: 14.851719, longitude: 120.905339 },
-      { latitude: 14.851671, longitude: 120.905375 },
-      { latitude: 14.851629, longitude: 120.905558 },
-      { latitude: 14.851572, longitude: 120.905772 },
-    ],
-  },
-  {
-    id: 'way/1104665613',
-    name: '',
-    coordinates: [
-      { latitude: 14.84901, longitude: 120.905271 },
-      { latitude: 14.849053, longitude: 120.905246 },
-      { latitude: 14.849058, longitude: 120.905239 },
-      { latitude: 14.849065, longitude: 120.905228 },
-      { latitude: 14.849069, longitude: 120.905212 },
-      { latitude: 14.84907, longitude: 120.905158 },
-    ],
-  },
-  {
-    id: 'way/1104665614',
-    name: '',
-    coordinates: [
-      { latitude: 14.848973, longitude: 120.905271 },
-      { latitude: 14.84901, longitude: 120.905271 },
-      { latitude: 14.849013, longitude: 120.9054 },
-      { latitude: 14.849021, longitude: 120.905513 },
-      { latitude: 14.849023, longitude: 120.90555 },
-      { latitude: 14.849056, longitude: 120.905546 },
-      { latitude: 14.849199, longitude: 120.905536 },
-    ],
-  },
-  {
-    id: 'way/1104665615',
-    name: '',
-    coordinates: [
-      { latitude: 14.848739, longitude: 120.905282 },
-      { latitude: 14.848732, longitude: 120.905222 },
-      { latitude: 14.848726, longitude: 120.90517 },
-    ],
-  },
-  {
-    id: 'way/1104665616',
-    name: '',
-    coordinates: [
-      { latitude: 14.848975, longitude: 120.90516 },
-      { latitude: 14.848973, longitude: 120.905271 },
-      { latitude: 14.848739, longitude: 120.905282 },
-      { latitude: 14.848746, longitude: 120.905405 },
-      { latitude: 14.848752, longitude: 120.905516 },
-    ],
-  },
-  {
-    id: 'way/1104849273',
-    name: '',
-    coordinates: [
-      { latitude: 14.858511, longitude: 120.905205 },
-      { latitude: 14.858601, longitude: 120.905072 },
-      { latitude: 14.858596, longitude: 120.904933 },
-      { latitude: 14.858533, longitude: 120.904643 },
-      { latitude: 14.8584, longitude: 120.904501 },
-    ],
-  },
-  {
-    id: 'way/1105774508',
-    name: '',
-    coordinates: [
-      { latitude: 14.818118, longitude: 120.904487 },
-      { latitude: 14.818309, longitude: 120.904528 },
-      { latitude: 14.818523, longitude: 120.904593 },
-    ],
-  },
-  {
-    id: 'way/1105774509',
-    name: '',
-    coordinates: [
-      { latitude: 14.825857, longitude: 120.897295 },
-      { latitude: 14.82593, longitude: 120.897337 },
-    ],
-  },
-  {
-    id: 'way/1105774510',
-    name: '',
-    coordinates: [
-      { latitude: 14.821469, longitude: 120.902576 },
-      { latitude: 14.821414, longitude: 120.902514 },
-    ],
-  },
-  {
-    id: 'way/1105774511',
-    name: '',
-    coordinates: [
-      { latitude: 14.821551, longitude: 120.902489 },
-      { latitude: 14.821498, longitude: 120.902421 },
-    ],
-  },
-  {
-    id: 'way/1105776259',
-    name: '',
+    id: "way/1105776259",
+    name: "Daan sa San Juan (walang pangalan #56)",
     coordinates: [
       { latitude: 14.810894, longitude: 120.911323 },
       { latitude: 14.810894, longitude: 120.910961 },
     ],
   },
   {
-    id: 'way/1118718023',
-    name: '',
-    coordinates: [
-      { latitude: 14.81841, longitude: 120.903724 },
-      { latitude: 14.818404, longitude: 120.903751 },
-      { latitude: 14.818309, longitude: 120.90373 },
-    ],
-  },
-  {
-    id: 'way/1118718024',
-    name: '',
-    coordinates: [
-      { latitude: 14.818423, longitude: 120.903668 },
-      { latitude: 14.81841, longitude: 120.903724 },
-    ],
-  },
-  {
-    id: 'way/1118718025',
-    name: '',
-    coordinates: [
-      { latitude: 14.818432, longitude: 120.90362 },
-      { latitude: 14.818665, longitude: 120.903679 },
-      { latitude: 14.818794, longitude: 120.903744 },
-      { latitude: 14.818956, longitude: 120.903812 },
-    ],
-  },
-  {
-    id: 'way/1118724043',
-    name: '',
-    coordinates: [
-      { latitude: 14.816862, longitude: 120.906271 },
-      { latitude: 14.817076, longitude: 120.906474 },
-      { latitude: 14.817211, longitude: 120.906581 },
-      { latitude: 14.817378, longitude: 120.906689 },
-      { latitude: 14.817542, longitude: 120.906769 },
-      { latitude: 14.817622, longitude: 120.906812 },
-    ],
-  },
-  {
-    id: 'way/1127668910',
-    name: '',
-    coordinates: [
-      { latitude: 14.811194, longitude: 120.917239 },
-      { latitude: 14.8097, longitude: 120.916762 },
-    ],
-  },
-  {
-    id: 'way/1161162045',
-    name: 'Zuniga Street',
+    id: "way/1161162045",
+    name: "Zuniga Street",
     coordinates: [
       { latitude: 14.83678, longitude: 120.902979 },
       { latitude: 14.836788, longitude: 120.904711 },
@@ -11786,52 +7423,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/1161162046',
-    name: '',
-    coordinates: [
-      { latitude: 14.83854, longitude: 120.904772 },
-      { latitude: 14.838544, longitude: 120.905165 },
-    ],
-  },
-  {
-    id: 'way/1161162047',
-    name: '',
-    coordinates: [
-      { latitude: 14.838662, longitude: 120.904776 },
-      { latitude: 14.838667, longitude: 120.905142 },
-    ],
-  },
-  {
-    id: 'way/1161162048',
-    name: '',
-    coordinates: [
-      { latitude: 14.83861, longitude: 120.904141 },
-      { latitude: 14.838634, longitude: 120.904775 },
-    ],
-  },
-  {
-    id: 'way/1161162050',
-    name: '',
-    coordinates: [
-      { latitude: 14.838928, longitude: 120.904786 },
-      { latitude: 14.838927, longitude: 120.904723 },
-      { latitude: 14.838926, longitude: 120.904694 },
-      { latitude: 14.838935, longitude: 120.904654 },
-      { latitude: 14.838971, longitude: 120.904629 },
-      { latitude: 14.839017, longitude: 120.904625 },
-    ],
-  },
-  {
-    id: 'way/1161162052',
-    name: '',
-    coordinates: [
-      { latitude: 14.839137, longitude: 120.904116 },
-      { latitude: 14.839082, longitude: 120.904793 },
-    ],
-  },
-  {
-    id: 'way/1161162053',
-    name: '',
+    id: "way/1161162053",
+    name: "Daan sa Borol 2nd (walang pangalan #77)",
     coordinates: [
       { latitude: 14.838875, longitude: 120.905813 },
       { latitude: 14.83888, longitude: 120.905879 },
@@ -11841,32 +7434,24 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/1161162054',
-    name: '',
+    id: "way/1161162054",
+    name: "Daan sa Borol 2nd (walang pangalan #78)",
     coordinates: [
       { latitude: 14.839127, longitude: 120.906251 },
       { latitude: 14.839903, longitude: 120.906214 },
     ],
   },
   {
-    id: 'way/1161568928',
-    name: '',
+    id: "way/1161568928",
+    name: "Daan sa Borol 2nd (walang pangalan #79)",
     coordinates: [
       { latitude: 14.838628, longitude: 120.905903 },
       { latitude: 14.83888, longitude: 120.905879 },
     ],
   },
   {
-    id: 'way/1161573279',
-    name: '',
-    coordinates: [
-      { latitude: 14.835091, longitude: 120.904845 },
-      { latitude: 14.835131, longitude: 120.905232 },
-    ],
-  },
-  {
-    id: 'way/1161573907',
-    name: '',
+    id: "way/1161573907",
+    name: "Daan sa Borol 2nd (walang pangalan #80)",
     coordinates: [
       { latitude: 14.831421, longitude: 120.90216 },
       { latitude: 14.83105, longitude: 120.902285 },
@@ -11874,8 +7459,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/1161573908',
-    name: '',
+    id: "way/1161573908",
+    name: "Daan sa Borol 2nd (walang pangalan #81)",
     coordinates: [
       { latitude: 14.830955, longitude: 120.903224 },
       { latitude: 14.831061, longitude: 120.903203 },
@@ -11885,8 +7470,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/1161573909',
-    name: '',
+    id: "way/1161573909",
+    name: "Daan sa Borol 2nd (walang pangalan #82)",
     coordinates: [
       { latitude: 14.828677, longitude: 120.903296 },
       { latitude: 14.828554, longitude: 120.903624 },
@@ -11898,27 +7483,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/1161573913',
-    name: '',
-    coordinates: [
-      { latitude: 14.829577, longitude: 120.907353 },
-      { latitude: 14.830356, longitude: 120.907306 },
-      { latitude: 14.830398, longitude: 120.907294 },
-      { latitude: 14.830435, longitude: 120.907246 },
-      { latitude: 14.830433, longitude: 120.907187 },
-    ],
-  },
-  {
-    id: 'way/1161574839',
-    name: '',
+    id: "way/1161574839",
+    name: "Daan sa Borol 1st (walang pangalan #21)",
     coordinates: [
       { latitude: 14.827607, longitude: 120.905781 },
       { latitude: 14.827809, longitude: 120.90578 },
     ],
   },
   {
-    id: 'way/1161574840',
-    name: '',
+    id: "way/1161574840",
+    name: "Daan sa Borol 1st (walang pangalan #22)",
     coordinates: [
       { latitude: 14.827683, longitude: 120.906861 },
       { latitude: 14.827648, longitude: 120.906394 },
@@ -11927,8 +7501,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/1161574841',
-    name: '',
+    id: "way/1161574841",
+    name: "Daan sa Borol 1st (walang pangalan #23)",
     coordinates: [
       { latitude: 14.828002, longitude: 120.907135 },
       { latitude: 14.828153, longitude: 120.907456 },
@@ -11942,70 +7516,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/1161581187',
-    name: '',
-    coordinates: [
-      { latitude: 14.818506, longitude: 120.903532 },
-      { latitude: 14.818411, longitude: 120.903509 },
-      { latitude: 14.818361, longitude: 120.903492 },
-    ],
-  },
-  {
-    id: 'way/1161581188',
-    name: '',
-    coordinates: [
-      { latitude: 14.819021, longitude: 120.901536 },
-      { latitude: 14.818977, longitude: 120.901497 },
-      { latitude: 14.818934, longitude: 120.901483 },
-      { latitude: 14.81886, longitude: 120.901478 },
-      { latitude: 14.818668, longitude: 120.901503 },
-      { latitude: 14.818617, longitude: 120.901508 },
-    ],
-  },
-  {
-    id: 'way/1161581191',
-    name: '',
-    coordinates: [
-      { latitude: 14.81786, longitude: 120.903669 },
-      { latitude: 14.818056, longitude: 120.903669 },
-      { latitude: 14.818078, longitude: 120.903671 },
-      { latitude: 14.818309, longitude: 120.90373 },
-    ],
-  },
-  {
-    id: 'way/1161583062',
-    name: '',
-    coordinates: [
-      { latitude: 14.818438, longitude: 120.900096 },
-      { latitude: 14.818382, longitude: 120.900092 },
-      { latitude: 14.818105, longitude: 120.900084 },
-    ],
-  },
-  {
-    id: 'way/1161583063',
-    name: '',
-    coordinates: [
-      { latitude: 14.819017, longitude: 120.900866 },
-      { latitude: 14.818985, longitude: 120.900952 },
-      { latitude: 14.818936, longitude: 120.901021 },
-      { latitude: 14.818896, longitude: 120.901066 },
-      { latitude: 14.818841, longitude: 120.901093 },
-      { latitude: 14.818743, longitude: 120.901137 },
-      { latitude: 14.818621, longitude: 120.901187 },
-      { latitude: 14.818561, longitude: 120.901201 },
-    ],
-  },
-  {
-    id: 'way/1161585698',
-    name: '',
+    id: "way/1161585698",
+    name: "Daan sa Panginay (walang pangalan #139)",
     coordinates: [
       { latitude: 14.818847, longitude: 120.897312 },
       { latitude: 14.818919, longitude: 120.896627 },
     ],
   },
   {
-    id: 'way/1161585699',
-    name: '',
+    id: "way/1161585699",
+    name: "Daan sa Panginay (walang pangalan #140)",
     coordinates: [
       { latitude: 14.819704, longitude: 120.897908 },
       { latitude: 14.819377, longitude: 120.89789 },
@@ -12015,16 +7535,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/1161590021',
-    name: '',
+    id: "way/1161590021",
+    name: "Daan sa Panginay (walang pangalan #141)",
     coordinates: [
       { latitude: 14.820214, longitude: 120.893741 },
       { latitude: 14.820437, longitude: 120.893675 },
     ],
   },
   {
-    id: 'way/1161590022',
-    name: '',
+    id: "way/1161590022",
+    name: "Daan sa Panginay (walang pangalan #142)",
     coordinates: [
       { latitude: 14.820119, longitude: 120.895608 },
       { latitude: 14.820168, longitude: 120.895586 },
@@ -12034,8 +7554,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/1166192902',
-    name: '',
+    id: "way/1166192902",
+    name: "Daan sa Panginay (walang pangalan #143)",
     coordinates: [
       { latitude: 14.82088, longitude: 120.896507 },
       { latitude: 14.821119, longitude: 120.896293 },
@@ -12050,52 +7570,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/1175724174',
-    name: '',
-    coordinates: [
-      { latitude: 14.81193, longitude: 120.913906 },
-      { latitude: 14.81196, longitude: 120.913958 },
-    ],
-  },
-  {
-    id: 'way/1175724175',
-    name: '',
-    coordinates: [
-      { latitude: 14.81196, longitude: 120.913958 },
-      { latitude: 14.811967, longitude: 120.914015 },
-      { latitude: 14.811968, longitude: 120.914063 },
-      { latitude: 14.81196, longitude: 120.914117 },
-      { latitude: 14.811955, longitude: 120.914144 },
-    ],
-  },
-  {
-    id: 'way/1175724176',
-    name: '',
-    coordinates: [
-      { latitude: 14.812523, longitude: 120.913487 },
-      { latitude: 14.812479, longitude: 120.913421 },
-    ],
-  },
-  {
-    id: 'way/1175724177',
-    name: '',
-    coordinates: [
-      { latitude: 14.813184, longitude: 120.9141 },
-      { latitude: 14.812656, longitude: 120.913626 },
-      { latitude: 14.812523, longitude: 120.913487 },
-    ],
-  },
-  {
-    id: 'way/1189558023',
-    name: '',
-    coordinates: [
-      { latitude: 14.81891, longitude: 120.903549 },
-      { latitude: 14.818956, longitude: 120.903812 },
-    ],
-  },
-  {
-    id: 'way/1201224657',
-    name: '',
+    id: "way/1201224657",
+    name: "Daan sa Borol 2nd (walang pangalan #83)",
     coordinates: [
       { latitude: 14.83912, longitude: 120.908556 },
       { latitude: 14.83887, longitude: 120.908711 },
@@ -12103,105 +7579,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/1209626632',
-    name: '',
-    coordinates: [
-      { latitude: 14.820824, longitude: 120.90369 },
-      { latitude: 14.820869, longitude: 120.903587 },
-      { latitude: 14.820881, longitude: 120.903561 },
-    ],
-  },
-  {
-    id: 'way/1209626635',
-    name: '',
-    coordinates: [
-      { latitude: 14.820023, longitude: 120.901226 },
-      { latitude: 14.81983, longitude: 120.901477 },
-    ],
-  },
-  {
-    id: 'way/1209626636',
-    name: '',
-    coordinates: [
-      { latitude: 14.819901, longitude: 120.901172 },
-      { latitude: 14.819738, longitude: 120.901388 },
-    ],
-  },
-  {
-    id: 'way/1209626637',
-    name: '',
-    coordinates: [
-      { latitude: 14.819756, longitude: 120.901108 },
-      { latitude: 14.81963, longitude: 120.901285 },
-      { latitude: 14.819738, longitude: 120.901388 },
-      { latitude: 14.81983, longitude: 120.901477 },
-      { latitude: 14.820262, longitude: 120.901893 },
-    ],
-  },
-  {
-    id: 'way/1209626638',
-    name: '',
-    coordinates: [
-      { latitude: 14.819502, longitude: 120.901892 },
-      { latitude: 14.819908, longitude: 120.902276 },
-      { latitude: 14.820029, longitude: 120.902387 },
-    ],
-  },
-  {
-    id: 'way/1209626639',
-    name: '',
-    coordinates: [
-      { latitude: 14.819765, longitude: 120.902657 },
-      { latitude: 14.819722, longitude: 120.902456 },
-      { latitude: 14.819944, longitude: 120.902406 },
-    ],
-  },
-  {
-    id: 'way/1338340412',
-    name: '',
-    coordinates: [
-      { latitude: 14.823503, longitude: 120.900291 },
-      { latitude: 14.823454, longitude: 120.900251 },
-    ],
-  },
-  {
-    id: 'way/1338340413',
-    name: 'Florida Street',
+    id: "way/1338340413",
+    name: "Florida Street",
     coordinates: [
       { latitude: 14.823697, longitude: 120.900065 },
       { latitude: 14.823758, longitude: 120.900115 },
     ],
   },
   {
-    id: 'way/1338908131',
-    name: '',
-    coordinates: [
-      { latitude: 14.814187, longitude: 120.911658 },
-      { latitude: 14.814143, longitude: 120.911615 },
-      { latitude: 14.814028, longitude: 120.911515 },
-      { latitude: 14.813991, longitude: 120.911494 },
-      { latitude: 14.813961, longitude: 120.911493 },
-      { latitude: 14.813941, longitude: 120.911508 },
-      { latitude: 14.813878, longitude: 120.911586 },
-      { latitude: 14.813879, longitude: 120.911598 },
-      { latitude: 14.813882, longitude: 120.911606 },
-      { latitude: 14.813941, longitude: 120.911663 },
-      { latitude: 14.813989, longitude: 120.911705 },
-      { latitude: 14.814032, longitude: 120.91174 },
-    ],
-  },
-  {
-    id: 'way/1338908132',
-    name: '',
-    coordinates: [
-      { latitude: 14.814299, longitude: 120.91153 },
-      { latitude: 14.814354, longitude: 120.911585 },
-      { latitude: 14.814481, longitude: 120.911705 },
-    ],
-  },
-  {
-    id: 'way/1338908133',
-    name: '',
+    id: "way/1338908133",
+    name: "Daan sa San Juan (walang pangalan #57)",
     coordinates: [
       { latitude: 14.814548, longitude: 120.911182 },
       { latitude: 14.814511, longitude: 120.91114 },
@@ -12213,8 +7600,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/1338908134',
-    name: '',
+    id: "way/1338908134",
+    name: "Daan sa San Juan (walang pangalan #58)",
     coordinates: [
       { latitude: 14.815329, longitude: 120.916185 },
       { latitude: 14.815322, longitude: 120.916122 },
@@ -12248,8 +7635,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/1338908135',
-    name: 'Sampaguita Street',
+    id: "way/1338908135",
+    name: "Sampaguita Street",
     coordinates: [
       { latitude: 14.816992, longitude: 120.911514 },
       { latitude: 14.816875, longitude: 120.911289 },
@@ -12264,8 +7651,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/1338908136',
-    name: 'R. A. Jose Street',
+    id: "way/1338908136",
+    name: "R. A. Jose Street",
     coordinates: [
       { latitude: 14.817165, longitude: 120.910638 },
       { latitude: 14.816956, longitude: 120.910378 },
@@ -12277,8 +7664,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/1338908137',
-    name: 'Mariano Jose Street',
+    id: "way/1338908137",
+    name: "Mariano Jose Street",
     coordinates: [
       { latitude: 14.812462, longitude: 120.905027 },
       { latitude: 14.81219, longitude: 120.905793 },
@@ -12324,48 +7711,32 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/1341512108',
-    name: 'F. Sison Street',
+    id: "way/1341512108",
+    name: "F. Sison Street",
     coordinates: [
       { latitude: 14.817504, longitude: 120.907069 },
       { latitude: 14.817578, longitude: 120.907104 },
     ],
   },
   {
-    id: 'way/1341516477',
-    name: '',
+    id: "way/1341516477",
+    name: "Daan sa Panginay (walang pangalan #144)",
     coordinates: [
       { latitude: 14.820626, longitude: 120.903483 },
       { latitude: 14.820579, longitude: 120.90344 },
     ],
   },
   {
-    id: 'way/1341517244',
-    name: '',
-    coordinates: [
-      { latitude: 14.820214, longitude: 120.903948 },
-      { latitude: 14.820177, longitude: 120.903907 },
-    ],
-  },
-  {
-    id: 'way/1341529282',
-    name: '',
+    id: "way/1341529282",
+    name: "Daan sa Panginay (walang pangalan #145)",
     coordinates: [
       { latitude: 14.822026, longitude: 120.901978 },
       { latitude: 14.821972, longitude: 120.901927 },
     ],
   },
   {
-    id: 'way/1341529962',
-    name: '',
-    coordinates: [
-      { latitude: 14.821705, longitude: 120.902209 },
-      { latitude: 14.821759, longitude: 120.902273 },
-    ],
-  },
-  {
-    id: 'way/1363314742',
-    name: '',
+    id: "way/1363314742",
+    name: "Daan sa Santol (walang pangalan #40)",
     coordinates: [
       { latitude: 14.853322, longitude: 120.920422 },
       { latitude: 14.85315, longitude: 120.920548 },
@@ -12376,50 +7747,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/1369494892',
-    name: '',
-    coordinates: [
-      { latitude: 14.818522, longitude: 120.89452 },
-      { latitude: 14.818634, longitude: 120.894504 },
-      { latitude: 14.818656, longitude: 120.894493 },
-      { latitude: 14.818673, longitude: 120.894475 },
-      { latitude: 14.818685, longitude: 120.894453 },
-      { latitude: 14.818688, longitude: 120.894429 },
-      { latitude: 14.818685, longitude: 120.894406 },
-      { latitude: 14.818676, longitude: 120.894385 },
-      { latitude: 14.818661, longitude: 120.894367 },
-      { latitude: 14.818641, longitude: 120.894355 },
-      { latitude: 14.818533, longitude: 120.894333 },
-    ],
-  },
-  {
-    id: 'way/1369494893',
-    name: '',
-    coordinates: [
-      { latitude: 14.818735, longitude: 120.894534 },
-      { latitude: 14.818634, longitude: 120.894504 },
-    ],
-  },
-  {
-    id: 'way/1369494894',
-    name: '',
-    coordinates: [
-      { latitude: 14.818945, longitude: 120.894544 },
-      { latitude: 14.818735, longitude: 120.894534 },
-    ],
-  },
-  {
-    id: 'way/1369494898',
-    name: '',
-    coordinates: [
-      { latitude: 14.81869, longitude: 120.895647 },
-      { latitude: 14.818659, longitude: 120.895646 },
-      { latitude: 14.818537, longitude: 120.895644 },
-    ],
-  },
-  {
-    id: 'way/1369494900',
-    name: '',
+    id: "way/1369494900",
+    name: "Daan sa Panginay (walang pangalan #146)",
     coordinates: [
       { latitude: 14.819795, longitude: 120.895687 },
       { latitude: 14.819765, longitude: 120.895548 },
@@ -12431,111 +7760,24 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/1369494904',
-    name: '',
-    coordinates: [
-      { latitude: 14.818537, longitude: 120.895644 },
-      { latitude: 14.818474, longitude: 120.895643 },
-    ],
-  },
-  {
-    id: 'way/1369494905',
-    name: '',
-    coordinates: [
-      { latitude: 14.818772, longitude: 120.895648 },
-      { latitude: 14.81869, longitude: 120.895647 },
-    ],
-  },
-  {
-    id: 'way/1417061925',
-    name: '',
+    id: "way/1417061925",
+    name: "Daan sa San Juan (walang pangalan #59)",
     coordinates: [
       { latitude: 14.820225, longitude: 120.916771 },
       { latitude: 14.820217, longitude: 120.916816 },
     ],
   },
   {
-    id: 'way/1420644081',
-    name: '',
-    coordinates: [
-      { latitude: 14.843487, longitude: 120.904047 },
-      { latitude: 14.843301, longitude: 120.903982 },
-      { latitude: 14.843278, longitude: 120.903982 },
-      { latitude: 14.843266, longitude: 120.903995 },
-      { latitude: 14.843232, longitude: 120.904056 },
-      { latitude: 14.843217, longitude: 120.904122 },
-      { latitude: 14.843223, longitude: 120.904155 },
-      { latitude: 14.843244, longitude: 120.904176 },
-      { latitude: 14.843414, longitude: 120.904255 },
-    ],
-  },
-  {
-    id: 'way/1425362878',
-    name: '',
-    coordinates: [
-      { latitude: 14.854787, longitude: 120.92002 },
-      { latitude: 14.854963, longitude: 120.920865 },
-    ],
-  },
-  {
-    id: 'way/1425362879',
-    name: '',
-    coordinates: [
-      { latitude: 14.85402, longitude: 120.91999 },
-      { latitude: 14.854252, longitude: 120.921038 },
-    ],
-  },
-  {
-    id: 'way/1425366069',
-    name: '',
+    id: "way/1425366069",
+    name: "Daan sa Borol 2nd (walang pangalan #84)",
     coordinates: [
       { latitude: 14.843923, longitude: 120.905392 },
       { latitude: 14.843967, longitude: 120.90611 },
     ],
   },
   {
-    id: 'way/1426427970',
-    name: '',
-    coordinates: [
-      { latitude: 14.821954, longitude: 120.902757 },
-      { latitude: 14.821541, longitude: 120.902989 },
-    ],
-  },
-  {
-    id: 'way/1426427971',
-    name: '',
-    coordinates: [
-      { latitude: 14.821246, longitude: 120.902699 },
-      { latitude: 14.821301, longitude: 120.902749 },
-      { latitude: 14.82136, longitude: 120.902824 },
-      { latitude: 14.821541, longitude: 120.902989 },
-      { latitude: 14.821583, longitude: 120.903051 },
-      { latitude: 14.821659, longitude: 120.903204 },
-    ],
-  },
-  {
-    id: 'way/1426427972',
-    name: '',
-    coordinates: [
-      { latitude: 14.821583, longitude: 120.903051 },
-      { latitude: 14.821541, longitude: 120.903098 },
-      { latitude: 14.821474, longitude: 120.90318 },
-    ],
-  },
-  {
-    id: 'way/1426427973',
-    name: '',
-    coordinates: [
-      { latitude: 14.821116, longitude: 120.902849 },
-      { latitude: 14.821152, longitude: 120.902906 },
-      { latitude: 14.821257, longitude: 120.903122 },
-      { latitude: 14.821325, longitude: 120.903237 },
-      { latitude: 14.821368, longitude: 120.90327 },
-    ],
-  },
-  {
-    id: 'way/1430304532',
-    name: 'Provincial Road',
+    id: "way/1430304532",
+    name: "Provincial Road",
     coordinates: [
       { latitude: 14.826084, longitude: 120.90519 },
       { latitude: 14.826004, longitude: 120.905205 },
@@ -12544,8 +7786,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/1430304536',
-    name: '',
+    id: "way/1430304536",
+    name: "Daan sa Borol 1st (walang pangalan #24)",
     coordinates: [
       { latitude: 14.83696, longitude: 120.917273 },
       { latitude: 14.83702, longitude: 120.91726 },
@@ -12560,8 +7802,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/1430304537',
-    name: '',
+    id: "way/1430304537",
+    name: "Daan sa Dalig (walang pangalan #11)",
     coordinates: [
       { latitude: 14.839065, longitude: 120.916824 },
       { latitude: 14.83964, longitude: 120.918269 },
@@ -12573,8 +7815,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/1430304538',
-    name: 'Pulong Gubat Road',
+    id: "way/1430304538",
+    name: "Pulong Gubat Road",
     coordinates: [
       { latitude: 14.832275, longitude: 120.905095 },
       { latitude: 14.832403, longitude: 120.905087 },
@@ -12582,8 +7824,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/1430304541',
-    name: 'Pulong Gubat Road',
+    id: "way/1430304541",
+    name: "Pulong Gubat Road",
     coordinates: [
       { latitude: 14.856811, longitude: 120.905363 },
       { latitude: 14.857674, longitude: 120.905408 },
@@ -12599,8 +7841,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/1430304542',
-    name: 'Pulong Gubat Road',
+    id: "way/1430304542",
+    name: "Pulong Gubat Road",
     coordinates: [
       { latitude: 14.851888, longitude: 120.90515 },
       { latitude: 14.85296, longitude: 120.905173 },
@@ -12612,8 +7854,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/1430304553',
-    name: '',
+    id: "way/1430304553",
+    name: "Daan sa Pulong Gubat (walang pangalan #94)",
     coordinates: [
       { latitude: 14.856908, longitude: 120.906086 },
       { latitude: 14.857154, longitude: 120.906126 },
@@ -12621,16 +7863,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/1430887438',
-    name: '',
+    id: "way/1430887438",
+    name: "Daan sa San Juan (walang pangalan #60)",
     coordinates: [
       { latitude: 14.812777, longitude: 120.918682 },
       { latitude: 14.813493, longitude: 120.917701 },
     ],
   },
   {
-    id: 'way/1431631874',
-    name: '',
+    id: "way/1431631874",
+    name: "Daan sa Borol 2nd (walang pangalan #85)",
     coordinates: [
       { latitude: 14.836456, longitude: 120.909736 },
       { latitude: 14.836377, longitude: 120.909462 },
@@ -12642,8 +7884,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/1431631875',
-    name: '',
+    id: "way/1431631875",
+    name: "Daan sa Borol 2nd (walang pangalan #86)",
     coordinates: [
       { latitude: 14.836101, longitude: 120.90968 },
       { latitude: 14.836218, longitude: 120.909695 },
@@ -12656,8 +7898,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/1431631876',
-    name: '',
+    id: "way/1431631876",
+    name: "Daan sa Borol 2nd (walang pangalan #87)",
     coordinates: [
       { latitude: 14.836218, longitude: 120.909695 },
       { latitude: 14.836262, longitude: 120.910129 },
@@ -12665,8 +7907,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/1431631877',
-    name: '',
+    id: "way/1431631877",
+    name: "Daan sa Borol 2nd (walang pangalan #88)",
     coordinates: [
       { latitude: 14.838622, longitude: 120.909625 },
       { latitude: 14.838569, longitude: 120.909347 },
@@ -12674,34 +7916,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/1431631878',
-    name: '',
-    coordinates: [
-      { latitude: 14.838676, longitude: 120.91747 },
-      { latitude: 14.838622, longitude: 120.917184 },
-      { latitude: 14.838601, longitude: 120.917067 },
-      { latitude: 14.838576, longitude: 120.916937 },
-    ],
-  },
-  {
-    id: 'way/1431631879',
-    name: '',
-    coordinates: [
-      { latitude: 14.838601, longitude: 120.917067 },
-      { latitude: 14.83834, longitude: 120.91712 },
-    ],
-  },
-  {
-    id: 'way/1431631880',
-    name: '',
-    coordinates: [
-      { latitude: 14.838365, longitude: 120.917238 },
-      { latitude: 14.838622, longitude: 120.917184 },
-    ],
-  },
-  {
-    id: 'way/1431631881',
-    name: '',
+    id: "way/1431631881",
+    name: "Daan sa Dalig (walang pangalan #12)",
     coordinates: [
       { latitude: 14.838957, longitude: 120.919841 },
       { latitude: 14.838919, longitude: 120.919847 },
@@ -12711,8 +7927,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/1431631882',
-    name: '',
+    id: "way/1431631882",
+    name: "Daan sa Dalig (walang pangalan #13)",
     coordinates: [
       { latitude: 14.839599, longitude: 120.919622 },
       { latitude: 14.839664, longitude: 120.919887 },
@@ -12722,291 +7938,32 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/1431631883',
-    name: '',
+    id: "way/1431631883",
+    name: "Daan sa Dalig (walang pangalan #14)",
     coordinates: [
       { latitude: 14.839138, longitude: 120.920286 },
       { latitude: 14.839247, longitude: 120.92062 },
     ],
   },
   {
-    id: 'way/1431631884',
-    name: '',
+    id: "way/1431631884",
+    name: "Daan sa Dalig (walang pangalan #15)",
     coordinates: [
       { latitude: 14.839213, longitude: 120.919754 },
       { latitude: 14.839326, longitude: 120.920225 },
     ],
   },
   {
-    id: 'way/1431631885',
-    name: '',
+    id: "way/1431631885",
+    name: "Daan sa Dalig (walang pangalan #16)",
     coordinates: [
       { latitude: 14.838972, longitude: 120.920582 },
       { latitude: 14.839004, longitude: 120.92069 },
     ],
   },
   {
-    id: 'way/1431631886',
-    name: '',
-    coordinates: [
-      { latitude: 14.839409, longitude: 120.922495 },
-      { latitude: 14.839312, longitude: 120.922256 },
-      { latitude: 14.839287, longitude: 120.92219 },
-    ],
-  },
-  {
-    id: 'way/1431631887',
-    name: '',
-    coordinates: [
-      { latitude: 14.845642, longitude: 120.918395 },
-      { latitude: 14.84664, longitude: 120.918437 },
-      { latitude: 14.846647, longitude: 120.918451 },
-      { latitude: 14.846652, longitude: 120.918531 },
-      { latitude: 14.846648, longitude: 120.918547 },
-      { latitude: 14.846227, longitude: 120.918593 },
-      { latitude: 14.845716, longitude: 120.918639 },
-      { latitude: 14.845713, longitude: 120.918518 },
-      { latitude: 14.845677, longitude: 120.918482 },
-      { latitude: 14.845665, longitude: 120.918454 },
-      { latitude: 14.845651, longitude: 120.918421 },
-      { latitude: 14.845642, longitude: 120.918395 },
-      { latitude: 14.845636, longitude: 120.918378 },
-      { latitude: 14.845628, longitude: 120.91833 },
-      { latitude: 14.845612, longitude: 120.9183 },
-      { latitude: 14.8456, longitude: 120.918272 },
-      { latitude: 14.845278, longitude: 120.918246 },
-      { latitude: 14.844915, longitude: 120.918205 },
-    ],
-  },
-  {
-    id: 'way/1431631888',
-    name: '',
-    coordinates: [
-      { latitude: 14.844924, longitude: 120.918135 },
-      { latitude: 14.844915, longitude: 120.918205 },
-      { latitude: 14.844877, longitude: 120.918525 },
-    ],
-  },
-  {
-    id: 'way/1431631889',
-    name: '',
-    coordinates: [
-      { latitude: 14.845665, longitude: 120.918454 },
-      { latitude: 14.845266, longitude: 120.918428 },
-    ],
-  },
-  {
-    id: 'way/1431631890',
-    name: '',
-    coordinates: [
-      { latitude: 14.845713, longitude: 120.918518 },
-      { latitude: 14.84664, longitude: 120.918437 },
-    ],
-  },
-  {
-    id: 'way/1431634703',
-    name: '',
-    coordinates: [
-      { latitude: 14.854963, longitude: 120.920865 },
-      { latitude: 14.855132, longitude: 120.921552 },
-    ],
-  },
-  {
-    id: 'way/1431634704',
-    name: '',
-    coordinates: [
-      { latitude: 14.854252, longitude: 120.921038 },
-      { latitude: 14.854529, longitude: 120.922257 },
-    ],
-  },
-  {
-    id: 'way/1431634705',
-    name: '',
-    coordinates: [
-      { latitude: 14.850729, longitude: 120.912103 },
-      { latitude: 14.851323, longitude: 120.911879 },
-      { latitude: 14.851515, longitude: 120.911949 },
-      { latitude: 14.852269, longitude: 120.911748 },
-      { latitude: 14.852422, longitude: 120.911725 },
-    ],
-  },
-  {
-    id: 'way/1431634706',
-    name: '',
-    coordinates: [
-      { latitude: 14.856944, longitude: 120.909489 },
-      { latitude: 14.856537, longitude: 120.90949 },
-      { latitude: 14.855804, longitude: 120.909492 },
-      { latitude: 14.855681, longitude: 120.909492 },
-      { latitude: 14.854456, longitude: 120.909496 },
-      { latitude: 14.853818, longitude: 120.909497 },
-    ],
-  },
-  {
-    id: 'way/1431634707',
-    name: '',
-    coordinates: [
-      { latitude: 14.854456, longitude: 120.909496 },
-      { latitude: 14.854447, longitude: 120.911461 },
-      { latitude: 14.854419, longitude: 120.911796 },
-      { latitude: 14.854398, longitude: 120.911939 },
-      { latitude: 14.854389, longitude: 120.912006 },
-    ],
-  },
-  {
-    id: 'way/1431634708',
-    name: '',
-    coordinates: [
-      { latitude: 14.855673, longitude: 120.908492 },
-      { latitude: 14.855681, longitude: 120.909492 },
-    ],
-  },
-  {
-    id: 'way/1431634709',
-    name: '',
-    coordinates: [
-      { latitude: 14.855804, longitude: 120.909492 },
-      { latitude: 14.855802, longitude: 120.91044 },
-    ],
-  },
-  {
-    id: 'way/1431634710',
-    name: '',
-    coordinates: [
-      { latitude: 14.856537, longitude: 120.90949 },
-      { latitude: 14.856534, longitude: 120.911958 },
-      { latitude: 14.856533, longitude: 120.912215 },
-      { latitude: 14.856532, longitude: 120.913409 },
-      { latitude: 14.856531, longitude: 120.914008 },
-      { latitude: 14.856529, longitude: 120.915746 },
-    ],
-  },
-  {
-    id: 'way/1431634711',
-    name: '',
-    coordinates: [
-      { latitude: 14.857754, longitude: 120.912217 },
-      { latitude: 14.856533, longitude: 120.912215 },
-    ],
-  },
-  {
-    id: 'way/1431634712',
-    name: '',
-    coordinates: [
-      { latitude: 14.857753, longitude: 120.911883 },
-      { latitude: 14.857754, longitude: 120.912217 },
-      { latitude: 14.857756, longitude: 120.913342 },
-    ],
-  },
-  {
-    id: 'way/1431634713',
-    name: '',
-    coordinates: [
-      { latitude: 14.857622, longitude: 120.913404 },
-      { latitude: 14.856532, longitude: 120.913409 },
-    ],
-  },
-  {
-    id: 'way/1431634714',
-    name: '',
-    coordinates: [
-      { latitude: 14.856534, longitude: 120.911958 },
-      { latitude: 14.85448, longitude: 120.911981 },
-      { latitude: 14.854398, longitude: 120.911939 },
-      { latitude: 14.854375, longitude: 120.911927 },
-      { latitude: 14.854292, longitude: 120.911776 },
-    ],
-  },
-  {
-    id: 'way/1431634715',
-    name: '',
-    coordinates: [
-      { latitude: 14.859321, longitude: 120.91331 },
-      { latitude: 14.859369, longitude: 120.913135 },
-      { latitude: 14.859372, longitude: 120.913124 },
-      { latitude: 14.859458, longitude: 120.91289 },
-      { latitude: 14.859545, longitude: 120.912626 },
-    ],
-  },
-  {
-    id: 'way/1431634716',
-    name: '',
-    coordinates: [
-      { latitude: 14.859369, longitude: 120.913135 },
-      { latitude: 14.859026, longitude: 120.912986 },
-    ],
-  },
-  {
-    id: 'way/1431634717',
-    name: '',
-    coordinates: [
-      { latitude: 14.859302, longitude: 120.913347 },
-      { latitude: 14.858902, longitude: 120.913196 },
-    ],
-  },
-  {
-    id: 'way/1431634718',
-    name: '',
-    coordinates: [
-      { latitude: 14.859545, longitude: 120.912626 },
-      { latitude: 14.85943, longitude: 120.912576 },
-      { latitude: 14.859222, longitude: 120.91249 },
-      { latitude: 14.859319, longitude: 120.912207 },
-      { latitude: 14.859417, longitude: 120.911918 },
-      { latitude: 14.859642, longitude: 120.912012 },
-    ],
-  },
-  {
-    id: 'way/1431634719',
-    name: '',
-    coordinates: [
-      { latitude: 14.859706, longitude: 120.911841 },
-      { latitude: 14.859642, longitude: 120.912012 },
-      { latitude: 14.85943, longitude: 120.912576 },
-    ],
-  },
-  {
-    id: 'way/1431634720',
-    name: '',
-    coordinates: [
-      { latitude: 14.859319, longitude: 120.912207 },
-      { latitude: 14.859138, longitude: 120.91213 },
-    ],
-  },
-  {
-    id: 'way/1431635318',
-    name: '',
-    coordinates: [
-      { latitude: 14.860981, longitude: 120.9141 },
-      { latitude: 14.860872, longitude: 120.914081 },
-      { latitude: 14.860618, longitude: 120.914038 },
-      { latitude: 14.860506, longitude: 120.914007 },
-      { latitude: 14.860444, longitude: 120.913959 },
-    ],
-  },
-  {
-    id: 'way/1431635319',
-    name: '',
-    coordinates: [
-      { latitude: 14.860981, longitude: 120.9141 },
-      { latitude: 14.861012, longitude: 120.9139 },
-      { latitude: 14.860905, longitude: 120.913884 },
-    ],
-  },
-  {
-    id: 'way/1431635320',
-    name: '',
-    coordinates: [
-      { latitude: 14.860889, longitude: 120.913748 },
-      { latitude: 14.860912, longitude: 120.913801 },
-      { latitude: 14.860915, longitude: 120.913827 },
-      { latitude: 14.860905, longitude: 120.913884 },
-      { latitude: 14.860872, longitude: 120.914081 },
-    ],
-  },
-  {
-    id: 'way/1431635321',
-    name: '',
+    id: "way/1431635321",
+    name: "Daan sa Santol (walang pangalan #41)",
     coordinates: [
       { latitude: 14.858738, longitude: 120.917811 },
       { latitude: 14.858746, longitude: 120.917779 },
@@ -13034,8 +7991,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/1431635322',
-    name: '',
+    id: "way/1431635322",
+    name: "Daan sa Santol (walang pangalan #42)",
     coordinates: [
       { latitude: 14.858826, longitude: 120.917921 },
       { latitude: 14.858887, longitude: 120.918035 },
@@ -13048,8 +8005,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/1431635323',
-    name: '',
+    id: "way/1431635323",
+    name: "Daan sa Santol (walang pangalan #43)",
     coordinates: [
       { latitude: 14.859334, longitude: 120.917423 },
       { latitude: 14.85909, longitude: 120.917622 },
@@ -13057,36 +8014,16 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/1451290948',
-    name: '',
-    coordinates: [
-      { latitude: 14.825028, longitude: 120.892654 },
-      { latitude: 14.825015, longitude: 120.893064 },
-      { latitude: 14.825014, longitude: 120.893098 },
-    ],
-  },
-  {
-    id: 'way/1493783632',
-    name: 'Balagtas-Pandi Road',
+    id: "way/1493783632",
+    name: "Balagtas-Pandi Road",
     coordinates: [
       { latitude: 14.856343, longitude: 120.923058 },
       { latitude: 14.856291, longitude: 120.922807 },
     ],
   },
   {
-    id: 'way/1494325315',
-    name: '',
-    coordinates: [
-      { latitude: 14.849023, longitude: 120.90555 },
-      { latitude: 14.849047, longitude: 120.905767 },
-      { latitude: 14.849047, longitude: 120.905795 },
-      { latitude: 14.849037, longitude: 120.905808 },
-      { latitude: 14.848598, longitude: 120.906059 },
-    ],
-  },
-  {
-    id: 'way/1496901588',
-    name: '',
+    id: "way/1496901588",
+    name: "Daan sa Pulong Gubat (walang pangalan #95)",
     coordinates: [
       { latitude: 14.858729, longitude: 120.906979 },
       { latitude: 14.858795, longitude: 120.907238 },
@@ -13094,24 +8031,24 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/1496901589',
-    name: '',
+    id: "way/1496901589",
+    name: "Daan sa Pulong Gubat (walang pangalan #96)",
     coordinates: [
       { latitude: 14.859058, longitude: 120.907135 },
       { latitude: 14.85894, longitude: 120.906884 },
     ],
   },
   {
-    id: 'way/1496901590',
-    name: '',
+    id: "way/1496901590",
+    name: "Daan sa Pulong Gubat (walang pangalan #97)",
     coordinates: [
       { latitude: 14.859476, longitude: 120.90665 },
       { latitude: 14.85962, longitude: 120.907019 },
     ],
   },
   {
-    id: 'way/1496901591',
-    name: '',
+    id: "way/1496901591",
+    name: "Daan sa Pulong Gubat (walang pangalan #98)",
     coordinates: [
       { latitude: 14.859762, longitude: 120.906931 },
       { latitude: 14.85962, longitude: 120.907019 },
@@ -13121,8 +8058,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/1496901592',
-    name: '',
+    id: "way/1496901592",
+    name: "Daan sa Pulong Gubat (walang pangalan #99)",
     coordinates: [
       { latitude: 14.859088, longitude: 120.90327 },
       { latitude: 14.859215, longitude: 120.903506 },
@@ -13132,8 +8069,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/1508097808',
-    name: 'Guiguinto Overpass',
+    id: "way/1508097808",
+    name: "Guiguinto Overpass",
     coordinates: [
       { latitude: 14.841771, longitude: 120.899102 },
       { latitude: 14.841872, longitude: 120.899057 },
@@ -13142,24 +8079,8 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/1510543450',
-    name: '',
-    coordinates: [
-      { latitude: 14.851419, longitude: 120.905127 },
-      { latitude: 14.851416, longitude: 120.904968 },
-    ],
-  },
-  {
-    id: 'way/1510545652',
-    name: '',
-    coordinates: [
-      { latitude: 14.825034, longitude: 120.897652 },
-      { latitude: 14.825046, longitude: 120.897695 },
-    ],
-  },
-  {
-    id: 'way/1513914407',
-    name: 'MacArthur Highway',
+    id: "way/1513914407",
+    name: "MacArthur Highway",
     coordinates: [
       { latitude: 14.817497, longitude: 120.907204 },
       { latitude: 14.817578, longitude: 120.907104 },
@@ -13170,57 +8091,14 @@ export const ROAD_NETWORK: RoadNetworkEntry[] = [
     ],
   },
   {
-    id: 'way/1526495417',
-    name: '',
-    coordinates: [
-      { latitude: 14.816263, longitude: 120.901797 },
-      { latitude: 14.816709, longitude: 120.901108 },
-    ],
-  },
-  {
-    id: 'way/1526495418',
-    name: '',
-    coordinates: [
-      { latitude: 14.817207, longitude: 120.901803 },
-      { latitude: 14.817415, longitude: 120.901891 },
-    ],
-  },
-  {
-    id: 'way/1527525956',
-    name: '',
-    coordinates: [
-      { latitude: 14.854989, longitude: 120.919027 },
-      { latitude: 14.855813, longitude: 120.91888 },
-    ],
-  },
-  {
-    id: 'way/1527525957',
-    name: '',
-    coordinates: [
-      { latitude: 14.854812, longitude: 120.918532 },
-      { latitude: 14.854875, longitude: 120.918472 },
-      { latitude: 14.8549, longitude: 120.918459 },
-      { latitude: 14.85494, longitude: 120.91845 },
-      { latitude: 14.855285, longitude: 120.918392 },
-    ],
-  },
-  {
-    id: 'way/1528210218',
-    name: '',
+    id: "way/1528210218",
+    name: "Daan sa Santol (walang pangalan #44)",
     coordinates: [
       { latitude: 14.850041, longitude: 120.913254 },
       { latitude: 14.850222, longitude: 120.913701 },
       { latitude: 14.850294, longitude: 120.913893 },
       { latitude: 14.850309, longitude: 120.913951 },
       { latitude: 14.850315, longitude: 120.91401 },
-    ],
-  },
-  {
-    id: 'way/1528229938',
-    name: '',
-    coordinates: [
-      { latitude: 14.811648, longitude: 120.914142 },
-      { latitude: 14.811602, longitude: 120.91406 },
     ],
   },
 ];

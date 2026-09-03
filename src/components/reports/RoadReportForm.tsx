@@ -1,10 +1,14 @@
 import * as ImagePicker from "expo-image-picker";
 import * as Location from "expo-location";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { PrimaryButton } from "@/components/buttons/PrimaryButton";
 import { UploadPhotoCard } from "@/components/reports/UploadPhotoCard";
+import {
+  searchRoadsByQuery,
+  type RoadSuggestion,
+} from "@/services/nearestRoad";
 import type { RoadReportInput } from "@/services/reports";
 import { colors, fontFamily, radius, spacing, typography } from "@/theme";
 
@@ -37,30 +41,28 @@ export function RoadReportForm({
     latitude: number;
     longitude: number;
   } | null>(null);
-  // ⚠️ TEMPORARY — para lang sa testing sa iba't ibang lokasyon sa Balagtas
-  // nang hindi kailangang pisikal na pumunta doon. TANGGALIN ITO bago
-  // i-submit/deploy ang final na app sa grupo/thesis panel.
-  const [testCoords, setTestCoords] = useState("");
+  const [selectedRoadId, setSelectedRoadId] = useState<string | null>(null);
+
   const canSubmit = Boolean(
     status && floodingLevel && cause && location.trim() && description.trim(),
   );
 
-  const captureLocation = async () => {
-    // ⚠️ TEMPORARY: kung may laman ang testCoords field (format: "lat,lng"),
-    // gamitin ito sa halip na totoong GPS ng device.
-    if (testCoords.trim()) {
-      const parts = testCoords.split(",").map((value) => Number(value.trim()));
-      if (
-        parts.length === 2 &&
-        !Number.isNaN(parts[0]) &&
-        !Number.isNaN(parts[1])
-      ) {
-        const point = { latitude: parts[0], longitude: parts[1] };
-        setReportPoint(point);
-        return point;
-      }
-    }
+  const suggestions: RoadSuggestion[] = useMemo(() => {
+    if (selectedRoadId) return [];
+    return searchRoadsByQuery(location);
+  }, [location, selectedRoadId]);
 
+  const onLocationChange = (value: string) => {
+    setLocation(value);
+    setSelectedRoadId(null);
+  };
+
+  const pickSuggestion = (suggestion: RoadSuggestion) => {
+    setLocation(suggestion.name);
+    setSelectedRoadId(suggestion.id);
+  };
+
+  const captureLocation = async () => {
     const permission = await Location.requestForegroundPermissionsAsync();
     if (permission.status !== "granted") return null;
 
@@ -99,7 +101,8 @@ export function RoadReportForm({
       latitude: point?.latitude,
       longitude: point?.longitude,
       photoUri,
-    });
+      selectedRoadId: selectedRoadId ?? undefined,
+    } as RoadReportInput);
   };
 
   return (
@@ -130,12 +133,33 @@ export function RoadReportForm({
         value={cause}
         onChange={setCause}
       />
-      <Field
-        label="Location"
-        placeholder="e.g. McArthur Highway to Guiguinto"
-        value={location}
-        onChangeText={setLocation}
-      />
+      <View>
+        <Text style={styles.label}>Location</Text>
+        <TextInput
+          placeholder="i-type ang barangay (hal. Wawa) o pangalan ng kalsada"
+          placeholderTextColor={colors.text.disabled}
+          value={location}
+          onChangeText={onLocationChange}
+          style={styles.input}
+        />
+        {selectedRoadId ? (
+          <Text style={styles.confirmedTag}>
+            ✓ Napili: eksaktong kalsada na ito
+          </Text>
+        ) : suggestions.length > 0 ? (
+          <View style={styles.suggestionsBox}>
+            {suggestions.map((item) => (
+              <Pressable
+                key={item.id}
+                style={styles.suggestionItem}
+                onPress={() => pickSuggestion(item)}
+              >
+                <Text style={styles.suggestionText}>{item.name}</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+      </View>
       <Field
         label="Description"
         placeholder="Describe what you see..."
@@ -143,12 +167,7 @@ export function RoadReportForm({
         onChangeText={setDescription}
         multiline
       />
-      <Field
-        label="⚠️ TEST COORDINATES (dev only, tanggalin bago i-deploy) — format: lat,lng"
-        placeholder="e.g. 14.8203,120.9091"
-        value={testCoords}
-        onChangeText={setTestCoords}
-      />
+
       <Text style={styles.label}>Photo (optional)</Text>
       <UploadPhotoCard photoUri={photoUri} onPress={pickPhoto} />
       <PrimaryButton
@@ -289,4 +308,30 @@ const styles = StyleSheet.create({
   textarea: { height: 86, paddingTop: spacing.sm, textAlignVertical: "top" },
   submit: { marginTop: spacing.sm, minHeight: 50 },
   submitText: { fontSize: 16, lineHeight: 22 },
+  suggestionsBox: {
+    maxHeight: 220,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface.default,
+    borderWidth: 1,
+    borderColor: "#D6E3FB",
+    marginTop: 4,
+    overflow: "hidden",
+  },
+  suggestionItem: {
+    paddingVertical: 12,
+    paddingHorizontal: spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: "#F0F0F0",
+  },
+  suggestionText: {
+    ...typography.styles.body,
+    fontSize: 13,
+    color: colors.text.primary,
+  },
+  confirmedTag: {
+    ...typography.styles.caption,
+    fontSize: 12,
+    color: colors.success,
+    marginTop: 4,
+  },
 });

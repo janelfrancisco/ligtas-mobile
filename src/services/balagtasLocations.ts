@@ -1,9 +1,9 @@
-import type { LatLng } from 'react-native-maps';
+import type { LatLng } from "react-native-maps";
 
 export const BALAGTAS_REGION = {
   latitude: 14.8187,
   longitude: 120.9054,
-  latitudeDelta: 0.10,
+  latitudeDelta: 0.1,
   longitudeDelta: 0.08,
 };
 
@@ -29,34 +29,134 @@ type KnownRoadPath = {
 };
 
 const knownPlaces: KnownPlace[] = [
-  { aliases: ['borol 1st', 'borol first', 'balagtas station', 'railway station'], coordinate: { latitude: 14.8238, longitude: 120.8994 } },
-  { aliases: ['borol 2nd', 'borol second'], coordinate: { latitude: 14.8285, longitude: 120.9167 } },
-  { aliases: ['dalig'], coordinate: { latitude: 14.8395, longitude: 120.9034 } },
-  { aliases: ['longos'], coordinate: { latitude: 14.812, longitude: 120.8958 } },
-  { aliases: ['panginay'], coordinate: { latitude: 14.8085, longitude: 120.9047 } },
-  { aliases: ['pulong gubat'], coordinate: { latitude: 14.838, longitude: 120.8927 } },
-  { aliases: ['san juan'], coordinate: { latitude: 14.8012, longitude: 120.9078 } },
-  { aliases: ['santol'], coordinate: { latitude: 14.8098, longitude: 120.9168 } },
-  { aliases: ['wawa', 'poblacion', 'town proper', 'municipal hall', 'balagtas municipal hall'], coordinate: { latitude: 14.8181, longitude: 120.9047 } },
-  { aliases: ['saint lawrence', 'st lawrence', 'parish church', 'saint lawrence deacon'], coordinate: { latitude: 14.8185, longitude: 120.9059 } },
-  { aliases: ['clock tower', 'balagtas clock tower'], coordinate: { latitude: 14.8182, longitude: 120.9049 } },
-  { aliases: ['francisco balagtas monument', 'balagtas monument'], coordinate: { latitude: 14.818, longitude: 120.9046 } },
-  { aliases: ['balagtas river', 'river'], coordinate: { latitude: 14.8125, longitude: 120.9029 } },
-  { aliases: ['balagtas interchange', 'nlex interchange', 'nlex'], coordinate: { latitude: 14.8415, longitude: 120.8912 } },
-  { aliases: ['macarthur highway', 'macarthur', 'n1'], coordinate: { latitude: 14.8188, longitude: 120.9054 } },
-  { aliases: ['nlex tabang spur road', 'tabang spur'], coordinate: { latitude: 14.8406, longitude: 120.8898 } },
-  { aliases: ['plaridel bypass', 'plaridel bypass road', 'n247'], coordinate: { latitude: 14.8288, longitude: 120.9146 } },
-  { aliases: ['pandi balagtas provincial road', 'pandi-balagtas', 'pandi road'], coordinate: { latitude: 14.8298, longitude: 120.9063 } },
-  { aliases: ['bantayan street', 'bantayan'], coordinate: { latitude: 14.8162, longitude: 120.9084 } },
-  { aliases: ['a santos', 'a. santos street'], coordinate: { latitude: 14.8173, longitude: 120.9034 } },
-  { aliases: ['b enriquez', 'b. enriquez street'], coordinate: { latitude: 14.8191, longitude: 120.9038 } },
-  { aliases: ['e eusebio', 'e. eusebio street'], coordinate: { latitude: 14.8168, longitude: 120.9057 } },
-  { aliases: ['f baltazar', 'f. baltazar street'], coordinate: { latitude: 14.8195, longitude: 120.9066 } },
-  { aliases: ['g atienza', 'g. atienza street'], coordinate: { latitude: 14.8203, longitude: 120.9052 } },
-  { aliases: ['j p rizal', 'j. p. rizal street', 'jp rizal', 'rizal street'], coordinate: { latitude: 14.8183, longitude: 120.9048 } },
-  { aliases: ['m de jesus', 'm. de jesus street'], coordinate: { latitude: 14.8174, longitude: 120.9029 } },
-  { aliases: ['p castro', 'p. castro street'], coordinate: { latitude: 14.819, longitude: 120.9026 } },
-  { aliases: ['p galvez', 'p. galvez street'], coordinate: { latitude: 14.8178, longitude: 120.9023 } },
+  {
+    aliases: [
+      "borol 1st",
+      "borol first",
+      "balagtas station",
+      "railway station",
+    ],
+    coordinate: { latitude: 14.8238, longitude: 120.8994 },
+  },
+  {
+    aliases: ["borol 2nd", "borol second"],
+    coordinate: { latitude: 14.8285, longitude: 120.9167 },
+  },
+  {
+    aliases: ["dalig"],
+    coordinate: { latitude: 14.8395, longitude: 120.9034 },
+  },
+  {
+    aliases: ["longos"],
+    coordinate: { latitude: 14.812, longitude: 120.8958 },
+  },
+  {
+    aliases: ["panginay"],
+    coordinate: { latitude: 14.8085, longitude: 120.9047 },
+  },
+  {
+    aliases: ["pulong gubat"],
+    coordinate: { latitude: 14.838, longitude: 120.8927 },
+  },
+  {
+    aliases: ["san juan"],
+    coordinate: { latitude: 14.8012, longitude: 120.9078 },
+  },
+  {
+    aliases: ["santol"],
+    coordinate: { latitude: 14.8098, longitude: 120.9168 },
+  },
+  {
+    aliases: [
+      "wawa",
+      "poblacion",
+      "town proper",
+      "municipal hall",
+      "balagtas municipal hall",
+    ],
+    coordinate: { latitude: 14.8181, longitude: 120.9047 },
+  },
+  {
+    aliases: [
+      "saint lawrence",
+      "st lawrence",
+      "parish church",
+      "saint lawrence deacon",
+    ],
+    coordinate: { latitude: 14.8185, longitude: 120.9059 },
+  },
+  {
+    aliases: ["clock tower", "balagtas clock tower"],
+    coordinate: { latitude: 14.8182, longitude: 120.9049 },
+  },
+  {
+    aliases: ["francisco balagtas monument", "balagtas monument"],
+    coordinate: { latitude: 14.818, longitude: 120.9046 },
+  },
+  {
+    aliases: ["balagtas river", "river"],
+    coordinate: { latitude: 14.8125, longitude: 120.9029 },
+  },
+  {
+    aliases: ["balagtas interchange", "nlex interchange", "nlex"],
+    coordinate: { latitude: 14.8415, longitude: 120.8912 },
+  },
+  {
+    aliases: ["macarthur highway", "macarthur", "n1"],
+    coordinate: { latitude: 14.8188, longitude: 120.9054 },
+  },
+  {
+    aliases: ["nlex tabang spur road", "tabang spur"],
+    coordinate: { latitude: 14.8406, longitude: 120.8898 },
+  },
+  {
+    aliases: ["plaridel bypass", "plaridel bypass road", "n247"],
+    coordinate: { latitude: 14.8288, longitude: 120.9146 },
+  },
+  {
+    aliases: ["pandi balagtas provincial road", "pandi-balagtas", "pandi road"],
+    coordinate: { latitude: 14.8298, longitude: 120.9063 },
+  },
+  {
+    aliases: ["bantayan street", "bantayan"],
+    coordinate: { latitude: 14.8162, longitude: 120.9084 },
+  },
+  {
+    aliases: ["a santos", "a. santos street"],
+    coordinate: { latitude: 14.8173, longitude: 120.9034 },
+  },
+  {
+    aliases: ["b enriquez", "b. enriquez street"],
+    coordinate: { latitude: 14.8191, longitude: 120.9038 },
+  },
+  {
+    aliases: ["e eusebio", "e. eusebio street"],
+    coordinate: { latitude: 14.8168, longitude: 120.9057 },
+  },
+  {
+    aliases: ["f baltazar", "f. baltazar street"],
+    coordinate: { latitude: 14.8195, longitude: 120.9066 },
+  },
+  {
+    aliases: ["g atienza", "g. atienza street"],
+    coordinate: { latitude: 14.8203, longitude: 120.9052 },
+  },
+  {
+    aliases: ["j p rizal", "j. p. rizal street", "jp rizal", "rizal street"],
+    coordinate: { latitude: 14.8183, longitude: 120.9048 },
+  },
+  {
+    aliases: ["m de jesus", "m. de jesus street"],
+    coordinate: { latitude: 14.8174, longitude: 120.9029 },
+  },
+  {
+    aliases: ["p castro", "p. castro street"],
+    coordinate: { latitude: 14.819, longitude: 120.9026 },
+  },
+  {
+    aliases: ["p galvez", "p. galvez street"],
+    coordinate: { latitude: 14.8178, longitude: 120.9023 },
+  },
 ];
 
 // ⚠️ NOTE (Aug 28, 2026): Ito na ang FINAL, kumpletong bersyon.
@@ -68,9 +168,9 @@ const knownPlaces: KnownPlace[] = [
 //   galing sa unang OSRM run at na-verify nang maayos, kaya hindi na binago.
 const knownRoadPaths: KnownRoadPath[] = [
   {
-    id: 'macarthur-highway',
-    name: 'MacArthur Highway',
-    aliases: ['macarthur highway', 'macarthur', 'n1'],
+    id: "macarthur-highway",
+    name: "MacArthur Highway",
+    aliases: ["macarthur highway", "macarthur", "n1"],
     coordinates: [
       { latitude: 14.801396, longitude: 120.910509 },
       { latitude: 14.801566, longitude: 120.910442 },
@@ -196,9 +296,9 @@ const knownRoadPaths: KnownRoadPath[] = [
     ],
   },
   {
-    id: 'nlex-tabang-spur-road',
-    name: 'NLEX Tabang Spur Road',
-    aliases: ['nlex tabang spur road', 'tabang spur', 'nlex'],
+    id: "nlex-tabang-spur-road",
+    name: "NLEX Tabang Spur Road",
+    aliases: ["nlex tabang spur road", "tabang spur", "nlex"],
     coordinates: [
       { latitude: 14.846538, longitude: 120.886227 },
       { latitude: 14.846378, longitude: 120.886242 },
@@ -263,9 +363,9 @@ const knownRoadPaths: KnownRoadPath[] = [
     ],
   },
   {
-    id: 'plaridel-bypass-road',
-    name: 'Plaridel Bypass Road',
-    aliases: ['plaridel bypass', 'plaridel bypass road', 'n247'],
+    id: "plaridel-bypass-road",
+    name: "Plaridel Bypass Road",
+    aliases: ["plaridel bypass", "plaridel bypass road", "n247"],
     coordinates: [
       { latitude: 14.839, longitude: 120.8935 },
       { latitude: 14.837566666666667, longitude: 120.89586666666666 },
@@ -301,9 +401,9 @@ const knownRoadPaths: KnownRoadPath[] = [
     ],
   },
   {
-    id: 'pandi-balagtas-provincial-road',
-    name: 'Pandi-Balagtas Provincial Road',
-    aliases: ['pandi balagtas provincial road', 'pandi-balagtas', 'pandi road'],
+    id: "pandi-balagtas-provincial-road",
+    name: "Pandi-Balagtas Provincial Road",
+    aliases: ["pandi balagtas provincial road", "pandi-balagtas", "pandi road"],
     coordinates: [
       { latitude: 14.824067, longitude: 120.899663 },
       { latitude: 14.823886, longitude: 120.89986 },
@@ -413,9 +513,9 @@ const knownRoadPaths: KnownRoadPath[] = [
     ],
   },
   {
-    id: 'bantayan-street',
-    name: 'Bantayan Street',
-    aliases: ['bantayan street', 'bantayan'],
+    id: "bantayan-street",
+    name: "Bantayan Street",
+    aliases: ["bantayan street", "bantayan"],
     coordinates: [
       { latitude: 14.812462, longitude: 120.905027 },
       { latitude: 14.81219, longitude: 120.905793 },
@@ -488,9 +588,30 @@ const knownRoadPaths: KnownRoadPath[] = [
     ],
   },
   {
-    id: 'town-proper-streets',
-    name: 'Town Proper Streets',
-    aliases: ['a santos', 'a. santos street', 'b enriquez', 'b. enriquez street', 'e eusebio', 'e. eusebio street', 'f baltazar', 'f. baltazar street', 'g atienza', 'g. atienza street', 'j p rizal', 'j. p. rizal street', 'jp rizal', 'rizal street', 'm de jesus', 'm. de jesus street', 'p castro', 'p. castro street', 'p galvez', 'p. galvez street'],
+    id: "town-proper-streets",
+    name: "Town Proper Streets",
+    aliases: [
+      "a santos",
+      "a. santos street",
+      "b enriquez",
+      "b. enriquez street",
+      "e eusebio",
+      "e. eusebio street",
+      "f baltazar",
+      "f. baltazar street",
+      "g atienza",
+      "g. atienza street",
+      "j p rizal",
+      "j. p. rizal street",
+      "jp rizal",
+      "rizal street",
+      "m de jesus",
+      "m. de jesus street",
+      "p castro",
+      "p. castro street",
+      "p galvez",
+      "p. galvez street",
+    ],
     coordinates: [
       { latitude: 14.816911, longitude: 120.902201 },
       { latitude: 14.817092, longitude: 120.902309 },
@@ -548,53 +669,87 @@ const knownRoadPaths: KnownRoadPath[] = [
 function coordinateDistance(first: LatLng, second: LatLng) {
   const latitudeDistance = first.latitude - second.latitude;
   const longitudeDistance = first.longitude - second.longitude;
-  return Math.sqrt(latitudeDistance * latitudeDistance + longitudeDistance * longitudeDistance);
+  return Math.sqrt(
+    latitudeDistance * latitudeDistance + longitudeDistance * longitudeDistance,
+  );
 }
 
 function roadAliasMatch(values: Array<string | undefined | null>) {
-  const haystack = values.filter(Boolean).join(' ').toLowerCase();
+  const haystack = values.filter(Boolean).join(" ").toLowerCase();
   if (!haystack.trim()) return null;
-  return knownRoadPaths.find((road) => road.aliases.some((alias) => haystack.includes(alias))) ?? null;
+  return (
+    knownRoadPaths.find((road) =>
+      road.aliases.some((alias) => haystack.includes(alias)),
+    ) ?? null
+  );
 }
 
 export function clampToBalagtas(coordinate: LatLng): LatLng {
   return {
-    latitude: Math.min(Math.max(coordinate.latitude, BALAGTAS_LIMITS.minLat), BALAGTAS_LIMITS.maxLat),
-    longitude: Math.min(Math.max(coordinate.longitude, BALAGTAS_LIMITS.minLng), BALAGTAS_LIMITS.maxLng),
+    latitude: Math.min(
+      Math.max(coordinate.latitude, BALAGTAS_LIMITS.minLat),
+      BALAGTAS_LIMITS.maxLat,
+    ),
+    longitude: Math.min(
+      Math.max(coordinate.longitude, BALAGTAS_LIMITS.minLng),
+      BALAGTAS_LIMITS.maxLng,
+    ),
   };
 }
 
-export function resolveBalagtasCoordinate(...values: Array<string | undefined | null>): LatLng | null {
-  const haystack = values.filter(Boolean).join(' ').toLowerCase();
+export function resolveBalagtasCoordinate(
+  ...values: Array<string | undefined | null>
+): LatLng | null {
+  const haystack = values.filter(Boolean).join(" ").toLowerCase();
   if (!haystack.trim()) return null;
 
-  const match = knownPlaces.find((place) => place.aliases.some((alias) => haystack.includes(alias)));
+  const match = knownPlaces.find((place) =>
+    place.aliases.some((alias) => haystack.includes(alias)),
+  );
   return match ? clampToBalagtas(match.coordinate) : null;
 }
 
-export function resolveBalagtasRoadPath(...values: Array<string | undefined | null>): LatLng[] | null {
+export function resolveBalagtasRoadPath(
+  ...values: Array<string | undefined | null>
+): LatLng[] | null {
   const match = roadAliasMatch(values);
   return match ? match.coordinates.map(clampToBalagtas) : null;
 }
 
-export function matchBalagtasRoad(options: { latitude?: number; longitude?: number; location?: string; description?: string }) {
+export function matchBalagtasRoad(options: {
+  latitude?: number;
+  longitude?: number;
+  location?: string;
+  description?: string;
+}) {
   const textMatch = roadAliasMatch([options.location, options.description]);
   if (textMatch) {
     return {
       id: textMatch.id,
       name: textMatch.name,
       path: textMatch.coordinates.map(clampToBalagtas),
-      matchSource: 'location_text' as const,
+      matchSource: "location_text" as const,
     };
   }
 
-  if (typeof options.latitude !== 'number' || typeof options.longitude !== 'number') return null;
+  if (
+    typeof options.latitude !== "number" ||
+    typeof options.longitude !== "number"
+  )
+    return null;
 
-  const reportPoint = clampToBalagtas({ latitude: options.latitude, longitude: options.longitude });
+  const reportPoint = clampToBalagtas({
+    latitude: options.latitude,
+    longitude: options.longitude,
+  });
   const nearest = knownRoadPaths
     .map((road) => ({
       road,
-      distance: Math.min(...road.coordinates.map((point) => coordinateDistance(reportPoint, point))),
+      distance: Math.min(
+        ...road.coordinates.map((point) =>
+          coordinateDistance(reportPoint, point),
+        ),
+      ),
     }))
     .sort((first, second) => first.distance - second.distance)[0];
 
@@ -604,7 +759,7 @@ export function matchBalagtasRoad(options: { latitude?: number; longitude?: numb
     id: nearest.road.id,
     name: nearest.road.name,
     path: nearest.road.coordinates.map(clampToBalagtas),
-    matchSource: 'nearest_gps' as const,
+    matchSource: "nearest_gps" as const,
   };
 }
 
@@ -620,11 +775,16 @@ function haversineKm(a: LatLng, b: LatLng) {
   const dLng = ((b.longitude - a.longitude) * Math.PI) / 180;
   const lat1 = (a.latitude * Math.PI) / 180;
   const lat2 = (b.latitude * Math.PI) / 180;
-  const h = Math.sin(dLat / 2) ** 2 + Math.sin(dLng / 2) ** 2 * Math.cos(lat1) * Math.cos(lat2);
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.sin(dLng / 2) ** 2 * Math.cos(lat1) * Math.cos(lat2);
   return 2 * R * Math.asin(Math.sqrt(h));
 }
 
-export function splitPathIntoSegments(path: LatLng[], maxJumpKm = 0.6): LatLng[][] {
+export function splitPathIntoSegments(
+  path: LatLng[],
+  maxJumpKm = 0.6,
+): LatLng[][] {
   if (!path.length) return [];
   const segments: LatLng[][] = [[path[0]]];
 
@@ -639,4 +799,44 @@ export function splitPathIntoSegments(path: LatLng[], maxJumpKm = 0.6): LatLng[]
   }
 
   return segments.filter((segment) => segment.length > 1);
+}
+
+// ---- Idagdag na function: pagputol (trim) ng road sa loob lang ng Balagtas ----
+// Dating problema: ang clampToBalagtas() ay "hinihila" ang mga malalayong
+// points papunta sa gilid ng bounding box, kaya lumalabas na artificial na
+// linya na dumadaan sa gilid (edge) ng box. Ang tamang paraan: PUTULIN
+// (i-filter out) na lang ang mga points na tunay na lumalabas sa Balagtas.
+export function trimPathToBalagtas(path: LatLng[]): LatLng[] {
+  const padding = 0.01;
+  return path.filter(
+    (point) =>
+      point.latitude >= BALAGTAS_LIMITS.minLat - padding &&
+      point.latitude <= BALAGTAS_LIMITS.maxLat + padding &&
+      point.longitude >= BALAGTAS_LIMITS.minLng - padding &&
+      point.longitude <= BALAGTAS_LIMITS.maxLng + padding,
+  );
+}
+
+export function getBalagtasRoadSegments(path: LatLng[]): LatLng[][] {
+  const trimmed = trimPathToBalagtas(path);
+  return splitPathIntoSegments(trimmed, 0.4);
+}
+
+// ---- TEXT-ONLY na road match (walang GPS fallback) ----
+// Ginagamit ito sa reports.ts: text match muna sa 6 MAJOR/named roads,
+// kung walang match, saka gagamitin ang BUONG road network (findNearestRoad)
+// para sa mas tumpak/localized na resulta.
+export function matchNamedRoadByText(
+  location?: string | null,
+  description?: string | null,
+) {
+  const match = roadAliasMatch([location, description]);
+  if (!match) return null;
+
+  return {
+    id: match.id,
+    name: match.name,
+    path: match.coordinates.map(clampToBalagtas),
+    matchSource: "location_text" as const,
+  };
 }

@@ -13,12 +13,17 @@ import type { FeedReport } from "@/components/reports/FeedCard";
 import type { MyReport } from "@/components/reports/MyReportCard";
 import {
   BALAGTAS_REGION,
+  matchBalagtasRoad,
   matchNamedRoadByText,
   resolveBalagtasCoordinate,
 } from "@/services/balagtasLocations";
 import { auth, db } from "@/services/firebase";
 import { normalizeStatus, timestampText } from "@/services/firestoreMappers";
-import { findNearestRoad } from "@/services/nearestRoad";
+import {
+  extractBarangayHint,
+  findNearestRoad,
+  getRoadById,
+} from "@/services/nearestRoad";
 
 export type FloodReportInput = {
   waterLevel: string;
@@ -36,6 +41,7 @@ export type RoadReportInput = {
   latitude?: number;
   longitude?: number;
   photoUri?: string | null;
+  selectedRoadId?: string;
 };
 
 const CLOUDINARY_CLOUD_NAME = "x8zllt3d";
@@ -151,24 +157,45 @@ function reportCoordinates(
 }
 
 // Hinahanap ang tamang road match, sa TAMANG PAGKAKASUNOD-SUNOD:
-// 1. TEXT match muna sa 6 major/named roads (halimbawa kung tinype ng user
-//    ang "MacArthur Highway" sa Location field) — malakas na senyales ito.
-// 2. Kung walang text match, gamitin ang BUONG 1,107-road network (mula sa
-//    OpenStreetMap) para hanapin ang PINAKAMALAPIT na tunay na kalsada sa
-//    GPS coordinates — kahit subdivision street o maliit na daan.
+// 1. Kung may PINILI sa autocomplete dropdown (selectedRoadId), gamitin
+//    ITO AGAD — eksakto, walang guessing, dahil direktang pinili ito ng
+//    resident mula sa listahan ng totoong streets sa buong Balagtas.
+// 2. Kung wala, TEXT match sa 6 major/named roads (matchNamedRoadByText) —
+//    para sa kaso kung tinype nang buo ang pangalan nang hindi pumili sa
+//    dropdown.
+// 3. Fallback: pinakamalapit na kalsada sa buong road network gamit ang
+//    GPS (may distance threshold, walang match kung sobrang layo).
 function matchRoadForReport(options: {
   latitude: number;
   longitude: number;
   location?: string;
   description?: string;
+  selectedRoadId?: string;
 }) {
+  if (options.selectedRoadId) {
+    const picked = getRoadById(options.selectedRoadId);
+    if (picked) {
+      return {
+        id: picked.id,
+        name: picked.name || options.location || "Napiling kalsada",
+        path: picked.coordinates,
+        matchSource: "autocomplete_pick" as const,
+      };
+    }
+  }
+
   const textMatch = matchNamedRoadByText(options.location, options.description);
   if (textMatch) return textMatch;
 
-  const nearest = findNearestRoad({
-    latitude: options.latitude,
-    longitude: options.longitude,
-  });
+  const barangayHint = extractBarangayHint(
+    options.location,
+    options.description,
+  );
+  const nearest = findNearestRoad(
+    { latitude: options.latitude, longitude: options.longitude },
+    0.3,
+    barangayHint,
+  );
   if (nearest) {
     return {
       id: nearest.id,
@@ -369,18 +396,18 @@ export async function submitOfficialFloodReport(input: FloodReportInput) {
   const photoUrl = await uploadReportPhoto(input.photoUri);
   const mapPoint = reportCoordinates(input.location, input.description);
 
-  await addDoc(collection(db, 'reports'), {
-    type: 'flood',
-    reportType: 'flood',
+  await addDoc(collection(db, "reports"), {
+    type: "flood",
+    reportType: "flood",
     waterLevel: input.waterLevel,
     location: input.location,
     description: input.description,
-    status: 'Verified',
-    verification: 'Verified',
+    status: "Verified",
+    verification: "Verified",
     submittedByOfficial: true,
     reporterId: user?.uid ?? null,
-    reporterName: user?.displayName ?? user?.email ?? 'Barangay Official',
-    createdByRole: 'BARANGAY_OFFICIAL',
+    reporterName: user?.displayName ?? user?.email ?? "Barangay Official",
+    createdByRole: "BARANGAY_OFFICIAL",
     verifiedBy: user?.uid ?? null,
     photoUrl,
     latitude: mapPoint.latitude,
@@ -406,6 +433,7 @@ export async function submitRoadReport(input: RoadReportInput) {
     longitude: mapPoint.longitude,
     location: input.location,
     description: input.description,
+    selectedRoadId: input.selectedRoadId,
   });
   const roadName = matchedRoad?.name ?? input.location;
 
@@ -459,7 +487,12 @@ export async function submitRoadReport(input: RoadReportInput) {
 export async function submitOfficialRoadReport(input: RoadReportInput) {
   const user = auth.currentUser;
   const photoUrl = await uploadReportPhoto(input.photoUri);
-  const mapPoint = reportCoordinates(input.location, input.description, input.latitude, input.longitude);
+  const mapPoint = reportCoordinates(
+    input.location,
+    input.description,
+    input.latitude,
+    input.longitude,
+  );
   const matchedRoad = matchBalagtasRoad({
     latitude: mapPoint.latitude,
     longitude: mapPoint.longitude,
@@ -468,23 +501,23 @@ export async function submitOfficialRoadReport(input: RoadReportInput) {
   });
   const roadName = matchedRoad?.name ?? input.location;
 
-  const roadConditionRef = await addDoc(collection(db, 'roadConditions'), {
+  const roadConditionRef = await addDoc(collection(db, "roadConditions"), {
     name: roadName,
     roadName,
     matchedRoadId: matchedRoad?.id ?? null,
-    matchSource: matchedRoad?.matchSource ?? 'unmatched',
+    matchSource: matchedRoad?.matchSource ?? "unmatched",
     location: input.location,
     description: input.description,
     status: input.roadStatus,
     roadStatus: input.roadStatus,
     floodingLevel: input.floodingLevel,
     reason: input.cause,
-    source: 'official_report',
-    verification: 'Verified',
-    reportStatus: 'Verified',
+    source: "official_report",
+    verification: "Verified",
+    reportStatus: "Verified",
     reporterId: user?.uid ?? null,
     submittedByOfficial: true,
-    createdByRole: 'BARANGAY_OFFICIAL',
+    createdByRole: "BARANGAY_OFFICIAL",
     photoUrl,
     latitude: mapPoint.latitude,
     longitude: mapPoint.longitude,
@@ -493,24 +526,24 @@ export async function submitOfficialRoadReport(input: RoadReportInput) {
     updatedAt: serverTimestamp(),
   });
 
-  await addDoc(collection(db, 'reports'), {
-    type: 'road',
-    reportType: 'road',
+  await addDoc(collection(db, "reports"), {
+    type: "road",
+    reportType: "road",
     roadStatus: input.roadStatus,
     floodingLevel: input.floodingLevel,
     cause: input.cause,
     location: input.location,
     description: input.description,
-    status: 'Verified',
-    verification: 'Verified',
+    status: "Verified",
+    verification: "Verified",
     submittedByOfficial: true,
     roadConditionId: roadConditionRef.id,
     roadName,
     matchedRoadId: matchedRoad?.id ?? null,
-    matchSource: matchedRoad?.matchSource ?? 'unmatched',
+    matchSource: matchedRoad?.matchSource ?? "unmatched",
     reporterId: user?.uid ?? null,
-    reporterName: user?.displayName ?? user?.email ?? 'Barangay Official',
-    createdByRole: 'BARANGAY_OFFICIAL',
+    reporterName: user?.displayName ?? user?.email ?? "Barangay Official",
+    createdByRole: "BARANGAY_OFFICIAL",
     verifiedBy: user?.uid ?? null,
     photoUrl,
     latitude: mapPoint.latitude,
