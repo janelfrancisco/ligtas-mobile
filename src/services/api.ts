@@ -114,6 +114,16 @@ export async function loginWithEmail(email: string, password: string) {
   }
 }
 
+export async function loginOfficial(email: string, password: string) {
+  const response = await loginWithEmail(email, password);
+  if (response.user.role !== 'BARANGAY_OFFICIAL' && response.user.role !== 'LGU_ADMIN') {
+    await logout().catch(() => undefined);
+    throw new Error('This account is not authorized for the Official side.');
+  }
+
+  return response;
+}
+
 export async function loginResident(phone: string, password: string) {
   return loginWithEmail(residentEmailFromPhone(phone), password);
 }

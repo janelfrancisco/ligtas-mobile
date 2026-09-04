@@ -13,7 +13,6 @@ import type { FeedReport } from "@/components/reports/FeedCard";
 import type { MyReport } from "@/components/reports/MyReportCard";
 import {
   BALAGTAS_REGION,
-  matchBalagtasRoad,
   matchNamedRoadByText,
   resolveBalagtasCoordinate,
 } from "@/services/balagtasLocations";
@@ -52,6 +51,7 @@ export type SyncedReport = {
   type: "Flooding" | "Road Obstruction";
   location: string;
   barangay: string;
+  barangayId?: string | null;
   description: string;
   reporter: string;
   createdAt: any;
@@ -208,6 +208,30 @@ function matchRoadForReport(options: {
   return null;
 }
 
+async function currentUserProfile() {
+  const user = auth.currentUser;
+  if (!user) throw new Error('Please log in first.');
+
+  const snapshot = await getDoc(doc(db, 'users', user.uid));
+  const data = snapshot.exists() ? snapshot.data() : {};
+  return {
+    id: user.uid,
+    name: String(data.name ?? data.displayName ?? user.displayName ?? user.email ?? 'User'),
+    email: String(data.email ?? user.email ?? ''),
+    role: String(data.role ?? 'RESIDENT'),
+    barangayId: typeof data.barangayId === 'string' ? data.barangayId : null,
+  };
+}
+
+async function requireOfficialProfile() {
+  const profile = await currentUserProfile();
+  if (profile.role !== 'BARANGAY_OFFICIAL' && profile.role !== 'LGU_ADMIN') {
+    throw new Error('Only barangay officials or LGU admins can perform this action.');
+  }
+
+  return profile;
+}
+
 function feedReportFromDoc(id: string, data: any): FeedReport {
   return {
     id,
@@ -318,6 +342,7 @@ export function watchReports(
                 data.barangayId ??
                 "No barangay assigned.",
             ),
+            barangayId: typeof data.barangayId === "string" ? data.barangayId : null,
             description: String(
               data.description ?? data.details ?? "No description provided.",
             ),
@@ -344,14 +369,28 @@ export async function updateReportStatus(
   id: string,
   status: "Pending" | "Verified" | "Rejected" | "Resolved",
 ) {
+  const official = await requireOfficialProfile();
   const reportRef = doc(db, "reports", id);
   const reportSnapshot = await getDoc(reportRef);
   const reportData = reportSnapshot.exists() ? reportSnapshot.data() : null;
+  const reportBarangayId =
+    typeof reportData?.barangayId === "string" ? reportData.barangayId : null;
+
+  if (
+    official.role === "BARANGAY_OFFICIAL" &&
+    official.barangayId &&
+    reportBarangayId &&
+    reportBarangayId !== official.barangayId
+  ) {
+    throw new Error("This report belongs to another barangay.");
+  }
 
   await updateDoc(reportRef, {
     status,
     verification: status,
     verifiedAt: status === "Verified" ? serverTimestamp() : null,
+    verifiedBy: status === "Verified" ? official.id : null,
+    verifiedByName: status === "Verified" ? official.name : null,
     updatedAt: serverTimestamp(),
   });
 
@@ -370,6 +409,7 @@ export async function updateReportStatus(
 
 export async function submitFloodReport(input: FloodReportInput) {
   const user = auth.currentUser;
+  const reporterProfile = user ? await currentUserProfile().catch(() => null) : null;
   const photoUrl = await uploadReportPhoto(input.photoUri);
   const mapPoint = reportCoordinates(input.location, input.description);
 
@@ -382,7 +422,9 @@ export async function submitFloodReport(input: FloodReportInput) {
     status: "Pending",
     verification: "Pending",
     reporterId: user?.uid ?? null,
-    reporterName: user?.displayName ?? user?.email ?? "Resident",
+    reporterName:
+      reporterProfile?.name ?? user?.displayName ?? user?.email ?? "Resident",
+    barangayId: reporterProfile?.barangayId ?? null,
     photoUrl,
     latitude: mapPoint.latitude,
     longitude: mapPoint.longitude,
@@ -392,7 +434,7 @@ export async function submitFloodReport(input: FloodReportInput) {
 }
 
 export async function submitOfficialFloodReport(input: FloodReportInput) {
-  const user = auth.currentUser;
+  const official = await requireOfficialProfile();
   const photoUrl = await uploadReportPhoto(input.photoUri);
   const mapPoint = reportCoordinates(input.location, input.description);
 
@@ -405,10 +447,12 @@ export async function submitOfficialFloodReport(input: FloodReportInput) {
     status: "Verified",
     verification: "Verified",
     submittedByOfficial: true,
-    reporterId: user?.uid ?? null,
-    reporterName: user?.displayName ?? user?.email ?? "Barangay Official",
-    createdByRole: "BARANGAY_OFFICIAL",
-    verifiedBy: user?.uid ?? null,
+    reporterId: official.id,
+    reporterName: official.name,
+    createdByRole: official.role,
+    barangayId: official.barangayId,
+    verifiedBy: official.id,
+    verifiedByName: official.name,
     photoUrl,
     latitude: mapPoint.latitude,
     longitude: mapPoint.longitude,
@@ -420,6 +464,7 @@ export async function submitOfficialFloodReport(input: FloodReportInput) {
 
 export async function submitRoadReport(input: RoadReportInput) {
   const user = auth.currentUser;
+  const reporterProfile = user ? await currentUserProfile().catch(() => null) : null;
   const photoUrl = await uploadReportPhoto(input.photoUri);
   const mapPoint = reportCoordinates(
     input.location,
@@ -451,6 +496,7 @@ export async function submitRoadReport(input: RoadReportInput) {
     source: "resident_report",
     verification: "Pending",
     reporterId: user?.uid ?? null,
+    barangayId: reporterProfile?.barangayId ?? null,
     photoUrl,
     latitude: mapPoint.latitude,
     longitude: mapPoint.longitude,
@@ -474,7 +520,9 @@ export async function submitRoadReport(input: RoadReportInput) {
     matchedRoadId: matchedRoad?.id ?? null,
     matchSource: matchedRoad?.matchSource ?? "unmatched",
     reporterId: user?.uid ?? null,
-    reporterName: user?.displayName ?? user?.email ?? "Resident",
+    reporterName:
+      reporterProfile?.name ?? user?.displayName ?? user?.email ?? "Resident",
+    barangayId: reporterProfile?.barangayId ?? null,
     photoUrl,
     latitude: mapPoint.latitude,
     longitude: mapPoint.longitude,
@@ -485,7 +533,7 @@ export async function submitRoadReport(input: RoadReportInput) {
 }
 
 export async function submitOfficialRoadReport(input: RoadReportInput) {
-  const user = auth.currentUser;
+  const official = await requireOfficialProfile();
   const photoUrl = await uploadReportPhoto(input.photoUri);
   const mapPoint = reportCoordinates(
     input.location,
@@ -493,11 +541,12 @@ export async function submitOfficialRoadReport(input: RoadReportInput) {
     input.latitude,
     input.longitude,
   );
-  const matchedRoad = matchBalagtasRoad({
+  const matchedRoad = matchRoadForReport({
     latitude: mapPoint.latitude,
     longitude: mapPoint.longitude,
     location: input.location,
     description: input.description,
+    selectedRoadId: input.selectedRoadId,
   });
   const roadName = matchedRoad?.name ?? input.location;
 
@@ -515,9 +564,10 @@ export async function submitOfficialRoadReport(input: RoadReportInput) {
     source: "official_report",
     verification: "Verified",
     reportStatus: "Verified",
-    reporterId: user?.uid ?? null,
+    reporterId: official.id,
     submittedByOfficial: true,
-    createdByRole: "BARANGAY_OFFICIAL",
+    createdByRole: official.role,
+    barangayId: official.barangayId,
     photoUrl,
     latitude: mapPoint.latitude,
     longitude: mapPoint.longitude,
@@ -541,10 +591,12 @@ export async function submitOfficialRoadReport(input: RoadReportInput) {
     roadName,
     matchedRoadId: matchedRoad?.id ?? null,
     matchSource: matchedRoad?.matchSource ?? "unmatched",
-    reporterId: user?.uid ?? null,
-    reporterName: user?.displayName ?? user?.email ?? "Barangay Official",
-    createdByRole: "BARANGAY_OFFICIAL",
-    verifiedBy: user?.uid ?? null,
+    reporterId: official.id,
+    reporterName: official.name,
+    createdByRole: official.role,
+    barangayId: official.barangayId,
+    verifiedBy: official.id,
+    verifiedByName: official.name,
     photoUrl,
     latitude: mapPoint.latitude,
     longitude: mapPoint.longitude,

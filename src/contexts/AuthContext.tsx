@@ -1,6 +1,6 @@
 import { createContext, ReactNode, useContext, useEffect, useMemo, useState } from 'react';
 
-import { loginResident, loginWithEmail, logout, registerResident, setAuthToken, updateUserProfile, watchCurrentAuthUser, type User } from '@/services/api';
+import { loginOfficial, loginResident, logout, registerResident, setAuthToken, updateUserProfile, watchCurrentAuthUser, type User } from '@/services/api';
 
 type AuthContextValue = {
   user: User | null;
@@ -48,7 +48,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       applyAuth(result.user, result.token);
     },
     signInOfficial: async (email, password) => {
-      const result = await loginWithEmail(email, password);
+      const result = await loginOfficial(email, password);
       applyAuth(result.user, result.token);
     },
     signUpResident: async (input) => {
