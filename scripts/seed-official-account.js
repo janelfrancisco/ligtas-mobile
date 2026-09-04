@@ -68,9 +68,9 @@ async function writeProfileWithClient(user, account) {
   }, { merge: true });
 }
 
-function firestoreValue(value) {
+function dataValue(value) {
   if (value === null || value === undefined) return { nullValue: null };
-  if (Array.isArray(value)) return { arrayValue: { values: value.map(firestoreValue) } };
+  if (Array.isArray(value)) return { arrayValue: { values: value.map(dataValue) } };
   if (value instanceof Date) return { timestampValue: value.toISOString() };
   if (typeof value === 'boolean') return { booleanValue: value };
   if (typeof value === 'number') return Number.isInteger(value) ? { integerValue: String(value) } : { doubleValue: value };
@@ -115,13 +115,13 @@ async function writeProfileWithFirebaseCli(user, account) {
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      fields: Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, firestoreValue(value)])),
+      fields: Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, dataValue(value)])),
     }),
   });
 
   if (!response.ok) {
     const detail = await response.text();
-    throw new Error(`Firestore REST write failed for ${account.email}: ${response.status} ${detail}`);
+    throw new Error(`Profile write failed for ${account.email}: ${response.status} ${detail}`);
   }
 }
 
@@ -131,7 +131,7 @@ async function writeProfile(user, account) {
     return;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    console.log(`Client profile write blocked for ${account.email}; using Firebase CLI project access. (${message})`);
+    console.log(`Profile write blocked for ${account.email}; using project access. (${message})`);
   }
 
   await writeProfileWithFirebaseCli(user, account);

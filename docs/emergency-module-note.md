@@ -17,11 +17,11 @@ Emergency mode should help a resident act quickly during an active flood or dang
 3. Let the resident open the nearest evacuation center and navigate to it.
 4. Let the resident call emergency contacts with one tap.
 5. Keep prepared/safety reminders available, but do not let them crowd the emergency screen.
-6. If Firebase has no emergency data yet, show a calm empty state instead of fake emergency information.
+6. If no emergency data has been saved yet, show a calm empty state instead of fake emergency information.
 
 ## Emergency Alerts
 
-Emergency alerts should come from the Firestore `alerts` collection.
+Emergency alerts should come from the saved `alerts` data.
 
 Expected behavior:
 - Show alerts marked as critical, severe, emergency, evacuation, or active flood warning.
@@ -50,7 +50,7 @@ longitude
 
 ## Evacuation Centers
 
-Evacuation centers should come from the Firestore `evacuationCenters` collection.
+Evacuation centers should come from the saved `evacuationCenters` data.
 
 Expected behavior:
 - Show available centers on the emergency evacuation screen.
@@ -77,7 +77,7 @@ updatedAt
 
 ## Hotlines
 
-Emergency hotlines should eventually move from hardcoded app data to Firestore.
+Emergency hotlines should eventually move from hardcoded app data to saved editable data.
 
 Expected behavior:
 - Show MDRRMO, barangay, police, fire, ambulance, and Red Cross contacts.
@@ -104,7 +104,7 @@ updatedAt
 
 ## Official/LGU Responsibilities
 
-Barangay officials and LGU/MDRRMO users should be able to support Emergency mode by managing the backend data:
+Barangay officials and LGU/MDRRMO users should be able to support Emergency mode by managing saved app data:
 
 1. Publish emergency alerts.
 2. Update evacuation center status and capacity.
@@ -113,9 +113,9 @@ Barangay officials and LGU/MDRRMO users should be able to support Emergency mode
 5. Maintain emergency contact numbers.
 6. Monitor which households have checked in.
 
-## Backend Work Still Needed
+## Data Work Still Needed
 
-1. Create Firebase-backed emergency contacts instead of the current hardcoded hotline list.
+1. Create editable emergency contacts instead of the current hardcoded hotline list.
 2. Add official alert publishing so draft alerts can become visible resident emergency alerts.
 3. Add evacuation center capacity updates from the official side.
 4. Connect emergency alerts to barangay filtering so residents see the most relevant warnings first.
@@ -123,4 +123,4 @@ Barangay officials and LGU/MDRRMO users should be able to support Emergency mode
 
 ## Important Rule
 
-Emergency screens must use real Firebase data. If data is missing, show an empty state or setup message. Do not invent active emergencies, fake flood warnings, or fake evacuation capacity during production use.
+Emergency screens must use real saved data. If data is missing, show an empty state or setup message. Do not invent active emergencies, fake flood warnings, or fake evacuation capacity during production use.

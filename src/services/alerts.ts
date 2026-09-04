@@ -37,7 +37,7 @@ function isPublishedAlert(data: any) {
   return !raw.includes('draft') && !raw.includes('resolved') && !raw.includes('closed');
 }
 
-export type FirestoreAlertDetails = {
+export type SavedAlertDetails = {
   id: string;
   severity: AlertCardData['category'];
   title: string;
@@ -49,7 +49,7 @@ export type FirestoreAlertDetails = {
   status: AlertStatus;
 };
 
-function alertDetailsFromDoc(id: string, data: any): FirestoreAlertDetails {
+function alertDetailsFromDoc(id: string, data: any): SavedAlertDetails {
   const scope = data.locationScope;
   const affectedAreas = Array.isArray(data.affectedAreas)
     ? data.affectedAreas.map(String)

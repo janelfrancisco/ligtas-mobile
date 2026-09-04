@@ -42,7 +42,7 @@ export function emailFromResidentPhone(phone: string) {
   return residentEmailFromPhone(phone);
 }
 
-function roleFromFirestore(value: unknown): UserRole {
+function roleFromData(value: unknown): UserRole {
   if (value === 'BARANGAY_OFFICIAL' || value === 'barangayOfficial') return 'BARANGAY_OFFICIAL';
   if (value === 'LGU_ADMIN' || value === 'lguAdmin' || value === 'mdrrmo') return 'LGU_ADMIN';
   return 'RESIDENT';
@@ -69,7 +69,7 @@ async function userFromAuth(uid: string, email: string | null): Promise<User> {
     name: String(data.name ?? data.displayName ?? email?.split('@')[0] ?? 'User'),
     email: String(data.email ?? email ?? ''),
     phone: typeof data.phone === 'string' ? data.phone : null,
-    role: roleFromFirestore(data.role),
+    role: roleFromData(data.role),
     barangayId: typeof data.barangayId === 'string' ? data.barangayId : null,
     householdId: typeof data.householdId === 'string' ? data.householdId : null,
     address: typeof data.address === 'string' ? data.address : null,
