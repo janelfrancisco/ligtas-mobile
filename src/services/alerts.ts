@@ -32,6 +32,11 @@ function alertStatus(data: any): AlertStatus {
   return 'Active';
 }
 
+function isPublishedAlert(data: any) {
+  const raw = String(data.status ?? '').toLowerCase();
+  return !raw.includes('draft') && !raw.includes('resolved') && !raw.includes('closed');
+}
+
 export type FirestoreAlertDetails = {
   id: string;
   severity: AlertCardData['category'];
@@ -68,6 +73,7 @@ function alertDetailsFromDoc(id: string, data: any): FirestoreAlertDetails {
 export async function getAlertDetails(id: string) {
   const snapshot = await getDoc(doc(db, 'alerts', id));
   if (!snapshot.exists()) return null;
+  if (!isPublishedAlert(snapshot.data())) return null;
   return alertDetailsFromDoc(snapshot.id, snapshot.data());
 }
 
@@ -75,7 +81,7 @@ export function watchAlerts(onChange: (alerts: AlertCardData[]) => void, onError
   const alertsQuery = query(collection(db, 'alerts'), orderBy('createdAt', 'desc'));
   return onSnapshot(
     alertsQuery,
-    (snapshot) => onChange(snapshot.docs.map((item) => {
+    (snapshot) => onChange(snapshot.docs.filter((item) => isPublishedAlert(item.data())).map((item) => {
       const data = item.data();
       return {
         id: item.id,

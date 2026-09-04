@@ -10,7 +10,7 @@ const sections = [
   ['How Information Is Used', 'Information is used to provide the app experience, support resident updates, and help improve LigTAS.'],
   ['Location Information', 'Location information is only used when you choose to provide it for relevant app features or reports.'],
   ['Reported Photos and Information', 'Photos and details attached to reports may be reviewed to help understand the reported flood or road condition.'],
-  ['Data Security', 'This project is currently a front-end prototype. Backend storage and security controls are not part of this version.'],
+  ['Data Security', 'This project protects account access and saved information according to each user role.'],
   ['User Rights', 'You can review and update the information shown in your profile and choose which local notification preferences are enabled.'],
 ] as const;
 

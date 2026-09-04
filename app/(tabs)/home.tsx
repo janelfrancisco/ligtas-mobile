@@ -66,7 +66,7 @@ export default function HomeTabScreen() {
 
           <View style={styles.bannerCopy}>
             <Text style={styles.bannerTitle}>{latestAlert?.title ?? 'No Active Alert'}</Text>
-            <Text style={styles.bannerSubtitle}>{latestAlert?.description ?? 'Latest advisories from Firestore will appear here.'}</Text>
+            <Text style={styles.bannerSubtitle}>{latestAlert?.description ?? 'Latest advisories will appear here.'}</Text>
             <Text style={styles.bannerMeta}>{latestAlert?.meta ?? 'Waiting for database updates'}</Text>
           </View>
         </View>
@@ -81,7 +81,7 @@ export default function HomeTabScreen() {
 
       {alerts.length === 0 ? (
         <BaseCard style={styles.alertItem} backgroundColor={colors.surface.default}>
-          <Text style={styles.alertDescription}>No alerts found in Firestore yet.</Text>
+          <Text style={styles.alertDescription}>No alerts found yet.</Text>
         </BaseCard>
       ) : alerts.map((alert) => (
         <BaseCard key={alert.id} style={[styles.alertItem, { backgroundColor: alert.accent }]} backgroundColor={alert.accent}>

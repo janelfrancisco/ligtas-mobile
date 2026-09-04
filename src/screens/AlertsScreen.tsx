@@ -86,7 +86,7 @@ export function AlertsScreen() {
         {isLoading ? (
           <EmptyState title="Loading alerts" description="Checking the latest LGU advisories." style={styles.emptyState} />
         ) : hasError ? (
-          <EmptyState title="Unable to load alerts" description="Check Firebase config and Firestore rules." style={styles.emptyState} />
+          <EmptyState title="Unable to load alerts" description="Check your connection and account access." style={styles.emptyState} />
         ) : filteredAlerts.length > 0 ? (
           filteredAlerts.map((alert) => <AlertCard key={alert.id} {...alert} onPress={handleAlertPress} />)
         ) : (

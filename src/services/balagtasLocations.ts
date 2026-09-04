@@ -764,7 +764,7 @@ export function matchBalagtasRoad(options: {
 }
 
 // ---- Utility functions (galing sa naunang session) ----
-// Kapaki-pakinabang kung sakaling may road pa na naka-save sa Firestore na
+// Kapaki-pakinabang kung sakaling may road pa na naka-save na
 // mayroong "teleport jump" (halimbawa mula sa napakalumang test report) —
 // pinaghihiwalay nito ang path sa mga tuloy-tuloy na segment kapag may
 // biglaang malayong lundag sa pagitan ng dalawang magkasunod na punto, para

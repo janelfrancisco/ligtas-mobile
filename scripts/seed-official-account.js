@@ -1,3 +1,5 @@
+const { execFileSync } = require('child_process');
+
 const { initializeApp } = require('firebase/app');
 const {
   createUserWithEmailAndPassword,
@@ -16,47 +18,136 @@ const firebaseConfig = {
   appId: process.env.EXPO_PUBLIC_FIREBASE_APP_ID || '1:778494737546:web:7f818c3b97617a48d60173',
 };
 
-const SAMPLE_OFFICIAL = {
-  email: 'official@ligtas.local',
-  password: 'Official123!',
-  name: 'Sample Barangay Official',
-  phone: '+639171234567',
-  barangayId: 'barangay_borol_1st',
-  role: 'BARANGAY_OFFICIAL',
-};
+const sampleAccounts = [
+  {
+    email: 'official@ligtas.local',
+    password: 'Official123!',
+    name: 'Sample Barangay Official',
+    phone: '+639171234567',
+    barangayId: 'barangay_borol_1st',
+    role: 'BARANGAY_OFFICIAL',
+  },
+  {
+    email: 'lgu@ligtas.local',
+    password: 'LguAdmin123!',
+    name: 'Sample LGU/MDRRMO Admin',
+    phone: '+639171234568',
+    barangayId: null,
+    role: 'LGU_ADMIN',
+  },
+];
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 
-async function main() {
-  let credential;
-
+async function authUserFor(account) {
   try {
-    credential = await createUserWithEmailAndPassword(auth, SAMPLE_OFFICIAL.email, SAMPLE_OFFICIAL.password);
-    console.log('Created Firebase Auth user.');
+    const credential = await createUserWithEmailAndPassword(auth, account.email, account.password);
+    console.log(`Created Firebase Auth user: ${account.email}`);
+    return credential.user;
   } catch (error) {
     if (error?.code !== 'auth/email-already-in-use') throw error;
-    credential = await signInWithEmailAndPassword(auth, SAMPLE_OFFICIAL.email, SAMPLE_OFFICIAL.password);
-    console.log('Sample official already exists; signed in to refresh Firestore profile.');
+    const credential = await signInWithEmailAndPassword(auth, account.email, account.password);
+    console.log(`Auth user already exists: ${account.email}`);
+    return credential.user;
   }
+}
 
-  await updateProfile(credential.user, { displayName: SAMPLE_OFFICIAL.name });
-  await setDoc(doc(db, 'users', credential.user.uid), {
-    name: SAMPLE_OFFICIAL.name,
-    displayName: SAMPLE_OFFICIAL.name,
-    email: SAMPLE_OFFICIAL.email,
-    phone: SAMPLE_OFFICIAL.phone,
-    role: SAMPLE_OFFICIAL.role,
-    barangayId: SAMPLE_OFFICIAL.barangayId,
+async function writeProfileWithClient(user, account) {
+  await setDoc(doc(db, 'users', user.uid), {
+    name: account.name,
+    displayName: account.name,
+    email: account.email,
+    phone: account.phone,
+    role: account.role,
+    barangayId: account.barangayId,
     householdId: null,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   }, { merge: true });
+}
 
-  console.log('Sample official account is ready:');
-  console.log(`Email: ${SAMPLE_OFFICIAL.email}`);
-  console.log(`Password: ${SAMPLE_OFFICIAL.password}`);
+function firestoreValue(value) {
+  if (value === null || value === undefined) return { nullValue: null };
+  if (Array.isArray(value)) return { arrayValue: { values: value.map(firestoreValue) } };
+  if (value instanceof Date) return { timestampValue: value.toISOString() };
+  if (typeof value === 'boolean') return { booleanValue: value };
+  if (typeof value === 'number') return Number.isInteger(value) ? { integerValue: String(value) } : { doubleValue: value };
+  return { stringValue: String(value) };
+}
+
+function cliAccessToken() {
+  const command = process.platform === 'win32' ? 'cmd.exe' : 'npx';
+  const args = process.platform === 'win32'
+    ? ['/c', 'npx', 'firebase-tools', 'login:list', '--json']
+    : ['firebase-tools', 'login:list', '--json'];
+  const output = execFileSync(command, args, {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  const parsed = JSON.parse(output);
+  return parsed.result?.[0]?.tokens?.access_token;
+}
+
+async function writeProfileWithFirebaseCli(user, account) {
+  const token = cliAccessToken();
+  if (!token) throw new Error('Firebase CLI access token was not found. Run firebase login first.');
+
+  const now = new Date();
+  const url = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/users/${user.uid}`;
+  const fields = {
+    name: account.name,
+    displayName: account.name,
+    email: account.email,
+    phone: account.phone,
+    role: account.role,
+    barangayId: account.barangayId,
+    householdId: null,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  const response = await fetch(url, {
+    method: 'PATCH',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      fields: Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, firestoreValue(value)])),
+    }),
+  });
+
+  if (!response.ok) {
+    const detail = await response.text();
+    throw new Error(`Firestore REST write failed for ${account.email}: ${response.status} ${detail}`);
+  }
+}
+
+async function writeProfile(user, account) {
+  try {
+    await writeProfileWithClient(user, account);
+    return;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.log(`Client profile write blocked for ${account.email}; using Firebase CLI project access. (${message})`);
+  }
+
+  await writeProfileWithFirebaseCli(user, account);
+}
+
+async function main() {
+  for (const account of sampleAccounts) {
+    const user = await authUserFor(account);
+    await updateProfile(user, { displayName: account.name });
+    await writeProfile(user, account);
+  }
+
+  console.log('\nSample official accounts are ready:');
+  for (const account of sampleAccounts) {
+    console.log(`${account.role}: ${account.email} / ${account.password}`);
+  }
 }
 
 main().then(() => process.exit(0)).catch((error) => {

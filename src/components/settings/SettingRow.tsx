@@ -11,8 +11,8 @@ export function SettingLinkRow({ icon, label, description, onPress }: BaseProps 
   return <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.row, pressed && styles.pressed]}><SettingCopy icon={icon} label={label} description={description} /><Ionicons name="chevron-forward" size={20} color={colors.text.disabled} /></Pressable>;
 }
 
-export function ToggleSettingRow({ icon, label, value, onValueChange }: BaseProps & { value: boolean; onValueChange: (value: boolean) => void }) {
-  return <View style={styles.row}><SettingCopy icon={icon} label={label} /><Switch value={value} onValueChange={onValueChange} trackColor={{ false: colors.border.muted, true: '#93C5FD' }} thumbColor={value ? colors.primary : colors.background.default} accessibilityLabel={label} /></View>;
+export function ToggleSettingRow({ icon, label, description, value, onValueChange }: BaseProps & { value: boolean; onValueChange: (value: boolean) => void }) {
+  return <View style={styles.row}><SettingCopy icon={icon} label={label} description={description} /><Switch value={value} onValueChange={onValueChange} trackColor={{ false: colors.border.muted, true: '#93C5FD' }} thumbColor={value ? colors.primary : colors.background.default} accessibilityLabel={label} /></View>;
 }
 
 function SettingCopy({ icon, label, description }: BaseProps) {

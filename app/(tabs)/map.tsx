@@ -6,7 +6,6 @@ import MapView, {
   Marker,
   Polygon,
   Polyline,
-  UrlTile,
   type LatLng,
 } from "react-native-maps";
 
@@ -171,15 +170,15 @@ export default function MapTabScreen() {
         ));
   const emptyText =
     selectedTab === "evacuation-centers"
-      ? "No evacuation centers found in Firestore."
-      : "No road conditions found in Firestore.";
+      ? "No evacuation centers found yet."
+      : "No road updates found yet.";
 
   return (
     <View style={styles.screen}>
       <AppHeader />
       <View
         style={styles.map}
-        accessibilityLabel="Live Balagtas map from Firestore records"
+        accessibilityLabel="Live Balagtas map"
       >
         <MapView
           style={StyleSheet.absoluteFill}
@@ -216,14 +215,6 @@ export default function MapTabScreen() {
           showsUserLocation={false}
           showsMyLocationButton
         >
-          {/* OpenStreetMap tiles — libre, walang kailangang API key, at ito
-              rin ang data source ng ating na-snap na road coordinates, kaya
-              tugma ang linya sa mapa. */}
-          <UrlTile
-            urlTemplate="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-            maximumZ={19}
-            flipY={false}
-          />
           {/* Mask: tinatakpan ang LAHAT maliban sa tunay na hugis ng
               Balagtas. Ang "coordinates" ay isang malaking parisukat na
               sumasakop sa Gitnang Bulacan, at ang "holes" ay ang eksaktong

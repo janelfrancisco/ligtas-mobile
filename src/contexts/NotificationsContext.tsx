@@ -1,6 +1,14 @@
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { collection, onSnapshot, type Timestamp, type Unsubscribe } from 'firebase/firestore';
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
-export type NotificationKind = 'evacuation' | 'report' | 'household' | 'system';
+import { useAuth } from '@/contexts/AuthContext';
+import { db } from '@/services/firebase';
+import { timestampText } from '@/services/firestoreMappers';
+import type { User } from '@/services/api';
+
+export type NotificationKind = 'alert' | 'evacuation' | 'report' | 'household' | 'system';
+export type NotificationPreference = 'Flood Alerts' | 'Evacuation Updates' | 'Report Updates' | 'Household Updates';
 
 export type AppNotification = {
   id: string;
@@ -10,33 +18,320 @@ export type AppNotification = {
   timestamp: string;
   group: 'Today' | 'Earlier';
   read: boolean;
+  targetId?: string;
+  sortAt?: number;
 };
-
-const initialNotifications: AppNotification[] = [
-  { id: 'evacuation-san-roque', kind: 'evacuation', title: 'Evacuation Update', message: 'Evacuation order issued for Barangay San Roque.', timestamp: '10:30 AM', group: 'Today', read: false },
-  { id: 'report-verified', kind: 'report', title: 'Report Update', message: 'Your flood report has been verified.', timestamp: '9:42 AM', group: 'Today', read: false },
-  { id: 'household-registered', kind: 'household', title: 'Household Update', message: 'Your household registration was successful.', timestamp: 'Yesterday', group: 'Earlier', read: true },
-  { id: 'account-updated', kind: 'system', title: 'System Update', message: 'Your account information was updated.', timestamp: 'Aug 7', group: 'Earlier', read: false },
-];
 
 type NotificationsContextValue = {
   notifications: AppNotification[];
   unreadCount: number;
+  preferences: Record<NotificationPreference, boolean>;
+  setPreference: (preference: NotificationPreference, value: boolean) => void;
   markAsRead: (id: string) => void;
   markAllAsRead: () => void;
 };
 
 const NotificationsContext = createContext<NotificationsContextValue | undefined>(undefined);
+const defaultPreferences: Record<NotificationPreference, boolean> = {
+  'Flood Alerts': true,
+  'Evacuation Updates': true,
+  'Report Updates': true,
+  'Household Updates': true,
+};
+
+function readStorageKey(userId?: string | null) {
+  return `ligtas:read-notifications:${userId ?? 'guest'}`;
+}
+
+function preferenceStorageKey(userId?: string | null) {
+  return `ligtas:notification-preferences:${userId ?? 'guest'}`;
+}
+
+function toDate(value: unknown) {
+  if (value && typeof value === 'object' && 'toDate' in value) {
+    return (value as Timestamp).toDate();
+  }
+
+  if (typeof value === 'string' || typeof value === 'number' || value instanceof Date) {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? null : date;
+  }
+
+  return null;
+}
+
+function groupForDate(value: unknown): AppNotification['group'] {
+  const date = toDate(value);
+  if (!date) return 'Earlier';
+
+  const today = new Date();
+  return date.getFullYear() === today.getFullYear()
+    && date.getMonth() === today.getMonth()
+    && date.getDate() === today.getDate()
+    ? 'Today'
+    : 'Earlier';
+}
+
+function sortDate(value: unknown) {
+  return toDate(value)?.getTime() ?? 0;
+}
+
+function isPublishedAlert(data: any) {
+  const status = String(data.status ?? '').toLowerCase();
+  return !status.includes('draft') && !status.includes('resolved') && !status.includes('closed');
+}
+
+function alertKind(data: any): NotificationKind {
+  const text = `${data.alertType ?? ''} ${data.type ?? ''} ${data.title ?? ''}`.toLowerCase();
+  return text.includes('evac') ? 'evacuation' : 'alert';
+}
+
+function normalizeBarangay(value?: string | null) {
+  return String(value ?? '')
+    .toLowerCase()
+    .replace(/^barangay[_\s-]*/, '')
+    .replace(/[_\s-]+/g, '')
+    .replace(/1st/g, 'first')
+    .replace(/2nd/g, 'second');
+}
+
+function alertBarangayValues(data: any) {
+  const scope = data.locationScope;
+  const values = [
+    data.barangayId,
+    data.barangay,
+    data.barangayName,
+    ...(Array.isArray(data.barangayIds) ? data.barangayIds : []),
+    ...(Array.isArray(data.affectedAreas) ? data.affectedAreas : []),
+    ...(Array.isArray(scope?.barangayIds) ? scope.barangayIds : []),
+  ];
+
+  return values.map((value) => normalizeBarangay(String(value ?? ''))).filter(Boolean);
+}
+
+function isAlertRelevantToUser(data: any, user: User | null) {
+  if (!user) return false;
+  if (user.role === 'LGU_ADMIN') return true;
+
+  const scopedBarangays = alertBarangayValues(data);
+  if (!scopedBarangays.length) return true;
+
+  const userBarangay = normalizeBarangay(user.barangayId);
+  if (!userBarangay) return user.role === 'BARANGAY_OFFICIAL';
+
+  return scopedBarangays.includes(userBarangay);
+}
+
+function alertTitle(data: any) {
+  return String(data.title ?? data.alertType ?? 'New safety alert');
+}
+
+function alertMessage(data: any) {
+  const title = alertTitle(data);
+  const message = String(data.message ?? data.description ?? '');
+  return !message || message === title ? 'New LGU advisory posted.' : message;
+}
+
+function notificationFromAlert(id: string, data: any, readIds: string[], user: User | null): AppNotification | null {
+  if (!isPublishedAlert(data)) return null;
+  if (!isAlertRelevantToUser(data, user)) return null;
+
+  const createdAt = data.publishedAt ?? data.createdAt ?? data.updatedAt;
+  const notificationId = `alert:${id}`;
+  const kind = alertKind(data);
+
+  return {
+    id: notificationId,
+    kind,
+    title: alertTitle(data),
+    message: alertMessage(data),
+    timestamp: timestampText(createdAt, 'Recently'),
+    group: groupForDate(createdAt),
+    read: readIds.includes(notificationId),
+    targetId: id,
+    sortAt: sortDate(createdAt),
+  };
+}
+
+function datedNotification(notification: AppNotification, dateSource: unknown) {
+  return { notification, dateValue: sortDate(dateSource) };
+}
+
+function normalizeStatus(value: unknown) {
+  return String(value ?? '').toLowerCase();
+}
+
+function isOwnReport(data: any, userId?: string | null) {
+  if (!userId) return false;
+  return data.reporterId === userId || data.createdBy === userId || data.userId === userId;
+}
+
+function notificationFromReport(id: string, data: any, readIds: string[], userId?: string | null): AppNotification | null {
+  if (!isOwnReport(data, userId)) return null;
+
+  const status = normalizeStatus(data.verification ?? data.status);
+  if (!status.includes('verified') && !status.includes('rejected') && !status.includes('resolved')) return null;
+
+  const updatedAt = data.verifiedAt ?? data.updatedAt ?? data.createdAt;
+  const displayStatus = status.includes('reject') ? 'rejected' : status.includes('resolve') ? 'resolved' : 'verified';
+  const notificationId = `report:${id}:${displayStatus}`;
+
+  return {
+    id: notificationId,
+    kind: 'report',
+    title: 'Report Update',
+    message: `Your report at ${String(data.location ?? 'your selected location')} was ${displayStatus}.`,
+    timestamp: timestampText(updatedAt, 'Recently'),
+    group: groupForDate(updatedAt),
+    read: readIds.includes(notificationId),
+    targetId: id,
+    sortAt: sortDate(updatedAt),
+  };
+}
+
+function householdNotification(user: User | null, readIds: string[]): AppNotification | null {
+  if (!user?.householdId) return null;
+  const id = `household:${user.householdId}`;
+
+  return {
+    id,
+    kind: 'household',
+    title: 'Household Linked',
+    message: `Household ${user.householdId} is connected to your profile.`,
+    timestamp: 'Recently',
+    group: 'Earlier',
+    read: readIds.includes(id),
+    targetId: user.householdId,
+    sortAt: 0,
+  };
+}
+
+function isEnabledByPreference(notification: AppNotification, preferences: Record<NotificationPreference, boolean>) {
+  if (notification.kind === 'alert') return preferences['Flood Alerts'];
+  if (notification.kind === 'evacuation') return preferences['Evacuation Updates'];
+  if (notification.kind === 'report') return preferences['Report Updates'];
+  if (notification.kind === 'household') return preferences['Household Updates'];
+  return true;
+}
 
 export function NotificationsProvider({ children }: { children: ReactNode }) {
-  const [notifications, setNotifications] = useState(initialNotifications);
+  const { user, initializing } = useAuth();
+  const [readIds, setReadIds] = useState<string[]>([]);
+  const [preferences, setPreferences] = useState<Record<NotificationPreference, boolean>>(defaultPreferences);
+  const [alertNotifications, setAlertNotifications] = useState<AppNotification[]>([]);
+  const [reportNotifications, setReportNotifications] = useState<AppNotification[]>([]);
+
+  useEffect(() => {
+    let mounted = true;
+
+    AsyncStorage.getItem(readStorageKey(user?.id))
+      .then((value) => {
+        if (!mounted) return;
+        setReadIds(value ? JSON.parse(value) : []);
+      })
+      .catch(() => {
+        if (mounted) setReadIds([]);
+      });
+
+    return () => {
+      mounted = false;
+    };
+  }, [user?.id]);
+
+  useEffect(() => {
+    let mounted = true;
+
+    AsyncStorage.getItem(preferenceStorageKey(user?.id))
+      .then((value) => {
+        if (!mounted) return;
+        setPreferences(value ? { ...defaultPreferences, ...JSON.parse(value) } : defaultPreferences);
+      })
+      .catch(() => {
+        if (mounted) setPreferences(defaultPreferences);
+      });
+
+    return () => {
+      mounted = false;
+    };
+  }, [user?.id]);
+
+  useEffect(() => {
+    if (initializing) return undefined;
+
+    const unsubscribes: Unsubscribe[] = [];
+
+    unsubscribes.push(onSnapshot(collection(db, 'alerts'), (snapshot) => {
+      const next = snapshot.docs
+        .map((item) => {
+          const data = item.data();
+          const notification = notificationFromAlert(item.id, data, readIds, user);
+          return notification ? datedNotification(notification, data.publishedAt ?? data.createdAt ?? data.updatedAt) : null;
+        })
+        .filter((item): item is { notification: AppNotification; dateValue: number } => Boolean(item))
+        .sort((a, b) => b.dateValue - a.dateValue)
+        .map((item) => item.notification);
+      setAlertNotifications(next);
+    }, (error) => {
+      console.error('Notification alerts sync failed:', error);
+      setAlertNotifications([]);
+    }));
+
+    if (user?.id) {
+      unsubscribes.push(onSnapshot(collection(db, 'reports'), (snapshot) => {
+        const next = snapshot.docs
+          .map((item) => {
+            const data = item.data();
+            const notification = notificationFromReport(item.id, data, readIds, user.id);
+            return notification ? datedNotification(notification, data.verifiedAt ?? data.updatedAt ?? data.createdAt) : null;
+          })
+          .filter((item): item is { notification: AppNotification; dateValue: number } => Boolean(item))
+          .sort((a, b) => b.dateValue - a.dateValue)
+          .map((item) => item.notification);
+        setReportNotifications(next);
+      }, (error) => {
+        console.error('Notification reports sync failed:', error);
+        setReportNotifications([]);
+      }));
+    } else {
+      setReportNotifications([]);
+    }
+
+    return () => unsubscribes.forEach((unsubscribe) => unsubscribe());
+  }, [initializing, readIds, user?.id]);
+
+  const notifications = useMemo(() => {
+    const household = householdNotification(user, readIds);
+    return [
+      ...alertNotifications,
+      ...reportNotifications,
+      ...(household ? [household] : []),
+    ].filter((notification) => isEnabledByPreference(notification, preferences))
+      .sort((a, b) => (b.sortAt ?? 0) - (a.sortAt ?? 0));
+  }, [alertNotifications, preferences, readIds, reportNotifications, user]);
+
+  const persistReadIds = (nextIds: string[]) => {
+    setReadIds(nextIds);
+    AsyncStorage.setItem(readStorageKey(user?.id), JSON.stringify(nextIds)).catch(() => undefined);
+  };
+
+  const persistPreferences = (nextPreferences: Record<NotificationPreference, boolean>) => {
+    setPreferences(nextPreferences);
+    AsyncStorage.setItem(preferenceStorageKey(user?.id), JSON.stringify(nextPreferences)).catch(() => undefined);
+  };
 
   const value = useMemo(() => ({
     notifications,
     unreadCount: notifications.filter((notification) => !notification.read).length,
-    markAsRead: (id: string) => setNotifications((current) => current.map((notification) => notification.id === id ? { ...notification, read: true } : notification)),
-    markAllAsRead: () => setNotifications((current) => current.map((notification) => ({ ...notification, read: true }))),
-  }), [notifications]);
+    preferences,
+    setPreference: (preference: NotificationPreference, enabled: boolean) => {
+      persistPreferences({ ...preferences, [preference]: enabled });
+    },
+    markAsRead: (id: string) => {
+      if (readIds.includes(id)) return;
+      persistReadIds([...readIds, id]);
+    },
+    markAllAsRead: () => persistReadIds(Array.from(new Set([...readIds, ...notifications.map((notification) => notification.id)]))),
+  }), [notifications, preferences, readIds, user?.id]);
 
   return <NotificationsContext.Provider value={value}>{children}</NotificationsContext.Provider>;
 }

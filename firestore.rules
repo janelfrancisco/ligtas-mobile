@@ -1,0 +1,98 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return signedIn() && request.auth.uid == userId;
+    }
+
+    function profile() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isBarangayOfficial() {
+      return signedIn() && profile().role == 'BARANGAY_OFFICIAL';
+    }
+
+    function isLguAdmin() {
+      return signedIn() && profile().role == 'LGU_ADMIN';
+    }
+
+    function isOfficial() {
+      return isBarangayOfficial() || isLguAdmin();
+    }
+
+    function isPublishedAlert() {
+      return !('status' in resource.data)
+        || resource.data.status in ['active', 'published', 'monitoring', 'Active', 'Published', 'Monitoring'];
+    }
+
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isOfficial();
+      allow create: if (isOwner(userId) && request.resource.data.role == 'RESIDENT') || isLguAdmin();
+      allow update: if (isOwner(userId) && request.resource.data.role == resource.data.role) || isLguAdmin();
+      allow delete: if isLguAdmin();
+    }
+
+    match /barangays/{barangayId} {
+      allow read: if true;
+      allow write: if isOfficial();
+    }
+
+    match /alerts/{alertId} {
+      allow read: if isOfficial() || isPublishedAlert();
+      allow create, update, delete: if isLguAdmin();
+    }
+
+    match /evacuationCenters/{centerId} {
+      allow read: if true;
+      allow write: if isOfficial();
+    }
+
+    match /roadConditions/{conditionId} {
+      allow read: if true;
+      allow create: if signedIn();
+      allow update, delete: if isOfficial();
+    }
+
+    match /reports/{reportId} {
+      allow read: if true;
+      allow create: if signedIn();
+      allow update: if isOfficial()
+        || (signedIn() && resource.data.reporterId == request.auth.uid);
+      allow delete: if isLguAdmin();
+    }
+
+    match /households/{householdId} {
+      allow read: if isOfficial()
+        || (signedIn() && resource.data.createdBy == request.auth.uid);
+      allow create: if signedIn();
+      allow update: if isOfficial()
+        || (signedIn() && resource.data.createdBy == request.auth.uid);
+      allow delete: if isLguAdmin();
+    }
+
+    match /evacuationRecords/{recordId} {
+      allow read, write: if isOfficial();
+    }
+
+    match /emergencyContacts/{contactId} {
+      allow read: if true;
+      allow write: if isOfficial();
+    }
+
+    match /reportTypes/{typeId} {
+      allow read: if true;
+      allow write: if isOfficial();
+    }
+
+    match /severities/{severityId} {
+      allow read: if true;
+      allow write: if isOfficial();
+    }
+  }
+}

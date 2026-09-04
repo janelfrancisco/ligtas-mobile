@@ -34,7 +34,7 @@ const severityStyles = {
 export function AlertDetailsScreen() {
   const { alertId } = useLocalSearchParams<{ alertId?: string }>();
   const [alert, setAlert] = useState<AlertDetails | null>(null);
-  const [loadingText, setLoadingText] = useState('Loading alert from Firestore...');
+  const [loadingText, setLoadingText] = useState('Loading alert...');
 
   useEffect(() => {
     let mounted = true;
@@ -47,10 +47,10 @@ export function AlertDetailsScreen() {
       .then((nextAlert) => {
         if (!mounted) return;
         setAlert(nextAlert);
-        if (!nextAlert) setLoadingText('Alert not found in Firestore.');
+        if (!nextAlert) setLoadingText('Alert not found.');
       })
       .catch(() => {
-        if (mounted) setLoadingText('Unable to load alert from Firestore.');
+        if (mounted) setLoadingText('Unable to load alert.');
       });
 
     return () => { mounted = false; };

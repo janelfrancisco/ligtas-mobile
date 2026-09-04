@@ -37,7 +37,7 @@ export default function OfficialEvacuation() {
         <Text style={styles.sectionTitle}>Evacuation Centers</Text>
         <View style={styles.list}>
           {centers.map((center) => <CenterCard key={center.id} center={center} />)}
-          {!centers.length ? <Empty text="No evacuation centers found in Firebase." /> : null}
+          {!centers.length ? <Empty text="No evacuation centers found." /> : null}
         </View>
 
         <Text style={styles.sectionTitle}>Recent Check-ins</Text>

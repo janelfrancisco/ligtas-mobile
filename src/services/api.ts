@@ -54,8 +54,9 @@ function friendlyAuthError(error: unknown) {
   if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
     return 'Invalid login details.';
   }
-  if (code === 'auth/network-request-failed') return 'Cannot connect to Firebase. Check your internet connection.';
-  return error instanceof Error ? error.message : 'Firebase request failed.';
+  if (code === 'auth/network-request-failed') return 'Cannot connect. Check your internet connection.';
+  if (code === 'permission-denied') return 'Your account does not have permission to do that.';
+  return error instanceof Error ? error.message : 'Request failed.';
 }
 
 async function userFromAuth(uid: string, email: string | null): Promise<User> {

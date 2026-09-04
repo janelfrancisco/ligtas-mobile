@@ -1,6 +1,7 @@
 import { createContext, ReactNode, useContext, useEffect, useMemo, useState } from 'react';
 import { addDoc, collection, onSnapshot, serverTimestamp, type Timestamp } from 'firebase/firestore';
 
+import { useAuth } from '@/contexts/AuthContext';
 import { auth, db } from '@/services/firebase';
 
 export type EvacuationCheckin = {
@@ -25,27 +26,38 @@ type Value = {
 const Context = createContext<Value | undefined>(undefined);
 
 export function EvacuationCheckinsProvider({ children }: { children: ReactNode }) {
+  const { initializing, user } = useAuth();
   const [checkins, setCheckins] = useState<EvacuationCheckin[]>([]);
 
-  useEffect(() => onSnapshot(collection(db, 'evacuationRecords'), (snapshot) => {
-    setCheckins(snapshot.docs.map((item) => {
-      const data = item.data();
-      return {
-        id: item.id,
-        householdId: String(data.householdId ?? ''),
-        householdName: typeof data.householdName === 'string' ? data.householdName : undefined,
-        evacuationCenterId: typeof data.evacuationCenterId === 'string' ? data.evacuationCenterId : undefined,
-        evacuationCenter: String(data.evacuationCenter ?? data.centerName ?? ''),
-        memberIds: Array.isArray(data.memberIds) ? data.memberIds.map(String) : [],
-        memberNames: Array.isArray(data.memberNames) ? data.memberNames.map(String) : undefined,
-        recordedAt: data.recordedAt ?? data.createdAt ?? null,
-        recordedBy: typeof data.recordedBy === 'string' ? data.recordedBy : null,
-      };
-    }));
-  }, (error) => {
-    console.error('Evacuation check-in sync failed:', error);
-    setCheckins([]);
-  }), []);
+  useEffect(() => {
+    if (initializing) return undefined;
+
+    const canReadCheckins = user?.role === 'BARANGAY_OFFICIAL' || user?.role === 'LGU_ADMIN';
+    if (!canReadCheckins) {
+      setCheckins([]);
+      return undefined;
+    }
+
+    return onSnapshot(collection(db, 'evacuationRecords'), (snapshot) => {
+      setCheckins(snapshot.docs.map((item) => {
+        const data = item.data();
+        return {
+          id: item.id,
+          householdId: String(data.householdId ?? ''),
+          householdName: typeof data.householdName === 'string' ? data.householdName : undefined,
+          evacuationCenterId: typeof data.evacuationCenterId === 'string' ? data.evacuationCenterId : undefined,
+          evacuationCenter: String(data.evacuationCenter ?? data.centerName ?? ''),
+          memberIds: Array.isArray(data.memberIds) ? data.memberIds.map(String) : [],
+          memberNames: Array.isArray(data.memberNames) ? data.memberNames.map(String) : undefined,
+          recordedAt: data.recordedAt ?? data.createdAt ?? null,
+          recordedBy: typeof data.recordedBy === 'string' ? data.recordedBy : null,
+        };
+      }));
+    }, (error) => {
+      console.error('Evacuation check-in sync failed:', error);
+      setCheckins([]);
+    });
+  }, [initializing, user?.role]);
 
   const hasCheckin = (householdId: string, evacuationCenter: string) => checkins.some((item) => (
     item.householdId === householdId && item.evacuationCenter === evacuationCenter

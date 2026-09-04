@@ -4,15 +4,14 @@ import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AppHeader } from '@/components/layout/AppHeader';
 import { ScreenContainer } from '@/components/layout/ScreenContainer';
-import { watchAlerts } from '@/services/alerts';
+import { watchEmergencyAlerts, type EmergencyAlert } from '@/services/emergency';
 import { colors, fontFamily, radius, spacing, typography } from '@/theme';
 
 export default function EmergencyAlerts() {
-  const [alerts, setAlerts] = useState<any[]>([]);
+  const [alerts, setAlerts] = useState<EmergencyAlert[]>([]);
+  const [error, setError] = useState('');
 
-  useEffect(() => watchAlerts((items) => {
-    setAlerts(items.filter((item) => item.category === 'Critical'));
-  }), []);
+  useEffect(() => watchEmergencyAlerts(setAlerts, () => setError('Unable to load emergency alerts.')), []);
 
   return (
     <ScreenContainer header={<AppHeader />} scrollable contentContainerStyle={styles.content} backgroundColor="#FFF">
@@ -25,11 +24,11 @@ export default function EmergencyAlerts() {
             <Text style={styles.cardTitle}>{alert.title}</Text>
             <Text style={styles.description}>{alert.description}</Text>
             <Text style={styles.meta}>{alert.source}  •  {alert.timestamp}</Text>
-            <Pressable onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(alert.title)}`)} style={styles.button}>
+            <Pressable onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(alert.locationQuery)}`)} style={styles.button}>
               <Text style={styles.buttonText}>Navigate Now</Text>
             </Pressable>
           </View>
-        )) : <Text style={styles.empty}>No critical alerts found in Firestore.</Text>}
+        )) : <Text style={styles.empty}>{error || 'No active emergency alerts found.'}</Text>}
       </View>
     </ScreenContainer>
   );

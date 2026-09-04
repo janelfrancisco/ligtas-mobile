@@ -45,7 +45,7 @@ export default function OfficialQrScan() {
     try {
       const record = await getHousehold(id);
       if (!record) {
-        setError('Household not found in Firebase.');
+        setError('Household not found.');
         return;
       }
 
@@ -119,7 +119,7 @@ export default function OfficialQrScan() {
                   <Ionicons name="chevron-forward" size={19} color={colors.text.secondary} />
                 </Pressable>
               ))}
-              {!centers.length ? <Notice text="No evacuation centers found in Firebase yet." /> : null}
+              {!centers.length ? <Notice text="No evacuation centers found yet." /> : null}
             </View>
           </>
         ) : null}
@@ -169,7 +169,7 @@ export default function OfficialQrScan() {
           <View style={styles.success}>
             <View style={styles.successIcon}><Ionicons name="checkmark" size={38} color="#15803D" /></View>
             <Text style={styles.successTitle}>Check-in recorded.</Text>
-            <Text style={styles.successText}>The evacuation record was saved to Firebase for LGU/barangay monitoring.</Text>
+            <Text style={styles.successText}>The evacuation record was saved for LGU/barangay monitoring.</Text>
             <PrimaryButton title="Scan another household" fullWidth onPress={resetLookup} style={styles.submit} />
           </View>
         ) : null}

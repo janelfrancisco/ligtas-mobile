@@ -32,10 +32,18 @@ type OfficialReportsContextValue = {
 const OfficialReportsContext = createContext<OfficialReportsContextValue | undefined>(undefined);
 
 export function OfficialReportsProvider({ children }: { children: ReactNode }) {
-  const { user } = useAuth();
+  const { initializing, user } = useAuth();
   const [reports, setReports] = useState<OfficialReport[]>([]);
 
   useEffect(() => {
+    if (initializing) return undefined;
+
+    const canReadOfficialReports = user?.role === 'BARANGAY_OFFICIAL' || user?.role === 'LGU_ADMIN';
+    if (!canReadOfficialReports) {
+      setReports([]);
+      return undefined;
+    }
+
     const unsubscribe = watchReports((items) => {
       setReports(items.map((report) => ({
         id: report.id,
@@ -51,9 +59,12 @@ export function OfficialReportsProvider({ children }: { children: ReactNode }) {
         submittedByOfficial: report.submittedByOfficial,
         verifiedAt: formatRelativeTime(report.verifiedAt ?? report.updatedAt),
       })));
+    }, () => {
+      console.error('Official reports sync failed: saved data rejected or failed the reports listener.');
+      setReports([]);
     });
     return unsubscribe;
-  }, []);
+  }, [initializing, user?.role]);
 
   const verifyReport = (id: string) => {
     setReports((current) => current.map((report) => report.id === id ? { ...report, status: 'Verified', verifiedAt: 'Just now' } : report));

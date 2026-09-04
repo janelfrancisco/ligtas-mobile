@@ -25,7 +25,7 @@ export default function RegisterScreen() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  useEffect(() => watchBarangays(setBarangays, () => setError('Unable to load barangays from Firestore.')), []);
+  useEffect(() => watchBarangays(setBarangays, () => setError('Unable to load barangays.')), []);
 
   const createAccount = async () => {
     if (loading) return;
@@ -67,7 +67,7 @@ export default function RegisterScreen() {
             <InputField label="Full Name" placeholder="e.g. Juan Dela Cruz" autoCapitalize="words" value={name} onChangeText={setName} />
             <InputField
               label="Barangay"
-              placeholder="Choose from Firestore barangays"
+              placeholder="Choose barangay"
               value={barangay}
               onChangeText={setBarangay}
               containerStyle={styles.inputFieldSpacing}

@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { NotificationBadge } from '@/components/notifications/NotificationBadge';
+import { useAuth } from '@/contexts/AuthContext';
 import { useNotifications } from '@/contexts/NotificationsContext';
 import { useEmergencyMode } from '@/contexts/EmergencyModeContext';
 import { colors, fontFamily, radius, typography } from '@/theme';
@@ -28,6 +29,7 @@ export function AppHeader({
 }: AppHeaderProps) {
   const insets = useSafeAreaInsets();
   const { unreadCount } = useNotifications();
+  const { signOut } = useAuth();
   const { active: emergencyActive, enterEmergencyMode, exitEmergencyMode } = useEmergencyMode();
   const [drawerVisible, setDrawerVisible] = useState(false);
   const navigateTo = (route: '/profile' | '/household' | '/settings' | '/about') => {
@@ -68,18 +70,45 @@ export function AppHeader({
       ) : (
         <View style={styles.placeholder} />
       )}
-      <NavigationDrawer visible={drawerVisible} onClose={() => setDrawerVisible(false)} onNavigate={navigateTo} />
+      <NavigationDrawer visible={drawerVisible} onClose={() => setDrawerVisible(false)} onNavigate={navigateTo} onLogout={signOut} />
     </View>
   );
 }
 
-function NavigationDrawer({ visible, onClose, onNavigate }: { visible: boolean; onClose: () => void; onNavigate: (route: '/profile' | '/household' | '/settings' | '/about') => void }) {
+function NavigationDrawer({
+  visible,
+  onClose,
+  onNavigate,
+  onLogout,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  onNavigate: (route: '/profile' | '/household' | '/settings' | '/about') => void;
+  onLogout: () => Promise<void>;
+}) {
   const items = [
     { label: 'Profile', icon: 'person-outline' as const, onPress: () => onNavigate('/profile') },
     { label: 'Household', icon: 'home-outline' as const, onPress: () => onNavigate('/household') },
     { label: 'Settings', icon: 'settings-outline' as const, onPress: () => onNavigate('/settings') },
     { label: 'About', icon: 'information-circle-outline' as const, onPress: () => onNavigate('/about') },
-    { label: 'Logout', icon: 'log-out-outline' as const, onPress: () => { onClose(); Alert.alert('Log Out?', 'Are you sure you want to log out?', [{ text: 'Cancel', style: 'cancel' }, { text: 'Log Out', style: 'destructive', onPress: () => router.replace('/') }]); } },
+    {
+      label: 'Logout',
+      icon: 'log-out-outline' as const,
+      onPress: () => {
+        onClose();
+        Alert.alert('Log Out?', 'Are you sure you want to log out?', [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Log Out',
+            style: 'destructive',
+            onPress: async () => {
+              await onLogout().catch((error) => Alert.alert('Logout failed', error instanceof Error ? error.message : 'Please try again.'));
+              router.replace('/');
+            },
+          },
+        ]);
+      },
+    },
   ];
   return <Modal transparent visible={visible} animationType="fade" onRequestClose={onClose}><View style={styles.drawerOverlay}><Pressable style={StyleSheet.absoluteFill} onPress={onClose} /><View style={styles.drawer}><View style={styles.drawerBrand}><Ionicons name="shield-checkmark" size={26} color={colors.primary} /><Text style={styles.drawerBrandText}>LigTAS</Text></View>{items.map((item) => <Pressable key={item.label} style={styles.drawerItem} onPress={item.onPress}><Ionicons name={item.icon} size={21} color={colors.text.secondary} /><Text style={styles.drawerItemText}>{item.label}</Text></Pressable>)}</View></View></Modal>;
 }

@@ -1,0 +1,116 @@
+import { collection, onSnapshot, orderBy, query, type Unsubscribe } from 'firebase/firestore';
+
+import { resolveBalagtasCoordinate } from '@/services/balagtasLocations';
+import { db } from '@/services/firebase';
+import { timestampText } from '@/services/firestoreMappers';
+
+export type EmergencyContact = {
+  id: string;
+  name: string;
+  number: string;
+  type: string;
+  priority: number;
+  isActive: boolean;
+  barangayId?: string | null;
+};
+
+export type EmergencyAlert = {
+  id: string;
+  title: string;
+  description: string;
+  source: string;
+  timestamp: string;
+  locationQuery: string;
+  latitude?: number;
+  longitude?: number;
+};
+
+function activeContact(id: string, data: any): EmergencyContact {
+  return {
+    id,
+    name: String(data.name ?? 'Emergency Contact'),
+    number: String(data.number ?? data.phone ?? ''),
+    type: String(data.type ?? 'Emergency'),
+    priority: Number(data.priority ?? 99),
+    isActive: data.isActive !== false,
+    barangayId: typeof data.barangayId === 'string' ? data.barangayId : null,
+  };
+}
+
+function isEmergencyAlert(data: any) {
+  const status = String(data.status ?? '').toLowerCase();
+  if (status.includes('draft') || status.includes('resolved') || status.includes('closed')) return false;
+
+  const severity = String(data.severityLevel ?? data.severity ?? data.priority ?? '').toLowerCase();
+  const type = String(data.alertType ?? data.type ?? data.category ?? '').toLowerCase();
+  const text = `${severity} ${type} ${data.title ?? ''} ${data.message ?? ''}`.toLowerCase();
+
+  return (
+    severity.includes('critical') ||
+    severity.includes('high') ||
+    severity.includes('severe') ||
+    type.includes('evac') ||
+    type.includes('emergency') ||
+    text.includes('evacuation') ||
+    text.includes('active flood') ||
+    text.includes('flood warning')
+  );
+}
+
+function emergencyAlertFromDoc(id: string, data: any): EmergencyAlert {
+  const mapPoint = resolveBalagtasCoordinate(
+    data.title,
+    data.location,
+    data.address,
+    data.barangay,
+    data.barangayName,
+  );
+  const latitude = Number(data.latitude ?? data.locationPoint?.latitude ?? data.coordinates?.latitude ?? mapPoint?.latitude);
+  const longitude = Number(data.longitude ?? data.locationPoint?.longitude ?? data.coordinates?.longitude ?? mapPoint?.longitude);
+  const locationQuery = String(data.location ?? data.address ?? data.title ?? 'Balagtas, Bulacan');
+
+  return {
+    id,
+    title: String(data.title ?? data.alertType ?? 'Emergency alert'),
+    description: String(data.message ?? data.description ?? 'No details provided.'),
+    source: String(data.source ?? (String(data.createdBy ?? '').includes('lgu') ? 'LGU' : 'MDRRMO')),
+    timestamp: timestampText(data.publishedAt ?? data.createdAt ?? data.updatedAt, 'Recently'),
+    locationQuery,
+    latitude: Number.isFinite(latitude) ? latitude : undefined,
+    longitude: Number.isFinite(longitude) ? longitude : undefined,
+  };
+}
+
+export function watchEmergencyContacts(
+  onChange: (contacts: EmergencyContact[]) => void,
+  onError?: () => void,
+): Unsubscribe {
+  const contactsQuery = query(collection(db, 'emergencyContacts'), orderBy('priority', 'asc'));
+  return onSnapshot(
+    contactsQuery,
+    (snapshot) => onChange(snapshot.docs.map((item) => activeContact(item.id, item.data())).filter((item) => item.isActive)),
+    (error) => {
+      console.error('Emergency contacts sync failed:', error);
+      onError?.();
+    },
+  );
+}
+
+export function watchEmergencyAlerts(
+  onChange: (alerts: EmergencyAlert[]) => void,
+  onError?: () => void,
+): Unsubscribe {
+  const alertsQuery = query(collection(db, 'alerts'), orderBy('createdAt', 'desc'));
+  return onSnapshot(
+    alertsQuery,
+    (snapshot) => onChange(
+      snapshot.docs
+        .filter((item) => isEmergencyAlert(item.data()))
+        .map((item) => emergencyAlertFromDoc(item.id, item.data())),
+    ),
+    (error) => {
+      console.error('Emergency alerts sync failed:', error);
+      onError?.();
+    },
+  );
+}

@@ -40,7 +40,7 @@ function JoinHousehold({ onBack, onJoin }: { onBack: () => void; onJoin: (househ
     const id = householdId.trim().toUpperCase();
     if (!/^H-\d{5}$/.test(id)) { setError('Enter a valid Household ID, e.g. H-10293.'); return; }
     const household = await getHousehold(id);
-    if (!household) { setError('Household ID was not found in Firestore.'); return; }
+    if (!household) { setError('Household ID was not found.'); return; }
     onJoin(household);
   };
   return <View><BackButton onPress={onBack} /><Text style={styles.pageTitle}>Join Household</Text><Text style={styles.pageSubtitle}>Enter the Household ID shared by your household head.</Text><BaseCard style={styles.formCard}><Text style={styles.label}>Household ID</Text><TextInput value={householdId} onChangeText={(value) => { setHouseholdId(value); setError(''); }} placeholder="e.g. H-10293" placeholderTextColor={colors.text.disabled} autoCapitalize="characters" style={[styles.input, error && styles.inputError]} /><Text style={styles.helper}>Ask your household head for the registered Household ID.</Text>{error ? <Text style={styles.error}>{error}</Text> : null}</BaseCard><PrimaryButton title="Join Household" onPress={join} style={styles.bottomAction} textStyle={styles.actionText} /></View>;

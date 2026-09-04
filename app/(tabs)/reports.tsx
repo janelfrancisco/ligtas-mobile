@@ -53,10 +53,10 @@ export default function ReportsTabScreen() {
 
   useEffect(() => {
     const unsubscribeFeed = watchReportFeed(setFeed, () =>
-      setError("Unable to load report feed from Firestore."),
+      setError("Unable to load report feed."),
     );
     const unsubscribeMine = watchMyReports(setMyReports, () =>
-      setError("Unable to load your reports from Firestore."),
+      setError("Unable to load your reports."),
     );
     return () => {
       unsubscribeFeed();
@@ -116,7 +116,7 @@ export default function ReportsTabScreen() {
             {feed.length > 0 ? (
               feed.map((report) => <FeedCard key={report.id} {...report} />)
             ) : (
-              <Text style={styles.empty}>No reports found in Firestore.</Text>
+              <Text style={styles.empty}>No reports found yet.</Text>
             )}
           </View>
         ) : (
