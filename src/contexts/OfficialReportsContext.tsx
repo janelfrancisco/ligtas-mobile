@@ -4,7 +4,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { formatRelativeTime, updateReportStatus, watchReports } from '@/services/reports';
 
 export type OfficialReportType = 'Flooding' | 'Road Obstruction';
-export type OfficialReportStatus = 'Pending' | 'Verified' | 'Rejected';
+export type OfficialReportStatus = 'Pending' | 'Verified' | 'Rejected' | 'Resolved';
 export type OfficialReport = {
   id: string;
   type: OfficialReportType;
@@ -13,18 +13,22 @@ export type OfficialReport = {
   barangayId?: string | null;
   description: string;
   reporter: string;
+  reporterId?: string;
+  priority?: string;
   submittedAt: string;
   status: OfficialReportStatus;
   condition: string;
   photoColor?: string;
+  photoUrl?: string;
   submittedByOfficial?: boolean;
   verifiedAt?: string;
+  verifiedDate?: Date | null;
 };
 
 type OfficialReportsContextValue = {
   reports: OfficialReport[];
-  verifyReport: (id: string) => void;
-  rejectReport: (id: string) => void;
+  verifyReport: (id: string) => Promise<void>;
+  rejectReport: (id: string) => Promise<void>;
   pendingCount: number;
   verifiedTodayCount: number;
 };
@@ -53,26 +57,30 @@ export function OfficialReportsProvider({ children }: { children: ReactNode }) {
         barangayId: report.barangayId,
         description: report.description,
         reporter: report.reporter,
+        reporterId: report.reporterId,
+        priority: report.priority,
         submittedAt: formatRelativeTime(report.createdAt),
-        status: report.status === 'Resolved' ? 'Verified' : report.status,
+        status: report.status,
         condition: report.condition,
+        photoUrl: report.photoUrl,
         submittedByOfficial: report.submittedByOfficial,
         verifiedAt: formatRelativeTime(report.verifiedAt ?? report.updatedAt),
+        verifiedDate: report.verifiedAt?.toDate?.() ?? null,
       })));
     }, () => {
       console.error('Official reports sync failed: saved data rejected or failed the reports listener.');
       setReports([]);
-    });
+    }, user?.role === 'LGU_ADMIN' ? null : user?.barangayId ?? '__unassigned__');
     return unsubscribe;
-  }, [initializing, user?.role]);
+  }, [initializing, user?.id, user?.role, user?.barangayId]);
 
-  const verifyReport = (id: string) => {
+  const verifyReport = async (id: string) => {
+    await updateReportStatus(id, 'Verified');
     setReports((current) => current.map((report) => report.id === id ? { ...report, status: 'Verified', verifiedAt: 'Just now' } : report));
-    updateReportStatus(id, 'Verified').catch((error) => console.error('Verify report failed:', error));
   };
-  const rejectReport = (id: string) => {
+  const rejectReport = async (id: string) => {
+    await updateReportStatus(id, 'Rejected');
     setReports((current) => current.map((report) => report.id === id ? { ...report, status: 'Rejected' } : report));
-    updateReportStatus(id, 'Rejected').catch((error) => console.error('Reject report failed:', error));
   };
   const scopedReports = useMemo(() => scopeReportsForOfficial(reports, user), [reports, user]);
   const value = useMemo(() => ({
@@ -80,7 +88,7 @@ export function OfficialReportsProvider({ children }: { children: ReactNode }) {
     verifyReport,
     rejectReport,
     pendingCount: scopedReports.filter((report) => report.status === 'Pending' && !report.submittedByOfficial).length,
-    verifiedTodayCount: scopedReports.filter((report) => report.status === 'Verified' && report.verifiedAt !== '1 hr ago' && report.verifiedAt !== '2 hrs ago').length,
+    verifiedTodayCount: scopedReports.filter((report) => report.status === 'Verified' && report.verifiedDate?.toDateString() === new Date().toDateString()).length,
   }), [scopedReports]);
   return <OfficialReportsContext.Provider value={value}>{children}</OfficialReportsContext.Provider>;
 }

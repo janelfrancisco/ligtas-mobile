@@ -22,6 +22,10 @@ expo-env.d.ts
 .metro-health-check*
 
 # debug
+firestore-debug.log
+firebase-debug.log
+ui-debug.log
+functions/.env
 npm-debug.*
 yarn-debug.*
 yarn-error.*
@@ -31,6 +35,8 @@ yarn-error.*
 *.pem
 
 # local env files
+.env
+/app/.env
 .env*.local
 
 # typescript

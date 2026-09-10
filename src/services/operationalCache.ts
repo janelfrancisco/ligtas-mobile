@@ -1,0 +1,28 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { watchEvacuationCenters } from '@/services/mapData';
+import { watchEmergencyContacts } from '@/services/emergency';
+import type { EvacuationCenter } from '@/components/map/EvacuationCenterCard';
+import type { EmergencyContact } from '@/services/emergency';
+
+// Public operational catalogs, separate from map rendering and private account caches.
+function cachedSubscription<T>(key: string, watch: (next: (items: T[]) => void, error: () => void) => () => void,
+  onChange: (items: T[]) => void, onError: () => void) {
+  let live = false;
+  let active = true;
+  void AsyncStorage.getItem(key).then((value) => {
+    if (active && !live && value) onChange(JSON.parse(value));
+  }).catch(() => undefined);
+  const stop = watch((items) => {
+    live = true;
+    if (!active) return;
+    onChange(items);
+    void AsyncStorage.setItem(key, JSON.stringify(items)).catch(() => undefined);
+  }, onError);
+  return () => { active = false; stop(); };
+}
+export function watchAttendanceCenters(onChange: (items: EvacuationCenter[]) => void, onError: () => void) {
+  return cachedSubscription('ligtas:attendance-centers', watchEvacuationCenters, onChange, onError);
+}
+export function watchSavedContacts(onChange: (items: EmergencyContact[]) => void, onError: () => void) {
+  return cachedSubscription('ligtas:emergency-contacts', watchEmergencyContacts, onChange, onError);
+}

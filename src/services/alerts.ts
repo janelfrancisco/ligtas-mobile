@@ -1,5 +1,6 @@
-import { collection, doc, getDoc, onSnapshot, orderBy, query, type Unsubscribe } from 'firebase/firestore';
+import { collection, doc, getDoc, onSnapshot, where, query, type Unsubscribe } from 'firebase/firestore';
 
+import { isPublished } from '@/services/validation';
 import { db } from '@/services/firebase';
 import type { AlertCardData } from '@/components/alerts/AlertCard';
 import type { AlertStatus } from '@/components/alerts/AlertStatusBadge';
@@ -33,8 +34,7 @@ function alertStatus(data: any): AlertStatus {
 }
 
 function isPublishedAlert(data: any) {
-  const raw = String(data.status ?? '').toLowerCase();
-  return !raw.includes('draft') && !raw.includes('resolved') && !raw.includes('closed');
+  return isPublished(data);
 }
 
 export type SavedAlertDetails = {
@@ -78,7 +78,7 @@ export async function getAlertDetails(id: string) {
 }
 
 export function watchAlerts(onChange: (alerts: AlertCardData[]) => void, onError?: () => void): Unsubscribe {
-  const alertsQuery = query(collection(db, 'alerts'), orderBy('createdAt', 'desc'));
+  const alertsQuery = query(collection(db, 'alerts'), where('status', 'in', ['active', 'published', 'monitoring', 'Active', 'Published', 'Monitoring']));
   return onSnapshot(
     alertsQuery,
     (snapshot) => onChange(snapshot.docs.filter((item) => isPublishedAlert(item.data())).map((item) => {

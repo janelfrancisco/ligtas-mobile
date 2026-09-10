@@ -1,4 +1,4 @@
-import { collection, onSnapshot, type Unsubscribe } from 'firebase/firestore';
+import { collection, onSnapshot, query, where, type Unsubscribe } from 'firebase/firestore';
 
 import type { EvacuationCenter, EvacuationCenterStatus } from '@/components/map/EvacuationCenterCard';
 import type { Road, RoadStatus } from '@/components/map/RoadCard';
@@ -33,6 +33,11 @@ function roadStatus(data: any): RoadStatus {
   if (raw.includes('LIMIT')) return 'LIMITED';
   if (raw.includes('FLOOD')) return 'LIMITED';
   return 'PASSABLE';
+}
+
+function shouldShowRoadCondition(data: any) {
+  const verification = String(data.verification ?? data.reportStatus ?? '').trim().toLowerCase();
+  return verification === 'verified';
 }
 
 function coordinate(data: any, key: 'latitude' | 'longitude') {
@@ -110,32 +115,34 @@ export function watchEvacuationCenters(onChange: (centers: EvacuationCenter[]) =
 
 export function watchRoads(onChange: (roads: Road[]) => void, onError?: () => void): Unsubscribe {
   return onSnapshot(
-    collection(db, 'roadConditions'),
-    (snapshot) => onChange(snapshot.docs.map((item) => {
-      const data = item.data();
-      const status = roadStatus(data);
-      const mapPoint = resolvedCoordinates(data);
+    query(collection(db, 'roadConditions'), where('verification', '==', 'Verified')),
+    (snapshot) => onChange(snapshot.docs
+      .filter((item) => shouldShowRoadCondition(item.data()))
+      .map((item) => {
+        const data = item.data();
+        const status = roadStatus(data);
+        const mapPoint = resolvedCoordinates(data);
 
-      return {
-        id: item.id,
-        name: String(data.name ?? data.roadName ?? data.location ?? 'Road update'),
-        description: String(data.description ?? data.details ?? data.condition ?? status),
-        status,
-        reason: data.reason ? String(data.reason) : undefined,
-        lastUpdated: timestampText(data.updatedAt ?? data.createdAt, 'Recently'),
-        location: String(data.location ?? data.address ?? data.roadName ?? 'No location provided.'),
-        latitude: mapPoint?.latitude,
-        longitude: mapPoint?.longitude,
-        path: coordinatePath(data),
-      };
-    })),
+        return {
+          id: item.id,
+          name: String(data.name ?? data.roadName ?? data.location ?? 'Road update'),
+          description: String(data.description ?? data.details ?? data.condition ?? status),
+          status,
+          reason: data.reason ? String(data.reason) : undefined,
+          lastUpdated: timestampText(data.updatedAt ?? data.createdAt, 'Recently'),
+          location: String(data.location ?? data.address ?? data.roadName ?? 'No location provided.'),
+          latitude: mapPoint?.latitude,
+          longitude: mapPoint?.longitude,
+          path: coordinatePath(data),
+        };
+      })),
     () => onError?.(),
   );
 }
 
 export function watchMapReports(onChange: (reports: MapReport[]) => void, onError?: () => void): Unsubscribe {
   return onSnapshot(
-    collection(db, 'reports'),
+    query(collection(db, 'reports'), where('verification', '==', 'Verified')),
     (snapshot) => onChange(snapshot.docs.map((item) => {
       const data = item.data();
       const mapPoint = resolvedCoordinates(data);

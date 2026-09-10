@@ -7,9 +7,9 @@ type AuthContextValue = {
   token: string | null;
   initializing: boolean;
   isSignedIn: boolean;
-  signInResident: (phone: string, password: string) => Promise<void>;
-  signInOfficial: (email: string, password: string) => Promise<void>;
-  signUpResident: (input: { name: string; phone: string; password: string; barangayId?: string }) => Promise<void>;
+  signInResident: (phone: string, password: string, remember?: boolean) => Promise<void>;
+  signInOfficial: (email: string, password: string, remember?: boolean) => Promise<void>;
+  signUpResident: (input: { name: string; phone: string; email: string; password: string; barangayId?: string }) => Promise<void>;
   updateProfile: (input: { name: string; phone?: string; barangayId?: string | null; address?: string }) => Promise<void>;
   signOut: () => Promise<void>;
 };
@@ -43,12 +43,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     token,
     initializing,
     isSignedIn: Boolean(user && token),
-    signInResident: async (phone, password) => {
-      const result = await loginResident(phone, password);
+    signInResident: async (phone, password, remember) => {
+      const result = await loginResident(phone, password, remember);
       applyAuth(result.user, result.token);
     },
-    signInOfficial: async (email, password) => {
-      const result = await loginOfficial(email, password);
+    signInOfficial: async (email, password, remember) => {
+      const result = await loginOfficial(email, password, remember);
       applyAuth(result.user, result.token);
     },
     signUpResident: async (input) => {

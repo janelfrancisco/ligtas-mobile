@@ -1,6 +1,7 @@
-import { collection, onSnapshot, orderBy, query, type Unsubscribe } from 'firebase/firestore';
+import { collection, onSnapshot, query, where, type Unsubscribe } from 'firebase/firestore';
 
 import { resolveBalagtasCoordinate } from '@/services/balagtasLocations';
+import { isPublished } from '@/services/validation';
 import { db } from '@/services/firebase';
 import { timestampText } from '@/services/firestoreMappers';
 
@@ -38,8 +39,7 @@ function activeContact(id: string, data: any): EmergencyContact {
 }
 
 function isEmergencyAlert(data: any) {
-  const status = String(data.status ?? '').toLowerCase();
-  if (status.includes('draft') || status.includes('resolved') || status.includes('closed')) return false;
+  if (!isPublished(data)) return false;
 
   const severity = String(data.severityLevel ?? data.severity ?? data.priority ?? '').toLowerCase();
   const type = String(data.alertType ?? data.type ?? data.category ?? '').toLowerCase();
@@ -85,10 +85,12 @@ export function watchEmergencyContacts(
   onChange: (contacts: EmergencyContact[]) => void,
   onError?: () => void,
 ): Unsubscribe {
-  const contactsQuery = query(collection(db, 'emergencyContacts'), orderBy('priority', 'asc'));
+  const contactsQuery = collection(db, 'emergencyContacts');
   return onSnapshot(
     contactsQuery,
-    (snapshot) => onChange(snapshot.docs.map((item) => activeContact(item.id, item.data())).filter((item) => item.isActive)),
+    (snapshot) => onChange(snapshot.docs.map((item) => activeContact(item.id, item.data()))
+      .filter((item) => item.isActive && /^\+?[\d\s()-]{3,25}$/.test(item.number))
+      .sort((a, b) => a.priority - b.priority)),
     (error) => {
       console.error('Emergency contacts sync failed:', error);
       onError?.();
@@ -100,7 +102,7 @@ export function watchEmergencyAlerts(
   onChange: (alerts: EmergencyAlert[]) => void,
   onError?: () => void,
 ): Unsubscribe {
-  const alertsQuery = query(collection(db, 'alerts'), orderBy('createdAt', 'desc'));
+  const alertsQuery = query(collection(db, 'alerts'), where('status', 'in', ['active', 'published', 'monitoring', 'Active', 'Published', 'Monitoring']));
   return onSnapshot(
     alertsQuery,
     (snapshot) => onChange(

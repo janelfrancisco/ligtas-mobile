@@ -1,18 +1,19 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
+import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { ScreenContainer } from '@/components/layout/ScreenContainer';
 import { SettingLinkRow, ToggleSettingRow } from '@/components/settings/SettingRow';
 import { SettingSection } from '@/components/settings/SettingSection';
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { useNotifications, type NotificationPreference } from '@/contexts/NotificationsContext';
 import { disablePushNotifications, getPushRegistrationState, registerForPushNotifications } from '@/services/pushNotifications';
+import { SyncStatus } from '@/components/common/SyncStatus';
 import { colors, fontFamily, radius, spacing, typography } from '@/theme';
 
-const languageStorageKey = 'ligtas:language';
 const preferenceIcons = {
   'Flood Alerts': 'water-outline',
   'Evacuation Updates': 'home-outline',
@@ -22,20 +23,12 @@ const preferenceIcons = {
 
 export default function SettingsScreen() {
   const { user, signOut } = useAuth();
+  const { language, setLanguage, t } = useLanguage();
   const { preferences, setPreference, markAllAsRead, unreadCount } = useNotifications();
-  const [language, setLanguage] = useState<'English' | 'Filipino'>('English');
   const [loggingOut, setLoggingOut] = useState(false);
   const [pushEnabled, setPushEnabled] = useState(false);
   const [pushStatus, setPushStatus] = useState('Push notifications are off.');
   const [pushBusy, setPushBusy] = useState(false);
-
-  useEffect(() => {
-    AsyncStorage.getItem(languageStorageKey)
-      .then((value) => {
-        if (value === 'English' || value === 'Filipino') setLanguage(value);
-      })
-      .catch(() => undefined);
-  }, []);
 
   useEffect(() => {
     getPushRegistrationState()
@@ -50,22 +43,21 @@ export default function SettingsScreen() {
   }, [user?.id]);
 
   const chooseLanguage = (nextLanguage: 'English' | 'Filipino') => {
-    setLanguage(nextLanguage);
-    AsyncStorage.setItem(languageStorageKey, nextLanguage).catch(() => undefined);
+    void setLanguage(nextLanguage).catch(() => Alert.alert(t('Not saved'), t('Unable to save your language preference on this device.')));
   };
 
   const confirmLogout = () => {
-    Alert.alert('Log out?', 'You will need to log in again to submit reports and view your account.', [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert(t('Log out?'), t('You will need to log in again to submit reports and view your account.'), [
+      { text: t('Cancel'), style: 'cancel' },
       {
-        text: 'Log Out',
+        text: t('Log Out'),
         style: 'destructive',
         onPress: async () => {
           if (loggingOut) return;
           setLoggingOut(true);
-          await signOut().catch((error) => Alert.alert('Logout failed', error instanceof Error ? error.message : 'Please try again.'));
-          setLoggingOut(false);
-          router.replace('/');
+          try { await signOut(); router.replace('/'); }
+          catch (error) { Alert.alert(t('Logout failed'), error instanceof Error ? t(error.message) : t('Please try again.')); }
+          finally { setLoggingOut(false); }
         },
       },
     ]);
@@ -76,16 +68,19 @@ export default function SettingsScreen() {
     setPushBusy(true);
     setPushStatus(enabled ? 'Requesting notification permission...' : 'Turning push notifications off...');
 
-    const result = enabled ? await registerForPushNotifications() : await disablePushNotifications();
-    setPushEnabled(result.enabled);
-    setPushStatus(result.enabled ? 'This device is registered for push alerts.' : result.message ?? 'Push notifications are off.');
-    setPushBusy(false);
+    try {
+      const result = enabled ? await registerForPushNotifications() : await disablePushNotifications();
+      setPushEnabled(result.enabled);
+      setPushStatus(result.enabled ? 'This device is registered for push alerts.' : result.message ?? 'Push notifications are off.');
+    } catch { setPushStatus('Unable to update notifications. Check your connection and try again.'); }
+    finally { setPushBusy(false); }
   };
 
   return (
     <ScreenContainer header={<AppHeader />} scrollable contentContainerStyle={styles.content} backgroundColor={colors.background.default}>
       <View style={styles.inner}>
         <Text style={styles.title}>Settings</Text>
+        <SyncStatus />
 
         <SettingSection title="Account">
           <View style={styles.accountSummary}>
@@ -98,7 +93,7 @@ export default function SettingsScreen() {
           <View style={styles.divider} />
           <SettingLinkRow icon="home-outline" label="Household Profile" description={user?.householdId ? `Linked: ${user.householdId}` : 'Create or update your household record.'} onPress={() => router.push('/household')} />
           <View style={styles.divider} />
-          <SettingLinkRow icon="lock-closed-outline" label="Change Password" description="Open password reset using your account email or phone." onPress={() => router.push('/reset-password')} />
+          <SettingLinkRow icon="lock-closed-outline" label="Change Password" description="Update your password or connect a recovery email." onPress={() => router.push('/reset-password')} />
         </SettingSection>
 
         <SettingSection title="Notifications">
@@ -149,7 +144,7 @@ export default function SettingsScreen() {
               </Pressable>
             ))}
           </View>
-          <Text style={styles.languageNote}>Saved on this device. Full translation can be connected later.</Text>
+          <Text style={styles.languageNote}>Saved on this device. Screen labels and guidance use your selected language.</Text>
         </SettingSection>
 
         <SettingSection title="App">

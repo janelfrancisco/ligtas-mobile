@@ -1,6 +1,7 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { BaseCard } from '@/components/cards/BaseCard';
+import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { ScreenContainer } from '@/components/layout/ScreenContainer';
 import { colors, fontFamily, spacing, typography } from '@/theme';

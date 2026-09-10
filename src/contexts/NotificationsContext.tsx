@@ -1,9 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { collection, onSnapshot, type Timestamp, type Unsubscribe } from 'firebase/firestore';
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { collection, doc, onSnapshot, query, where, updateDoc, arrayUnion, serverTimestamp, type Timestamp, type Unsubscribe } from 'firebase/firestore';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { useAuth } from '@/contexts/AuthContext';
 import { db } from '@/services/firebase';
+import { isPublished } from '@/services/validation';
 import { timestampText } from '@/services/firestoreMappers';
 import type { User } from '@/services/api';
 
@@ -77,8 +78,7 @@ function sortDate(value: unknown) {
 }
 
 function isPublishedAlert(data: any) {
-  const status = String(data.status ?? '').toLowerCase();
-  return !status.includes('draft') && !status.includes('resolved') && !status.includes('closed');
+  return isPublished(data);
 }
 
 function alertKind(data: any): NotificationKind {
@@ -113,6 +113,7 @@ function isAlertRelevantToUser(data: any, user: User | null) {
   if (!user) return false;
   if (user.role === 'LGU_ADMIN') return true;
 
+  if (data.coverageArea === 'municipality' || data.locationScope?.type === 'municipality') return true;
   const scopedBarangays = alertBarangayValues(data);
   if (!scopedBarangays.length) return true;
 
@@ -222,37 +223,30 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   const [reportNotifications, setReportNotifications] = useState<AppNotification[]>([]);
 
   useEffect(() => {
-    let mounted = true;
-
-    AsyncStorage.getItem(readStorageKey(user?.id))
-      .then((value) => {
-        if (!mounted) return;
-        setReadIds(value ? JSON.parse(value) : []);
-      })
-      .catch(() => {
-        if (mounted) setReadIds([]);
-      });
-
-    return () => {
-      mounted = false;
-    };
-  }, [user?.id]);
-
-  useEffect(() => {
-    let mounted = true;
-
-    AsyncStorage.getItem(preferenceStorageKey(user?.id))
-      .then((value) => {
-        if (!mounted) return;
-        setPreferences(value ? { ...defaultPreferences, ...JSON.parse(value) } : defaultPreferences);
-      })
-      .catch(() => {
-        if (mounted) setPreferences(defaultPreferences);
-      });
-
-    return () => {
-      mounted = false;
-    };
+    let active = true;
+    let remote = false;
+    setReadIds([]); setPreferences(defaultPreferences);
+    setAlertNotifications([]); setReportNotifications([]);
+    const uid = user?.id;
+    void Promise.all([AsyncStorage.getItem(readStorageKey(uid)), AsyncStorage.getItem(preferenceStorageKey(uid))])
+      .then(([reads, prefs]) => {
+        if (!active || remote) return;
+        setReadIds(reads ? JSON.parse(reads) : []);
+        setPreferences(prefs ? { ...defaultPreferences, ...JSON.parse(prefs) } : defaultPreferences);
+      }).catch(() => undefined);
+    const stop = uid ? onSnapshot(doc(db, 'users', uid), (snapshot) => {
+      if (!active) return;
+      const data = snapshot.data();
+      if (!data) return;
+      remote = true;
+      const reads = Array.isArray(data.readNotifications) ? data.readNotifications : [];
+      const prefs = { ...defaultPreferences, ...data.notificationPreferences };
+      setReadIds(reads); setPreferences(prefs);
+      void AsyncStorage.multiSet([
+        [readStorageKey(uid), JSON.stringify(reads)], [preferenceStorageKey(uid), JSON.stringify(prefs)],
+      ]).catch(() => undefined);
+    }, () => undefined) : undefined;
+    return () => { active = false; stop?.(); };
   }, [user?.id]);
 
   useEffect(() => {
@@ -260,7 +254,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
 
     const unsubscribes: Unsubscribe[] = [];
 
-    unsubscribes.push(onSnapshot(collection(db, 'alerts'), (snapshot) => {
+    unsubscribes.push(onSnapshot(query(collection(db, 'alerts'), where('status', 'in', ['active', 'published', 'monitoring', 'Active', 'Published', 'Monitoring'])),  (snapshot) => {
       const next = snapshot.docs
         .map((item) => {
           const data = item.data();
@@ -277,7 +271,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     }));
 
     if (user?.id) {
-      unsubscribes.push(onSnapshot(collection(db, 'reports'), (snapshot) => {
+      unsubscribes.push(onSnapshot(query(collection(db, 'reports'), where('reporterId', '==', user.id)),  (snapshot) => {
         const next = snapshot.docs
           .map((item) => {
             const data = item.data();
@@ -297,7 +291,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     }
 
     return () => unsubscribes.forEach((unsubscribe) => unsubscribe());
-  }, [initializing, readIds, user?.id]);
+  }, [initializing, readIds, user]);
 
   const notifications = useMemo(() => {
     const household = householdNotification(user, readIds);
@@ -309,15 +303,17 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       .sort((a, b) => (b.sortAt ?? 0) - (a.sortAt ?? 0));
   }, [alertNotifications, preferences, readIds, reportNotifications, user]);
 
-  const persistReadIds = (nextIds: string[]) => {
+  const persistReadIds = useCallback((nextIds: string[]) => {
     setReadIds(nextIds);
+    if (user?.id) void updateDoc(doc(db, 'users', user.id), { readNotifications: arrayUnion(...nextIds.slice(-1000)), updatedAt: serverTimestamp() }).catch(() => undefined);
     AsyncStorage.setItem(readStorageKey(user?.id), JSON.stringify(nextIds)).catch(() => undefined);
-  };
+  }, [user?.id]);
 
-  const persistPreferences = (nextPreferences: Record<NotificationPreference, boolean>) => {
+  const persistPreferences = useCallback((nextPreferences: Record<NotificationPreference, boolean>) => {
     setPreferences(nextPreferences);
+    if (user?.id) void updateDoc(doc(db, 'users', user.id), { notificationPreferences: nextPreferences, updatedAt: serverTimestamp() }).catch(() => undefined);
     AsyncStorage.setItem(preferenceStorageKey(user?.id), JSON.stringify(nextPreferences)).catch(() => undefined);
-  };
+  }, [user?.id]);
 
   const value = useMemo(() => ({
     notifications,
@@ -331,7 +327,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       persistReadIds([...readIds, id]);
     },
     markAllAsRead: () => persistReadIds(Array.from(new Set([...readIds, ...notifications.map((notification) => notification.id)]))),
-  }), [notifications, preferences, readIds, user?.id]);
+  }), [notifications, preferences, readIds, persistPreferences, persistReadIds]);
 
   return <NotificationsContext.Provider value={value}>{children}</NotificationsContext.Provider>;
 }

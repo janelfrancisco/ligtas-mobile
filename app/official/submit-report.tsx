@@ -1,6 +1,10 @@
 import { useState } from "react";
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { router } from 'expo-router';
+import { SyncStatus } from '@/components/common/SyncStatus';
+import { Alert, Pressable, StyleSheet, View } from "react-native";
 
+import { LocalizedText as Text } from "@/components/common/LocalizedText";
+import { useLanguage } from "@/contexts/LanguageContext";
 import { BarangayOfficialHeader } from "@/components/layout/BarangayOfficialHeader";
 import { ScreenContainer } from "@/components/layout/ScreenContainer";
 import { FloodReportForm } from "@/components/reports/FloodReportForm";
@@ -16,21 +20,25 @@ import { colors, fontFamily, radius, spacing, typography } from "@/theme";
 type ReportMode = "flood" | "road";
 
 export default function OfficialSubmitReport() {
+  const { t } = useLanguage();
   const [mode, setMode] = useState<ReportMode>("flood");
   const [submitting, setSubmitting] = useState(false);
+  const [formKey, setFormKey] = useState(0);
 
   const submitFlood = async (payload: FloodReportInput) => {
+    if (submitting) return;
     setSubmitting(true);
     try {
       await submitOfficialFloodReport(payload);
+      setFormKey((value) => value + 1);
       Alert.alert(
-        "Report submitted",
-        "The flood report was saved as verified.",
+        t("Report saved"),
+        t("Saved on this device. It uploads when a connection is available."),
       );
     } catch (error) {
       Alert.alert(
-        "Submit failed",
-        error instanceof Error ? error.message : "Unable to submit report.",
+        t("Submit failed"),
+        t(error instanceof Error ? error.message : "Unable to submit report."),
       );
     } finally {
       setSubmitting(false);
@@ -38,19 +46,21 @@ export default function OfficialSubmitReport() {
   };
 
   const submitRoad = async (payload: RoadReportInput) => {
+    if (submitting) return;
     setSubmitting(true);
     try {
       await submitOfficialRoadReport(payload);
+      setFormKey((value) => value + 1);
       Alert.alert(
-        "Road update submitted",
-        "The road condition was saved and synced to the map.",
+        t("Road update saved"),
+        t("Saved on this device. It uploads when a connection is available."),
       );
     } catch (error) {
       Alert.alert(
-        "Submit failed",
-        error instanceof Error
+        t("Submit failed"),
+        t(error instanceof Error
           ? error.message
-          : "Unable to submit road update.",
+          : "Unable to submit road update."),
       );
     } finally {
       setSubmitting(false);
@@ -66,6 +76,7 @@ export default function OfficialSubmitReport() {
     >
       <View style={styles.inner}>
         <Text style={styles.title}>Submit Official Report</Text>
+        <SyncStatus />
         <Text style={styles.subtitle}>
           Create verified flood reports or road passability updates for LGU
           monitoring.
@@ -86,13 +97,15 @@ export default function OfficialSubmitReport() {
 
         {mode === "flood" ? (
           <FloodReportForm
-            onBack={() => undefined}
+            key={`flood-${formKey}`}
+            onBack={() => router.back()}
             onSubmit={submitFlood}
             submitting={submitting}
           />
         ) : (
           <RoadReportForm
-            onBack={() => undefined}
+            key={`road-${formKey}`}
+            onBack={() => router.back()}
             onSubmit={submitRoad}
             submitting={submitting}
           />

@@ -1,14 +1,16 @@
 import {
-  addDoc,
+  query, where, runTransaction,
   collection,
   doc,
   getDoc,
   onSnapshot,
   serverTimestamp,
-  updateDoc,
   type Unsubscribe,
 } from "firebase/firestore";
 
+import { enqueue, registerOutboxHandler, saveOutboxJob, type OutboxJob } from '@/services/outbox';
+import { reportPriority, normalizeUserRole, normalizeReportStatus as normalizeStatus } from '@/services/validation';
+import { readWithTimeout } from '@/services/readTimeout';
 import type { FeedReport } from "@/components/reports/FeedCard";
 import type { MyReport } from "@/components/reports/MyReportCard";
 import {
@@ -17,7 +19,7 @@ import {
   resolveBalagtasCoordinate,
 } from "@/services/balagtasLocations";
 import { auth, db } from "@/services/firebase";
-import { normalizeStatus, timestampText } from "@/services/firestoreMappers";
+import { timestampText } from "@/services/firestoreMappers";
 import {
   extractBarangayHint,
   findNearestRoad,
@@ -54,12 +56,15 @@ export type SyncedReport = {
   barangayId?: string | null;
   description: string;
   reporter: string;
+  reporterId?: string;
   createdAt: any;
   updatedAt: any;
   verifiedAt?: any;
   status: "Pending" | "Verified" | "Rejected" | "Resolved";
   condition: string;
+  photoUrl?: string;
   submittedByOfficial?: boolean;
+  priority?: string;
 };
 
 export function formatRelativeTime(value: any) {
@@ -80,11 +85,15 @@ function photoColor(data: any) {
 async function uploadReportPhoto(photoUri?: string | null) {
   if (!photoUri) return null;
 
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 30000);
+  const extension = photoUri.split('?')[0].match(/\.([a-z0-9]+)$/i)?.[1]?.toLowerCase() ?? 'jpg';
+  const mime = extension === 'png' ? 'image/png' : extension === 'webp' ? 'image/webp' : extension === 'heic' ? 'image/heic' : 'image/jpeg';
   const formData = new FormData();
   formData.append("file", {
     uri: photoUri,
-    name: `ligtas-report-${Date.now()}.jpg`,
-    type: "image/jpeg",
+    name: `ligtas-report-${Date.now()}.${extension}`,
+    type: mime,
   } as any);
   formData.append("upload_preset", CLOUDINARY_UPLOAD_PRESET);
 
@@ -93,8 +102,9 @@ async function uploadReportPhoto(photoUri?: string | null) {
     {
       method: "POST",
       body: formData,
+      signal: controller.signal,
     },
-  );
+  ).finally(() => clearTimeout(timer));
 
   const payload = await response.json().catch(() => null);
 
@@ -102,12 +112,12 @@ async function uploadReportPhoto(photoUri?: string | null) {
     const message =
       typeof payload?.error?.message === "string"
         ? payload.error.message
-        : "Cloudinary photo upload failed.";
+        : "Photo upload failed. Please retry.";
     throw new Error(message);
   }
 
   if (typeof payload?.secure_url !== "string") {
-    throw new Error("Cloudinary did not return a photo URL.");
+    throw new Error("The photo could not be saved. Please retry.");
   }
 
   return payload.secure_url;
@@ -117,25 +127,13 @@ function reportPhoto(data: any) {
   return typeof data.photoUrl === "string" ? data.photoUrl : undefined;
 }
 
-function isTemporaryReport(id: string, data: any) {
-  const searchable = [
-    id,
-    data.location,
-    data.description,
-    data.reporterName,
-    data.reporter,
-  ]
-    .filter(Boolean)
-    .join(" ")
-    .trim()
-    .toLowerCase();
-
-  return (
-    id.toLowerCase().startsWith("sample_") ||
-    searchable === "test test a" ||
-    searchable.includes(" aaa ") ||
-    searchable.includes(" test ")
-  );
+function newestFirst(a: { data(): any }, b: { data(): any }) {
+  const millis = (data: any) => {
+    const value = data.createdAt ?? data.submittedAt ?? data.updatedAt;
+    const time = value?.toMillis ? value.toMillis() : new Date(value ?? 0).getTime();
+    return Number.isFinite(time) ? time : 0;
+  };
+  return millis(b.data()) - millis(a.data());
 }
 
 function reportCoordinates(
@@ -212,13 +210,13 @@ async function currentUserProfile() {
   const user = auth.currentUser;
   if (!user) throw new Error('Please log in first.');
 
-  const snapshot = await getDoc(doc(db, 'users', user.uid));
+  const snapshot = await readWithTimeout(getDoc(doc(db, 'users', user.uid)));
   const data = snapshot.exists() ? snapshot.data() : {};
   return {
     id: user.uid,
     name: String(data.name ?? data.displayName ?? user.displayName ?? user.email ?? 'User'),
     email: String(data.email ?? user.email ?? ''),
-    role: String(data.role ?? 'RESIDENT'),
+    role: normalizeUserRole(data.role),
     barangayId: typeof data.barangayId === 'string' ? data.barangayId : null,
   };
 }
@@ -273,11 +271,11 @@ export function watchReportFeed(
   onError?: () => void,
 ): Unsubscribe {
   return onSnapshot(
-    collection(db, "reports"),
+    query(collection(db, "reports"), where("verification", "==", "Verified")),
     (snapshot) =>
       onChange(
         snapshot.docs
-          .filter((item) => !isTemporaryReport(item.id, item.data()))
+          .sort(newestFirst)
           .map((item) => feedReportFromDoc(item.id, item.data())),
       ),
     () => onError?.(),
@@ -291,13 +289,12 @@ export function watchMyReports(
   const currentUserId = auth.currentUser?.uid;
 
   return onSnapshot(
-    collection(db, "reports"),
+    query(collection(db, "reports"), where("reporterId", "==", currentUserId ?? "__signed_out__")),
     (snapshot) =>
       onChange(
         snapshot.docs
           .filter((item) => {
-            if (isTemporaryReport(item.id, item.data())) return false;
-            if (!currentUserId) return true;
+            if (!currentUserId) return false;
             const data = item.data();
             return (
               data.reporterId === currentUserId ||
@@ -305,6 +302,7 @@ export function watchMyReports(
               data.userId === currentUserId
             );
           })
+          .sort(newestFirst)
           .map((item) => myReportFromDoc(item.id, item.data())),
       ),
     () => onError?.(),
@@ -314,12 +312,13 @@ export function watchMyReports(
 export function watchReports(
   onChange: (reports: SyncedReport[]) => void,
   onError?: () => void,
+  scope?: string | null,
 ): Unsubscribe {
   return onSnapshot(
-    collection(db, "reports"),
+    query(collection(db, "reports"), ...(scope ? [where("barangayId", "==", scope)] : [])),
     (snapshot) =>
       onChange(
-        snapshot.docs.map((item) => {
+        snapshot.docs.sort(newestFirst).map((item) => {
           const data = item.data();
           const type = reportType(data);
           const status = normalizeStatus(
@@ -332,6 +331,8 @@ export function watchReports(
 
           return {
             id: item.id,
+            reporterId: String(data.reporterId ?? ''),
+            priority: data.priority ?? reportPriority(data.waterLevel ?? data.floodingLevel, data.roadStatus),
             type: type === "Road Update" ? "Road Obstruction" : "Flooding",
             location: String(
               data.location ?? data.address ?? "No location provided.",
@@ -357,6 +358,7 @@ export function watchReports(
             verifiedAt: data.verifiedAt,
             status,
             condition,
+            photoUrl: reportPhoto(data),
             submittedByOfficial: Boolean(data.submittedByOfficial),
           };
         }),
@@ -365,244 +367,69 @@ export function watchReports(
   );
 }
 
-export async function updateReportStatus(
-  id: string,
-  status: "Pending" | "Verified" | "Rejected" | "Resolved",
-) {
+export async function updateReportStatus(id: string, status: 'Pending' | 'Verified' | 'Rejected' | 'Resolved') {
   const official = await requireOfficialProfile();
-  const reportRef = doc(db, "reports", id);
-  const reportSnapshot = await getDoc(reportRef);
-  const reportData = reportSnapshot.exists() ? reportSnapshot.data() : null;
-  const reportBarangayId =
-    typeof reportData?.barangayId === "string" ? reportData.barangayId : null;
+  const reportRef = doc(db, 'reports', id);
+  await runTransaction(db, async (transaction) => {
+    const report = (await transaction.get(reportRef)).data();
+    if (!report) throw new Error('Report not found.');
+    if (official.role !== 'LGU_ADMIN' && (!official.barangayId || report.barangayId !== official.barangayId)) throw new Error('This report belongs to another barangay.');
+    const roadRef = report.roadConditionId ? doc(db, 'roadConditions', report.roadConditionId) : null;
+    const road = roadRef ? await transaction.get(roadRef) : null;
+    const values = { status, verification: status, reviewedBy: official.id, reviewedByName: official.name,
+      reviewedAt: serverTimestamp(), verifiedAt: status === 'Verified' ? serverTimestamp() : null,
+      verifiedBy: status === 'Verified' ? official.id : null, verifiedByName: status === 'Verified' ? official.name : null, updatedAt: serverTimestamp() };
+    transaction.update(reportRef, values);
+    if (roadRef && road?.exists()) {
+      const { status: _status, ...review } = values;
+      transaction.update(roadRef, { ...review, reportStatus: status });
+    }
+  });
+}
+function queueReport(type: 'flood' | 'road', input: FloodReportInput | RoadReportInput, official = false) {
+  if (!input.location.trim() || !input.description.trim()) throw new Error('Enter the location and description.');
+  if (input.location.trim().length > 500 || input.description.trim().length > 5000) throw new Error('Use at most 500 characters for the location and 5,000 for the description.');
+  return enqueue('report', { type, input, official });
+}
+export function submitFloodReport(input: FloodReportInput) { return queueReport('flood', input); }
+export function submitRoadReport(input: RoadReportInput) { return queueReport('road', input); }
+export function submitOfficialFloodReport(input: FloodReportInput) { return queueReport('flood', input, true); }
+export function submitOfficialRoadReport(input: RoadReportInput) { return queueReport('road', input, true); }
 
-  if (
-    official.role === "BARANGAY_OFFICIAL" &&
-    official.barangayId &&
-    reportBarangayId &&
-    reportBarangayId !== official.barangayId
-  ) {
-    throw new Error("This report belongs to another barangay.");
+async function uploadQueuedReport(job: OutboxJob) {
+  if (auth.currentUser?.uid !== job.ownerId) throw new Error('Please sign in to the account that saved this report.');
+  const profile = job.payload.official ? await requireOfficialProfile() : await currentUserProfile();
+  if (!profile.barangayId) throw new Error('Your account needs an assigned barangay before submitting reports.');
+  const input = job.payload.input as RoadReportInput & FloodReportInput;
+  const type = job.payload.type as 'road' | 'flood';
+  const reportRef = doc(db, 'reports', job.id);
+  if ((await readWithTimeout(getDoc(reportRef))).exists()) return;
+  if (job.payload.photoUrl === undefined) {
+    job.payload.photoUrl = await uploadReportPhoto(input.photoUri);
+    await saveOutboxJob(job);
   }
-
-  await updateDoc(reportRef, {
-    status,
-    verification: status,
-    verifiedAt: status === "Verified" ? serverTimestamp() : null,
-    verifiedBy: status === "Verified" ? official.id : null,
-    verifiedByName: status === "Verified" ? official.name : null,
-    updatedAt: serverTimestamp(),
-  });
-
-  const roadConditionId =
-    typeof reportData?.roadConditionId === "string"
-      ? reportData.roadConditionId
-      : null;
-  if (roadConditionId) {
-    await updateDoc(doc(db, "roadConditions", roadConditionId), {
-      verification: status,
-      reportStatus: status,
-      updatedAt: serverTimestamp(),
-    }).catch(() => undefined);
-  }
-}
-
-export async function submitFloodReport(input: FloodReportInput) {
-  const user = auth.currentUser;
-  const reporterProfile = user ? await currentUserProfile().catch(() => null) : null;
-  const photoUrl = await uploadReportPhoto(input.photoUri);
-  const mapPoint = reportCoordinates(input.location, input.description);
-
-  await addDoc(collection(db, "reports"), {
-    type: "flood",
-    reportType: "flood",
-    waterLevel: input.waterLevel,
-    location: input.location,
-    description: input.description,
-    status: "Pending",
-    verification: "Pending",
-    reporterId: user?.uid ?? null,
-    reporterName:
-      reporterProfile?.name ?? user?.displayName ?? user?.email ?? "Resident",
-    barangayId: reporterProfile?.barangayId ?? null,
-    photoUrl,
-    latitude: mapPoint.latitude,
-    longitude: mapPoint.longitude,
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
+  const mapPoint = type === 'road' ? reportCoordinates(input.location, input.description, input.latitude, input.longitude) : reportCoordinates(input.location, input.description);
+  const matched = type === 'road' ? matchRoadForReport({ ...mapPoint, location: input.location, description: input.description, selectedRoadId: input.selectedRoadId }) : null;
+  const verified = job.payload.official === true;
+  const common = {
+    location: input.location.trim(), description: input.description.trim(), reporterId: job.ownerId,
+    reporterName: profile.name, barangayId: profile.barangayId, photoUrl: job.payload.photoUrl,
+    ...mapPoint, verification: verified ? 'Verified' : 'Pending', status: verified ? 'Verified' : 'Pending',
+    priority: reportPriority(input.waterLevel ?? input.floodingLevel, input.roadStatus),
+    submittedByOfficial: verified, createdByRole: profile.role, submittedAt: job.createdAt,
+    ...(verified ? { verifiedBy: profile.id, verifiedByName: profile.name, verifiedAt: serverTimestamp() } : {}),
+    createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+  };
+  const roadValues = type === 'road' ? { roadStatus: input.roadStatus, floodingLevel: input.floodingLevel, cause: input.cause,
+    roadName: matched?.name ?? input.location, matchedRoadId: matched?.id ?? null,
+    matchSource: matched?.matchSource ?? 'unmatched', path: matched?.path ?? null, roadConditionId: job.id } : {};
+  await runTransaction(db, async (transaction) => {
+    if ((await transaction.get(reportRef)).exists()) return;
+    transaction.set(reportRef, { ...common, type, reportType: type,
+      ...(type === 'flood' ? { waterLevel: input.waterLevel } : roadValues) });
+    if (type === 'road') transaction.set(doc(db, 'roadConditions', job.id), { ...common, ...roadValues,
+      name: matched?.name ?? input.location, reason: input.cause, status: input.roadStatus,
+      source: verified ? 'official_report' : 'resident_report', reportStatus: common.verification });
   });
 }
-
-export async function submitOfficialFloodReport(input: FloodReportInput) {
-  const official = await requireOfficialProfile();
-  const photoUrl = await uploadReportPhoto(input.photoUri);
-  const mapPoint = reportCoordinates(input.location, input.description);
-
-  await addDoc(collection(db, "reports"), {
-    type: "flood",
-    reportType: "flood",
-    waterLevel: input.waterLevel,
-    location: input.location,
-    description: input.description,
-    status: "Verified",
-    verification: "Verified",
-    submittedByOfficial: true,
-    reporterId: official.id,
-    reporterName: official.name,
-    createdByRole: official.role,
-    barangayId: official.barangayId,
-    verifiedBy: official.id,
-    verifiedByName: official.name,
-    photoUrl,
-    latitude: mapPoint.latitude,
-    longitude: mapPoint.longitude,
-    createdAt: serverTimestamp(),
-    verifiedAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  });
-}
-
-export async function submitRoadReport(input: RoadReportInput) {
-  const user = auth.currentUser;
-  const reporterProfile = user ? await currentUserProfile().catch(() => null) : null;
-  const photoUrl = await uploadReportPhoto(input.photoUri);
-  const mapPoint = reportCoordinates(
-    input.location,
-    input.description,
-    input.latitude,
-    input.longitude,
-  );
-
-  const matchedRoad = matchRoadForReport({
-    latitude: mapPoint.latitude,
-    longitude: mapPoint.longitude,
-    location: input.location,
-    description: input.description,
-    selectedRoadId: input.selectedRoadId,
-  });
-  const roadName = matchedRoad?.name ?? input.location;
-
-  const roadConditionRef = await addDoc(collection(db, "roadConditions"), {
-    name: roadName,
-    roadName,
-    matchedRoadId: matchedRoad?.id ?? null,
-    matchSource: matchedRoad?.matchSource ?? "unmatched",
-    location: input.location,
-    description: input.description,
-    status: input.roadStatus,
-    roadStatus: input.roadStatus,
-    floodingLevel: input.floodingLevel,
-    reason: input.cause,
-    source: "resident_report",
-    verification: "Pending",
-    reporterId: user?.uid ?? null,
-    barangayId: reporterProfile?.barangayId ?? null,
-    photoUrl,
-    latitude: mapPoint.latitude,
-    longitude: mapPoint.longitude,
-    path: matchedRoad?.path ?? null,
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  });
-
-  await addDoc(collection(db, "reports"), {
-    type: "road",
-    reportType: "road",
-    roadStatus: input.roadStatus,
-    floodingLevel: input.floodingLevel,
-    cause: input.cause,
-    location: input.location,
-    description: input.description,
-    status: "Pending",
-    verification: "Pending",
-    roadConditionId: roadConditionRef.id,
-    roadName,
-    matchedRoadId: matchedRoad?.id ?? null,
-    matchSource: matchedRoad?.matchSource ?? "unmatched",
-    reporterId: user?.uid ?? null,
-    reporterName:
-      reporterProfile?.name ?? user?.displayName ?? user?.email ?? "Resident",
-    barangayId: reporterProfile?.barangayId ?? null,
-    photoUrl,
-    latitude: mapPoint.latitude,
-    longitude: mapPoint.longitude,
-    path: matchedRoad?.path ?? null,
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  });
-}
-
-export async function submitOfficialRoadReport(input: RoadReportInput) {
-  const official = await requireOfficialProfile();
-  const photoUrl = await uploadReportPhoto(input.photoUri);
-  const mapPoint = reportCoordinates(
-    input.location,
-    input.description,
-    input.latitude,
-    input.longitude,
-  );
-  const matchedRoad = matchRoadForReport({
-    latitude: mapPoint.latitude,
-    longitude: mapPoint.longitude,
-    location: input.location,
-    description: input.description,
-    selectedRoadId: input.selectedRoadId,
-  });
-  const roadName = matchedRoad?.name ?? input.location;
-
-  const roadConditionRef = await addDoc(collection(db, "roadConditions"), {
-    name: roadName,
-    roadName,
-    matchedRoadId: matchedRoad?.id ?? null,
-    matchSource: matchedRoad?.matchSource ?? "unmatched",
-    location: input.location,
-    description: input.description,
-    status: input.roadStatus,
-    roadStatus: input.roadStatus,
-    floodingLevel: input.floodingLevel,
-    reason: input.cause,
-    source: "official_report",
-    verification: "Verified",
-    reportStatus: "Verified",
-    reporterId: official.id,
-    submittedByOfficial: true,
-    createdByRole: official.role,
-    barangayId: official.barangayId,
-    photoUrl,
-    latitude: mapPoint.latitude,
-    longitude: mapPoint.longitude,
-    path: matchedRoad?.path ?? null,
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  });
-
-  await addDoc(collection(db, "reports"), {
-    type: "road",
-    reportType: "road",
-    roadStatus: input.roadStatus,
-    floodingLevel: input.floodingLevel,
-    cause: input.cause,
-    location: input.location,
-    description: input.description,
-    status: "Verified",
-    verification: "Verified",
-    submittedByOfficial: true,
-    roadConditionId: roadConditionRef.id,
-    roadName,
-    matchedRoadId: matchedRoad?.id ?? null,
-    matchSource: matchedRoad?.matchSource ?? "unmatched",
-    reporterId: official.id,
-    reporterName: official.name,
-    createdByRole: official.role,
-    barangayId: official.barangayId,
-    verifiedBy: official.id,
-    verifiedByName: official.name,
-    photoUrl,
-    latitude: mapPoint.latitude,
-    longitude: mapPoint.longitude,
-    path: matchedRoad?.path ?? null,
-    createdAt: serverTimestamp(),
-    verifiedAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  });
-}
+registerOutboxHandler('report', uploadQueuedReport);

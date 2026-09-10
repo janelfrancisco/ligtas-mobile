@@ -1,21 +1,37 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
 import { ButtonBase } from '@/components/buttons/ButtonBase';
+import { LocalizedText as Text } from '@/components/common/LocalizedText';
+import { LocalizedTextInput as TextInput } from '@/components/common/LocalizedTextInput';
 import { PrimaryButton } from '@/components/buttons/PrimaryButton';
 import { BarangayOfficialHeader } from '@/components/layout/BarangayOfficialHeader';
 import { ScreenContainer } from '@/components/layout/ScreenContainer';
 import type { EvacuationCenter } from '@/components/map/EvacuationCenterCard';
 import { useEvacuationCheckins } from '@/contexts/EvacuationCheckinsContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { getHousehold, type HouseholdRecord } from '@/services/households';
-import { watchEvacuationCenters } from '@/services/mapData';
+import { watchAttendanceCenters } from '@/services/operationalCache';
 import { colors, fontFamily, radius, spacing, typography } from '@/theme';
 
-type Stage = 'center' | 'lookup' | 'household' | 'success';
+import { CameraView, useCameraPermissions } from 'expo-camera';
+import { useIsFocused } from '@react-navigation/native';
+import * as Crypto from 'expo-crypto';
+import { parseHouseholdQr } from '@/services/validation';
+import { SyncStatus } from '@/components/common/SyncStatus';
+
+type Stage = 'manual' | 'center' | 'lookup' | 'household' | 'success';
 
 export default function OfficialQrScan() {
-  const { hasCheckin, recordCheckin } = useEvacuationCheckins();
+  const { recordCheckin } = useEvacuationCheckins();
+  const { t } = useLanguage();
+  const [permission, requestPermission] = useCameraPermissions();
+  const focused = useIsFocused();
+  const scanLock = useRef(false);
+  const [manualName, setManualName] = useState('');
+  const [manualContact, setManualContact] = useState('');
+  const [manualMembers, setManualMembers] = useState('');
   const [centers, setCenters] = useState<EvacuationCenter[]>([]);
   const [stage, setStage] = useState<Stage>('center');
   const [center, setCenter] = useState<EvacuationCenter | null>(null);
@@ -25,7 +41,7 @@ export default function OfficialQrScan() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  useEffect(() => watchEvacuationCenters(setCenters, () => setError('Unable to load evacuation centers.')), []);
+  useEffect(() => watchAttendanceCenters(setCenters, () => setError('Unable to refresh centers. Saved centers remain available.')), []);
 
   const selectCenter = (item: EvacuationCenter) => {
     setCenter(item);
@@ -33,13 +49,16 @@ export default function OfficialQrScan() {
     setError('');
   };
 
-  const findHousehold = async () => {
-    const id = householdId.trim().toUpperCase();
+  const findHousehold = async (value = householdId) => {
+    if (scanLock.current) return;
+    let id: string;
+    try { id = parseHouseholdQr(value); } catch { setError('Scan a LigTAS QR or enter a valid Household ID.'); return; }
     if (!id) {
       setError('Enter the household QR value or household ID.');
       return;
     }
 
+    scanLock.current = true;
     setLoading(true);
     setError('');
     try {
@@ -55,6 +74,7 @@ export default function OfficialQrScan() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to read household record.');
     } finally {
+      scanLock.current = false;
       setLoading(false);
     }
   };
@@ -65,28 +85,31 @@ export default function OfficialQrScan() {
       setError('Select at least one present household member.');
       return;
     }
-    if (hasCheckin(household.id, center.name)) {
-      setError('This household is already checked in at this center.');
-      return;
-    }
 
-    Alert.alert('Confirm check-in?', `Record ${household.name} at ${center.name}?`, [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert(t('Confirm check-in?'), t(`Record ${household.name} at ${center.name}?`), [
+      { text: t('Cancel'), style: 'cancel' },
       {
-        text: 'Confirm',
+        text: t('Confirm'),
         onPress: async () => {
           setLoading(true);
-          const memberNames = household.members.filter((member) => selectedMembers.includes(member.id)).map((member) => member.name);
-          const saved = await recordCheckin({
-            householdId: household.id,
-            householdName: household.name,
-            evacuationCenterId: center.id,
-            evacuationCenter: center.name,
-            memberIds: selectedMembers,
-            memberNames,
-          });
-          setLoading(false);
-          saved ? setStage('success') : setError('This household is already checked in at this center.');
+          setError('');
+          try {
+            const memberNames = selectedMembers.map((id) => household.members.find((member) => member.id === id)?.name ?? id);
+            const saved = await recordCheckin({
+              householdId: household.id,
+              householdName: household.name,
+              evacuationCenterId: center.id,
+              evacuationCenter: center.name,
+              memberIds: selectedMembers,
+              memberNames,
+            });
+            if (saved) setStage('success');
+            else setError('This household is already checked in at this center.');
+          } catch (err) {
+            setError(err instanceof Error ? err.message : 'Unable to save the evacuation check-in.');
+          } finally {
+            setLoading(false);
+          }
         },
       },
     ]);
@@ -103,6 +126,7 @@ export default function OfficialQrScan() {
   return (
     <ScreenContainer header={<BarangayOfficialHeader />} scrollable contentContainerStyle={styles.content} backgroundColor={colors.background.default}>
       <View style={styles.inner}>
+        <SyncStatus />
         {stage === 'center' ? (
           <>
             <Text style={styles.title}>Evacuation Check-in</Text>
@@ -128,12 +152,16 @@ export default function OfficialQrScan() {
           <>
             <ActiveCenter center={center} onChange={() => setStage('center')} />
             <Text style={styles.title}>Scan Household QR</Text>
-            <Text style={styles.subtitle}>Paste or type the QR household ID, then verify the members present.</Text>
+            <Text style={styles.subtitle}>Scan the household QR or enter its ID.</Text>
             <View style={styles.scannerCard}>
-              <Ionicons name="qr-code-outline" size={58} color={colors.primary} />
+              {permission?.granted && focused ? <CameraView style={{ width: '100%', height: 240 }} facing="back" barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+                onBarcodeScanned={loading ? undefined : ({ data }) => { void findHousehold(data); }}
+                onMountError={() => setError('Camera unavailable. Enter the household ID or use manual registration.')} /> :
+                <PrimaryButton title="Enable Camera" onPress={() => { void requestPermission().catch(() => setError('Unable to open camera. Use the household ID.')); }} />}
+              <ButtonBase title="Manual registration" variant="text" onPress={() => { setError(''); setStage('manual'); }} />
               <Text style={styles.scannerTitle}>QR value / Household ID</Text>
               <TextInput value={householdId} onChangeText={(value) => { setHouseholdId(value); setError(''); }} placeholder="e.g. H-10293" placeholderTextColor={colors.text.secondary} autoCapitalize="characters" style={styles.input} />
-              <PrimaryButton title={loading ? 'Checking...' : 'Find Household'} fullWidth disabled={loading} onPress={findHousehold} style={styles.find} />
+              <PrimaryButton title={loading ? 'Checking...' : 'Find Household'} fullWidth disabled={loading} onPress={() => findHousehold()} style={styles.find} />
             </View>
             {error ? <Notice text={error} /> : null}
           </>
@@ -165,11 +193,32 @@ export default function OfficialQrScan() {
           </>
         ) : null}
 
+        {stage === 'manual' && center ? <View style={{ gap: 12 }}>
+          <ActiveCenter center={center} onChange={() => setStage('center')} />
+          <Text style={styles.title}>Manual Registration</Text>
+          <Text>Household Name</Text><TextInput value={manualName} onChangeText={setManualName} style={styles.input} />
+          <Text>Contact Number</Text><TextInput value={manualContact} onChangeText={setManualContact} keyboardType="phone-pad" style={styles.input} />
+          <Text>Present Members (one name per line)</Text><TextInput value={manualMembers} onChangeText={setManualMembers} multiline style={[styles.input, { height: 120 }]} />
+          {error ? <Notice text={error} /> : null}
+          <PrimaryButton title={loading ? 'Saving...' : 'Save Attendance'} disabled={loading} onPress={async () => {
+            const names = manualMembers.split('\n').map((name) => name.trim()).filter(Boolean);
+            if (!manualName.trim() || !names.length) { setError('Enter the household name and present members.'); return; }
+            setLoading(true);
+            try {
+              await recordCheckin({ householdId: 'MANUAL-' + Crypto.randomUUID(), householdName: manualName.trim(),
+                evacuationCenter: center.name, evacuationCenterId: center.id, manual: true, contact: manualContact.trim(),
+                memberNames: names, memberIds: names.map((_, index) => String(index)) });
+              setManualName(''); setManualMembers(''); setManualContact(''); setStage('success');
+            } catch (err) { setError(err instanceof Error ? err.message : 'Unable to save attendance.'); }
+            finally { setLoading(false); }
+          }} />
+          <ButtonBase title="Back to scanner" variant="text" onPress={resetLookup} />
+        </View> : null}
         {stage === 'success' && center ? (
           <View style={styles.success}>
             <View style={styles.successIcon}><Ionicons name="checkmark" size={38} color="#15803D" /></View>
-            <Text style={styles.successTitle}>Check-in recorded.</Text>
-            <Text style={styles.successText}>The evacuation record was saved for LGU/barangay monitoring.</Text>
+            <Text style={styles.successTitle}>Attendance saved.</Text>
+            <Text style={styles.successText}>Saved on this device. Attendance uploads when a connection is available.</Text>
             <PrimaryButton title="Scan another household" fullWidth onPress={resetLookup} style={styles.submit} />
           </View>
         ) : null}

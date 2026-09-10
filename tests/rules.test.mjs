@@ -1,0 +1,233 @@
+import { readFileSync } from 'node:fs';
+import { before, after, beforeEach, test } from 'node:test';
+import { strict as assert } from 'node:assert';
+import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
+import { doc, collection, collectionGroup, query, where, getDoc, getDocs, setDoc, updateDoc, deleteDoc, writeBatch } from 'firebase/firestore';
+
+let env;
+const db = (uid) => env.authenticatedContext(uid, { email: `${uid}@example.org` }).firestore();
+const profile = (role = 'RESIDENT', area = 'borol_1st') => ({ name: 'Test', email: 'test@example.org', role, barangayId: area, householdId: null });
+const report = (uid, area = 'borol_1st') => ({ reporterId: uid, barangayId: area, location: 'Example street', description: 'Observed flooding', status: 'Pending', verification: 'Pending', submittedByOfficial: false, priority: 'High' });
+before(async () => {
+  env = await initializeTestEnvironment({ projectId: 'demo-ligtas-tests', firestore: { rules: readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8') } });
+});
+after(async () => { await env?.cleanup(); });
+beforeEach(async () => {
+  await env.clearFirestore();
+  await env.withSecurityRulesDisabled(async (context) => {
+    const store = context.firestore();
+    const values = {
+      'barangays/borol_1st': { name: 'Borol 1st' }, 'barangays/wawa': { name: 'Wawa' },
+      'users/resident': profile(), 'users/other': profile(), 'users/head': { ...profile(), householdId: 'H-12345' },
+      'users/official': profile('BARANGAY_OFFICIAL'), 'users/outsider': profile('BARANGAY_OFFICIAL', 'wawa'),
+      'users/admin': profile('LGU_ADMIN'),
+      'households/H-12345': { name: 'Household', createdBy: 'head', memberUids: ['head'], barangayId: 'borol_1st', members: [{ id: 'head', name: 'Head' }] },
+      'evacuationCenters/center': { name: 'Center', occupied: 0, currentOccupancy: 0, occupancyCount: 0, capacity: 10 },
+      'reports/pending': report('resident'),
+      'reports/verified': { ...report('other'), status: 'Verified', verification: 'Verified' },
+      'roadConditions/private-copy': { ...report('resident'), reporterName: 'Test Resident', photoUrl: 'https://example.org/test.jpg', latitude: 14.81, longitude: 120.91, source: 'resident_report' },
+      'roadConditions/verified-copy': { ...report('resident'), verification: 'Verified', source: 'official_report' },
+      'roadConditions/sample': { name: 'Test Road', status: 'PASSABLE', source: 'sample_seed' },
+      'alerts/draft': { status: 'Draft', title: 'Draft' }, 'alerts/public': { status: 'Published', title: 'Advisory' },
+    };
+    for (const [path, data] of Object.entries(values)) await setDoc(doc(store, path), data);
+  });
+});
+
+test('pending road copies are private, while the verified map query is public', async () => {
+  for (const store of [env.unauthenticatedContext().firestore(), db('other'), db('outsider')]) {
+    await assertFails(getDoc(doc(store, 'roadConditions/private-copy')));
+    await assertFails(getDocs(collection(store, 'roadConditions')));
+    await assertFails(getDocs(collectionGroup(store, 'roadConditions')));
+    await assertSucceeds(getDocs(query(collection(store, 'roadConditions'), where('verification', '==', 'Verified'))));
+    await assertSucceeds(getDoc(doc(store, 'roadConditions/verified-copy')));
+  }
+  for (const uid of ['resident', 'official', 'admin']) {
+    await assertSucceeds(getDoc(doc(db(uid), 'roadConditions/private-copy')));
+  }
+  await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'roadConditions/sample')));
+  await assertSucceeds(getDocs(collection(env.unauthenticatedContext().firestore(), 'evacuationCenters')));
+});
+
+function roadPair(store, id, uid = 'resident') {
+  const source = { ...report(uid), type: 'road', roadConditionId: id, roadStatus: 'LIMITED', photoUrl: null };
+  const mirror = { ...source, status: 'LIMITED', reportStatus: 'Pending', source: 'resident_report' };
+  const batch = writeBatch(store);
+  batch.set(doc(store, `reports/${id}`), source);
+  batch.set(doc(store, `roadConditions/${id}`), mirror);
+  return { batch, source, mirror };
+}
+
+test('road submission and review keep the report and its mirror consistent', async () => {
+  const resident = db('resident');
+  const { batch, source, mirror } = roadPair(resident, 'paired');
+  await assertSucceeds(batch.commit());
+  await assertFails(setDoc(doc(resident, 'reports/orphan'), { ...source, roadConditionId: 'orphan' }));
+  await assertFails(setDoc(doc(resident, 'roadConditions/orphan'), { ...mirror, roadConditionId: 'orphan' }));
+  const official = db('official');
+  const review = (status) => {
+    const next = writeBatch(official);
+    next.update(doc(official, 'reports/paired'), { verification: status, status, reviewedBy: 'official' });
+    next.update(doc(official, 'roadConditions/paired'), { verification: status, reportStatus: status, reviewedBy: 'official' });
+    return next.commit();
+  };
+  await assertFails(updateDoc(doc(official, 'roadConditions/paired'), { verification: 'Verified', reportStatus: 'Verified', reviewedBy: 'official' }));
+  await assertFails(updateDoc(doc(official, 'reports/paired'), { verification: 'Verified', status: 'Verified', reviewedBy: 'official' }));
+  await assertSucceeds(review('Verified'));
+  await assertSucceeds(getDoc(doc(db('other'), 'roadConditions/paired')));
+  await assertSucceeds(review('Rejected'));
+  await assertFails(getDoc(doc(db('other'), 'roadConditions/paired')));
+  assert.equal((await getDoc(doc(resident, 'roadConditions/paired'))).data().verification, 'Rejected');
+});
+
+test('residents cannot escalate roles or set arbitrary household membership', async () => {
+  await assertFails(updateDoc(doc(db('resident'), 'users/resident'), { role: 'LGU_ADMIN' }));
+  await assertFails(updateDoc(doc(db('resident'), 'users/resident'), { householdId: 'H-12345' }));
+  await assertSucceeds(updateDoc(doc(db('resident'), 'users/resident'), { name: 'Updated', notificationPreferences: { 'Flood Alerts': false } }));
+  await assertFails(setDoc(doc(db('resident'), 'users/new-official'), profile('BARANGAY_OFFICIAL')));
+  await assertSucceeds(setDoc(doc(db('admin'), 'users/new-official'), profile('BARANGAY_OFFICIAL')));
+});
+test('reports stay private until verified and reviews are assigned-area only', async () => {
+  const resident = db('resident');
+  await assertSucceeds(setDoc(doc(resident, 'reports/new'), report('resident')));
+  await assertFails(setDoc(doc(resident, 'reports/fake'), { ...report('resident'), status: 'Verified', verification: 'Verified', submittedByOfficial: true, verifiedBy: 'resident' }));
+  await assertFails(getDoc(doc(db('other'), 'reports/pending')));
+  await assertSucceeds(getDocs(query(collection(db('other'), 'reports'), where('verification', '==', 'Verified'))));
+  await assertSucceeds(getDocs(query(collection(resident, 'reports'), where('reporterId', '==', 'resident'))));
+  await assertSucceeds(getDocs(query(collection(db('official'), 'reports'), where('barangayId', '==', 'borol_1st'))));
+  await assertFails(getDocs(collection(db('official'), 'reports')));
+  const review = { status: 'Verified', verification: 'Verified', reviewedBy: 'official', verifiedBy: 'official' };
+  await assertFails(updateDoc(doc(resident, 'reports/pending'), { ...review, reviewedBy: 'resident' }));
+  await assertFails(updateDoc(doc(db('outsider'), 'reports/pending'), { ...review, reviewedBy: 'outsider' }));
+  await assertSucceeds(updateDoc(doc(db('official'), 'reports/pending'), review));
+});
+test('only LGU publishes advisories; public queries exclude drafts', async () => {
+  await assertFails(getDoc(doc(db('resident'), 'alerts/draft')));
+  await assertSucceeds(getDocs(query(collection(db('resident'), 'alerts'), where('status', 'in', ['Published', 'Active', 'Monitoring']))));
+  await assertFails(setDoc(doc(db('official'), 'alerts/new'), { status: 'Published' }));
+  await assertSucceeds(setDoc(doc(db('admin'), 'alerts/new'), { status: 'Published' }));
+});
+test('household creation and membership approval are atomic and private', async () => {
+  const resident = db('resident');
+  await assertFails(getDoc(doc(resident, 'households/H-12345')));
+  const request = { userId: 'resident', householdId: 'H-12345', name: 'Resident', relationship: 'Child', status: 'Pending' };
+  const batch = writeBatch(resident);
+  batch.set(doc(resident, 'householdRequests/H-12345_resident'), request);
+  batch.update(doc(resident, 'users/resident'), { pendingHouseholdId: 'H-12345' });
+  await assertSucceeds(batch.commit());
+  await assertSucceeds(getDocs(query(collection(db('head'), 'householdRequests'), where('householdId', '==', 'H-12345'))));
+  await assertFails(updateDoc(doc(resident, 'householdRequests/H-12345_resident'), { status: 'Approved' }));
+  const head = db('head');
+  const approval = writeBatch(head);
+  approval.update(doc(head, 'householdRequests/H-12345_resident'), { status: 'Approved', decidedBy: 'head' });
+  approval.update(doc(head, 'households/H-12345'), { memberUids: ['head', 'resident'], members: [{ id: 'head' }, { id: 'resident' }] });
+  approval.update(doc(head, 'users/resident'), { householdId: 'H-12345', pendingHouseholdId: null });
+  await assertSucceeds(approval.commit());
+  await assertSucceeds(getDoc(doc(resident, 'households/H-12345')));
+  await assertFails(getDoc(doc(db('other'), 'households/H-12345')));
+  const other = db('other');
+  const creation = writeBatch(other);
+  creation.set(doc(other, 'households/H-ABCDE'), { name: 'New', createdBy: 'other', memberUids: ['other'], members: [{ id: 'other' }], barangayId: 'borol_1st' });
+  creation.update(doc(other, 'users/other'), { householdId: 'H-ABCDE' });
+  await assertSucceeds(creation.commit());
+});
+test('official attendance must update its center in the same operation', async () => {
+  const official = db('official');
+  const record = { householdId: 'H-12345', evacuationCenterId: 'center', barangayId: 'borol_1st', recordedBy: 'official', status: 'checked_in', peopleCount: 1, memberIds: ['head'] };
+  await assertFails(setDoc(doc(official, 'evacuationRecords/entry'), record));
+  await assertFails(updateDoc(doc(official, 'evacuationCenters/center'), { occupied: 99, currentOccupancy: 99, occupancyCount: 99 }));
+  const entry = writeBatch(official);
+  entry.set(doc(official, 'evacuationRecords/entry'), record);
+  entry.set(doc(official, 'activeEvacuations/H-12345'), { householdId: 'H-12345', evacuationCenterId: 'center', barangayId: 'borol_1st', memberIds: ['head'], lastAttendanceId: 'entry' });
+  entry.update(doc(official, 'evacuationCenters/center'), { occupied: 1, currentOccupancy: 1, occupancyCount: 1, lastAttendanceId: 'entry' });
+  await assertSucceeds(entry.commit());
+  const checkout = writeBatch(official);
+  checkout.update(doc(official, 'evacuationRecords/entry'), { status: 'checked_out', checkedOutBy: 'official' });
+  checkout.update(doc(official, 'activeEvacuations/H-12345'), { memberIds: [], lastAttendanceId: 'entry' });
+  checkout.update(doc(official, 'evacuationCenters/center'), { occupied: 0, currentOccupancy: 0, occupancyCount: 0, lastAttendanceId: 'entry' });
+  await assertSucceeds(checkout.commit());
+  assert.equal((await getDoc(doc(official, 'evacuationCenters/center'))).data().occupied, 0);
+  await assertFails(updateDoc(doc(db('resident'), 'evacuationCenters/center'), { occupied: 8 }));
+});
+test('device tokens belong only to their signed-in owner', async () => {
+  await assertSucceeds(setDoc(doc(db('resident'), 'users/resident/devices/phone'), { token: 'ExponentPushToken[test]', enabled: true, platform: 'android' }));
+  await assertFails(getDoc(doc(db('other'), 'users/resident/devices/phone')));
+  await assertFails(setDoc(doc(db('other'), 'users/resident/devices/phone'), { token: 'bad', enabled: true }));
+});
+
+test('rejecting membership cannot silently link a resident to another household', async () => {
+  const resident = db('resident');
+  const pending = writeBatch(resident);
+  pending.set(doc(resident, 'householdRequests/H-12345_resident'), { userId: 'resident', householdId: 'H-12345', status: 'Pending' });
+  pending.update(doc(resident, 'users/resident'), { pendingHouseholdId: 'H-12345' });
+  await assertSucceeds(pending.commit());
+  const head = db('head');
+  const reject = (extra) => {
+    const batch = writeBatch(head);
+    batch.update(doc(head, 'householdRequests/H-12345_resident'), { status: 'Rejected', decidedBy: 'head' });
+    batch.update(doc(head, 'users/resident'), { pendingHouseholdId: null, ...extra });
+    return batch.commit();
+  };
+  await assertFails(reject({ householdId: 'H-OTHER' }));
+  await assertSucceeds(reject({}));
+  assert.equal((await getDoc(doc(resident, 'users/resident'))).data().householdId, null);
+});
+
+test('duplicate, cross-area, over-capacity, and closed-center attendance is denied', async () => {
+  const store = db('official');
+  const entry = (id, memberIds, count, actor = store) => {
+    const batch = writeBatch(actor);
+    batch.set(doc(actor, `evacuationRecords/${id}`), {
+      householdId: 'H-12345', evacuationCenterId: 'center', barangayId: 'borol_1st',
+      recordedBy: actor === store ? 'official' : 'outsider', status: 'checked_in', peopleCount: memberIds.length, memberIds,
+    });
+    batch.set(doc(actor, 'activeEvacuations/H-12345'), {
+      householdId: 'H-12345', evacuationCenterId: 'center', barangayId: 'borol_1st', memberIds, lastAttendanceId: id,
+    });
+    batch.update(doc(actor, 'evacuationCenters/center'), { occupied: count, currentOccupancy: count, occupancyCount: count, lastAttendanceId: id });
+    return batch.commit();
+  };
+  await assertFails(entry('foreign', ['head'], 1, db('outsider')));
+  await assertFails(entry('overflow', Array.from({ length: 11 }, (_, i) => `person-${i}`), 11));
+  await env.withSecurityRulesDisabled(async (context) => updateDoc(doc(context.firestore(), 'evacuationCenters/center'), { status: 'CLOSED' }));
+  await assertFails(entry('closed', ['head'], 1));
+  await env.withSecurityRulesDisabled(async (context) => updateDoc(doc(context.firestore(), 'evacuationCenters/center'), { status: 'OPEN' }));
+  await assertSucceeds(entry('valid', ['head'], 1));
+  await assertFails(entry('duplicate', ['head'], 2));
+  assert.equal((await getDoc(doc(store, 'evacuationCenters/center'))).data().occupied, 1);
+});
+test('legacy website role names work without allowing self-promotion', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await updateDoc(doc(context.firestore(), 'users/official'), { role: 'barangay_official' });
+    await updateDoc(doc(context.firestore(), 'users/admin'), { role: 'lgu_mdrrmo' });
+    await updateDoc(doc(context.firestore(), 'users/resident'), { role: 'resident' });
+  });
+  await assertSucceeds(getDocs(query(collection(db('official'), 'reports'), where('barangayId', '==', 'borol_1st'))));
+  await assertSucceeds(setDoc(doc(db('resident'), 'reports/new'), report('resident')));
+  await assertSucceeds(setDoc(doc(db('admin'), 'alerts/new'), { status: 'Published' }));
+  await assertFails(updateDoc(doc(db('resident'), 'users/resident'), { role: 'lgu_mdrrmo' }));
+});
+
+
+test('attendance cannot disguise another barangay household as a local or manual entry', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'households/H-FOREIGN'), {
+      createdBy: 'outsider', barangayId: 'wawa', memberUids: ['outsider'], members: [{ id: 'foreign-member' }],
+    });
+  });
+  const store = db('official');
+  function entry(householdId, manual, id) {
+    const batch = writeBatch(store);
+    batch.set(doc(store, `evacuationRecords/${id}`), { householdId, manual,
+      evacuationCenterId: 'center', barangayId: 'borol_1st', recordedBy: 'official',
+      status: 'checked_in', peopleCount: 1, memberIds: ['person'] });
+    batch.set(doc(store, `activeEvacuations/${householdId}`), { householdId,
+      evacuationCenterId: 'center', barangayId: 'borol_1st', memberIds: ['person'], lastAttendanceId: id });
+    batch.update(doc(store, 'evacuationCenters/center'), { occupied: 1, currentOccupancy: 1, occupancyCount: 1, lastAttendanceId: id });
+    return batch.commit();
+  }
+  await assertFails(entry('H-FOREIGN', false, 'forged-area'));
+  await assertFails(entry('H-FOREIGN', true, 'forged-manual'));
+  await assertFails(entry('H-MISSING', false, 'missing-household'));
+  await assertSucceeds(entry('MANUAL-test-123', true, 'manual-entry'));
+});

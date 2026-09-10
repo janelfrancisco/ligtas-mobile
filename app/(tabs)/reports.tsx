@@ -1,7 +1,10 @@
 import { useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 
+import { LocalizedText as Text } from "@/components/common/LocalizedText";
+import { SyncStatus } from "@/components/common/SyncStatus";
+import { useAuth } from '@/contexts/AuthContext';
 import { AppHeader } from "@/components/layout/AppHeader";
 import { FeedCard, type FeedReport } from "@/components/reports/FeedCard";
 import { FloodReportForm } from "@/components/reports/FloodReportForm";
@@ -27,6 +30,7 @@ import {
 import { colors, fontFamily, spacing, typography } from "@/theme";
 
 export default function ReportsTabScreen() {
+  const { user } = useAuth();
   const { tab: requestedTab } = useLocalSearchParams<{ tab?: ReportsTab }>();
   const [tab, setTab] = useState<ReportsTab>(
     requestedTab === "feed" || requestedTab === "my-reports"
@@ -52,6 +56,8 @@ export default function ReportsTabScreen() {
   }, [requestedTab]);
 
   useEffect(() => {
+    setFeed([]); setMyReports([]); setError('');
+    if (!user?.id) return;
     const unsubscribeFeed = watchReportFeed(setFeed, () =>
       setError("Unable to load report feed."),
     );
@@ -62,7 +68,7 @@ export default function ReportsTabScreen() {
       unsubscribeFeed();
       unsubscribeMine();
     };
-  }, []);
+  }, [user?.id]);
 
   const submitReport = async (payload: FloodReportInput | RoadReportInput) => {
     if (submitting) return;
@@ -103,6 +109,7 @@ export default function ReportsTabScreen() {
             if (next !== "submit") setType(null);
           }}
         />
+        <SyncStatus />
         {error ? <Text style={styles.error}>{error}</Text> : null}
         {tab === "submit" ? (
           <SubmitContent

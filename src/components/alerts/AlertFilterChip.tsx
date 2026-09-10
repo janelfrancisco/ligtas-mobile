@@ -1,5 +1,6 @@
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
 
+import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { colors, fontFamily, radius, spacing, typography } from '@/theme';
 
 export type AlertFilter = 'All' | 'Critical' | 'Weather' | 'Community';

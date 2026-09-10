@@ -33,6 +33,7 @@
     "plugins": [
       "expo-router",
       "expo-notifications",
+      ["expo-camera", { "cameraPermission": "Allow LigTAS to scan household QR codes for evacuation attendance.", "recordAudioAndroid": false }],
       [
         "expo-splash-screen",
         {

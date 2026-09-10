@@ -1,9 +1,11 @@
 import * as ImagePicker from "expo-image-picker";
 import * as Location from "expo-location";
 import { useMemo, useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 
 import { PrimaryButton } from "@/components/buttons/PrimaryButton";
+import { LocalizedText as Text } from "@/components/common/LocalizedText";
+import { LocalizedTextInput as TextInput } from "@/components/common/LocalizedTextInput";
 import { UploadPhotoCard } from "@/components/reports/UploadPhotoCard";
 import {
   searchRoadsByQuery,

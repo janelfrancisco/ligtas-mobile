@@ -1,6 +1,7 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View, ViewStyle, TextStyle } from 'react-native';
+import { Pressable, StyleSheet, View, ViewStyle, TextStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { colors, radius, spacing, typography } from '@/theme';
 
 export interface CheckboxProps {

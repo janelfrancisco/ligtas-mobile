@@ -1,5 +1,7 @@
 import React, { ReactNode } from 'react';
-import { StyleProp, StyleSheet, Text, TextInput as RNTextInput, TextInputProps, View, ViewStyle, TextStyle } from 'react-native';
+import { StyleProp, StyleSheet, TextInput as RNTextInput, TextInputProps, View, ViewStyle, TextStyle } from 'react-native';
+import { LocalizedText as Text } from '@/components/common/LocalizedText';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { colors, radius, spacing, typography } from '@/theme';
 
 export interface InputFieldProps extends Omit<TextInputProps, 'style'> {
@@ -28,6 +30,7 @@ export function InputField({
   style,
   ...inputProps
 }: InputFieldProps) {
+  const { t } = useLanguage();
   const hasError = Boolean(errorMessage);
   const backgroundColor = backgroundVariant === 'dark' ? colors.neutral[900] : colors.surface.default;
   const textColor = backgroundVariant === 'dark' ? colors.text.inverse : colors.text.primary;
@@ -47,6 +50,8 @@ export function InputField({
           placeholderTextColor={colors.text.secondary}
           style={[styles.input, { color: textColor }, inputStyle, style]}
           {...inputProps}
+          placeholder={inputProps.placeholder ? t(inputProps.placeholder) : inputProps.placeholder}
+          accessibilityLabel={inputProps.accessibilityLabel ? t(inputProps.accessibilityLabel) : inputProps.accessibilityLabel}
         />
         {rightElement ? <View style={styles.sideElement}>{rightElement}</View> : null}
       </View>

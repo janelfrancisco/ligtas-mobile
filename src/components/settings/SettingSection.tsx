@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { BaseCard } from '@/components/cards/BaseCard';
+import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { colors, fontFamily, spacing, typography } from '@/theme';
 
 export function SettingSection({ title, children }: { title: string; children: ReactNode }) {

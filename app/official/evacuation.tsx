@@ -1,20 +1,38 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
 import { BaseCard } from '@/components/cards/BaseCard';
+import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { BarangayOfficialHeader } from '@/components/layout/BarangayOfficialHeader';
 import { ScreenContainer } from '@/components/layout/ScreenContainer';
 import type { EvacuationCenter } from '@/components/map/EvacuationCenterCard';
 import { useEvacuationCheckins } from '@/contexts/EvacuationCheckinsContext';
-import { watchEvacuationCenters } from '@/services/mapData';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { watchAttendanceCenters } from '@/services/operationalCache';
+import { checkoutAttendance } from '@/services/attendance';
+import { SyncStatus } from '@/components/common/SyncStatus';
 import { colors, fontFamily, radius, spacing, typography } from '@/theme';
 
 export default function OfficialEvacuation() {
   const { checkins, checkinsToday } = useEvacuationCheckins();
+  const { t } = useLanguage();
   const [centers, setCenters] = useState<EvacuationCenter[]>([]);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [syncError, setSyncError] = useState('');
 
-  useEffect(() => watchEvacuationCenters(setCenters, () => setCenters([])), []);
+  useEffect(() => watchAttendanceCenters(setCenters, () => setSyncError('Unable to refresh centers. Showing saved information.')), []);
+
+  const checkout = (id: string) => Alert.alert(t('Check out these members?'), t('Their attendance history is kept and the center occupancy is updated.'), [
+    { text: t('Cancel'), style: 'cancel' },
+    { text: t('Check Out'), onPress: async () => {
+      if (busy) return;
+      setBusy(id);
+      try { await checkoutAttendance(id); }
+      catch (error) { Alert.alert(t('Unable to check out'), t(error instanceof Error ? error.message : 'Please try again.')); }
+      finally { setBusy(null); }
+    } },
+  ]);
 
   const totals = useMemo(() => {
     const capacity = centers.reduce((sum, center) => sum + (center.capacity ?? 0), 0);
@@ -26,6 +44,8 @@ export default function OfficialEvacuation() {
     <ScreenContainer header={<BarangayOfficialHeader />} scrollable contentContainerStyle={styles.content} backgroundColor={colors.background.default}>
       <View style={styles.inner}>
         <Text style={styles.title}>Evacuation Monitoring</Text>
+        <SyncStatus />
+        {syncError ? <Text style={styles.checkinMeta}>{syncError}</Text> : null}
         <Text style={styles.subtitle}>Track center capacity and QR household check-ins for LGU/barangay response.</Text>
 
         <View style={styles.summaryRow}>
@@ -49,7 +69,11 @@ export default function OfficialEvacuation() {
                 <Text style={styles.checkinName}>{checkin.householdName ?? checkin.householdId}</Text>
                 <Text style={styles.checkinMeta}>{checkin.evacuationCenter}</Text>
                 <Text style={styles.checkinMeta}>{checkin.memberIds.length} member{checkin.memberIds.length === 1 ? '' : 's'} recorded</Text>
+                <Text style={styles.checkinMeta}>{checkin.status === 'checked_out' ? 'Checked out' : 'Currently checked in'}</Text>
               </View>
+              {checkin.status !== 'checked_out' ? <Pressable disabled={!!busy} onPress={() => checkout(checkin.id)} accessibilityLabel="Check out household members" style={{ padding: 10 }}>
+                <Ionicons name="exit-outline" size={24} color={busy === checkin.id ? colors.text.disabled : colors.primary} />
+              </Pressable> : null}
             </BaseCard>
           ))}
           {!checkins.length ? <Empty text="No evacuation check-ins recorded yet." /> : null}

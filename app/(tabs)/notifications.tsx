@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, TouchableOpacity, View } from 'react-native';
 
+import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { NotificationEmptyState } from '@/components/notifications/NotificationEmptyState';
 import { NotificationItem } from '@/components/notifications/NotificationItem';
 import { AppHeader } from '@/components/layout/AppHeader';
@@ -16,8 +17,8 @@ export default function NotificationsScreen() {
   const openNotification = (notification: AppNotification) => {
     markAsRead(notification.id);
     if (notification.kind === 'alert' && notification.targetId) router.push(`/alert-details?alertId=${notification.targetId}`);
-    if (notification.kind === 'evacuation') router.push('/emergency/evacuation');
-    if (notification.kind === 'report') router.push('/reports?tab=my-reports');
+    if (notification.kind === 'evacuation' && notification.targetId) router.push({ pathname: '/alert-details', params: { alertId: notification.targetId } });
+    if (notification.kind === 'report' && notification.targetId) router.push({ pathname: '/report-details', params: { reportId: notification.targetId } });
     if (notification.kind === 'household') router.push('/household');
     if (notification.kind === 'system') router.push('/profile');
   };

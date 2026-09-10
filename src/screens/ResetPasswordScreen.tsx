@@ -1,51 +1,65 @@
-import { SafeAreaView, ScrollView, StyleSheet, Text, View, Pressable } from 'react-native';
+import { useState } from 'react';
+import { ScrollView, StyleSheet, View, Pressable } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { colors, radius, spacing, typography, fontFamily } from '@/theme';
 import { PasswordInput } from '@/components/inputs/PasswordInput';
+import { InputField } from '@/components/inputs/InputField';
 import { PrimaryButton } from '@/components/buttons/PrimaryButton';
 import { TextButton } from '@/components/buttons/TextButton';
+import { LocalizedText as Text } from '@/components/common/LocalizedText';
+import { useAuth } from '@/contexts/AuthContext';
+import { changePassword, connectAccountEmail } from '@/services/api';
 
 export default function ResetPasswordScreen() {
   const router = useRouter();
-
+  const { user } = useAuth();
+  const [current, setCurrent] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [email, setEmail] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const save = async (connect = false) => {
+    if (busy) return;
+    setError(''); setMessage('');
+    if (!current) { setError('Enter your current password.'); return; }
+    if (!connect && password !== confirm) { setError('Passwords do not match.'); return; }
+    setBusy(true);
+    try {
+      if (connect) {
+        await connectAccountEmail(email, current);
+        setMessage('Check your new email and confirm the link. After confirmation, use that email to sign in and recover your password.');
+      } else {
+        await changePassword(current, password);
+        setMessage('Your password has been changed.');
+        setPassword(''); setConfirm('');
+      }
+      setCurrent('');
+    } catch (err) { setError(err instanceof Error ? err.message : 'Unable to update account.'); }
+    finally { setBusy(false); }
+  };
   return (
     <SafeAreaView style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-        <View style={styles.headerRow}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Go back"
-            onPress={() => router.back()}
-            style={styles.backButton}
-          >
-            <Ionicons name="arrow-back" size={20} color={colors.text.primary} />
-          </Pressable>
-        </View>
-
-        <View style={styles.topSection}>
-          <View style={styles.logoContainer}>
-            <Ionicons name="shield-checkmark" size={28} color={colors.text.inverse} />
-          </View>
-          <Text style={styles.appName}>LIGTAS</Text>
-          <View style={styles.logoDivider} />
-        </View>
-
+        <Pressable accessibilityLabel="Go back" onPress={() => router.back()} style={styles.backButton}>
+          <Ionicons name="arrow-back" size={20} color={colors.text.primary} />
+        </Pressable>
         <View style={styles.card}>
-          <Text style={styles.title}>Reset Password</Text>
-          <Text style={styles.subtitle}>Create a new password for your account.</Text>
-
-          <View style={styles.fieldGroup}>
-            <PasswordInput label="New Password" placeholder="••••••••" />
-            <PasswordInput label="Confirm Password" placeholder="••••••••" containerStyle={styles.inputSpacing} />
-          </View>
-
-          <PrimaryButton title="Reset Password" fullWidth onPress={() => router.push('/success')} style={styles.actionButton} />
-
-          <View style={styles.footerRow}>
-            <Text style={styles.footerText}>Remember your password?</Text>
-            <TextButton title="Back to Login" onPress={() => router.replace('/')} />
-          </View>
+          <Text style={styles.title}>Change Password</Text>
+          {!user ? <TextButton title="Return to Login" onPress={() => router.replace('/')} /> : <>
+            <PasswordInput label="Current Password" value={current} onChangeText={setCurrent} />
+            <PasswordInput label="New Password" value={password} onChangeText={setPassword} containerStyle={styles.inputSpacing} />
+            <PasswordInput label="Confirm Password" value={confirm} onChangeText={setConfirm} containerStyle={styles.inputSpacing} />
+            <PrimaryButton title={busy ? 'Saving...' : 'Change Password'} disabled={busy} onPress={() => save()} style={styles.inputSpacing} />
+            <Text style={[styles.subtitle, styles.inputSpacing]}>Account email: {user.email.endsWith('@ligtas.local') ? 'Not connected' : user.email}</Text>
+            <InputField label="New Account Email" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
+            <TextButton title="Verify New Email" onPress={() => save(true)} disabled={busy} />
+          </>}
+          {error ? <Text accessibilityRole="alert" style={{ color: colors.danger }}>{error}</Text> : null}
+          {message ? <Text accessibilityRole="alert" style={{ color: colors.success }}>{message}</Text> : null}
         </View>
       </ScrollView>
     </SafeAreaView>

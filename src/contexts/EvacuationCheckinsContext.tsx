@@ -1,10 +1,15 @@
-import { createContext, ReactNode, useContext, useEffect, useMemo, useState } from 'react';
-import { addDoc, collection, onSnapshot, serverTimestamp, type Timestamp } from 'firebase/firestore';
+import { createContext, useCallback, ReactNode, useContext, useEffect, useMemo, useState } from 'react';
+import { collection, onSnapshot, query, where, type Timestamp } from 'firebase/firestore';
 
 import { useAuth } from '@/contexts/AuthContext';
-import { auth, db } from '@/services/firebase';
+import { db } from '@/services/firebase';
+
+import { queueAttendance, type AttendanceInput } from '@/services/attendance';
 
 export type EvacuationCheckin = {
+  status?: string;
+  manual?: boolean;
+  contact?: string;
   id: string;
   householdId: string;
   householdName?: string;
@@ -38,11 +43,12 @@ export function EvacuationCheckinsProvider({ children }: { children: ReactNode }
       return undefined;
     }
 
-    return onSnapshot(collection(db, 'evacuationRecords'), (snapshot) => {
+    return onSnapshot(query(collection(db, 'evacuationRecords'), ...(user?.role === 'LGU_ADMIN' ? [] : [where('barangayId', '==', user?.barangayId ?? '__unassigned__')])), (snapshot) => {
       setCheckins(snapshot.docs.map((item) => {
         const data = item.data();
         return {
           id: item.id,
+          status: data.status ?? 'checked_in',
           householdId: String(data.householdId ?? ''),
           householdName: typeof data.householdName === 'string' ? data.householdName : undefined,
           evacuationCenterId: typeof data.evacuationCenterId === 'string' ? data.evacuationCenterId : undefined,
@@ -57,24 +63,14 @@ export function EvacuationCheckinsProvider({ children }: { children: ReactNode }
       console.error('Evacuation check-in sync failed:', error);
       setCheckins([]);
     });
-  }, [initializing, user?.role]);
+  }, [initializing, user?.id, user?.role, user?.barangayId]);
 
-  const hasCheckin = (householdId: string, evacuationCenter: string) => checkins.some((item) => (
-    item.householdId === householdId && item.evacuationCenter === evacuationCenter
-  ));
+  const hasCheckin = useCallback((householdId: string, evacuationCenter: string) => checkins.some((item) => (
+    item.status !== 'checked_out' && item.householdId === householdId && item.evacuationCenter === evacuationCenter
+  )), [checkins]);
 
-  const recordCheckin = async (checkin: Omit<EvacuationCheckin, 'id' | 'recordedAt' | 'recordedBy'>) => {
-    if (hasCheckin(checkin.householdId, checkin.evacuationCenter)) return false;
-
-    await addDoc(collection(db, 'evacuationRecords'), {
-      ...checkin,
-      recordedBy: auth.currentUser?.uid ?? null,
-      recordedByName: auth.currentUser?.displayName ?? auth.currentUser?.email ?? 'Barangay Official',
-      recordedAt: serverTimestamp(),
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-
+  const recordCheckin = async (checkin: AttendanceInput) => {
+    await queueAttendance(checkin);
     return true;
   };
 
@@ -83,7 +79,7 @@ export function EvacuationCheckinsProvider({ children }: { children: ReactNode }
     checkinsToday: checkins.filter((item) => isToday(item.recordedAt)).length,
     hasCheckin,
     recordCheckin,
-  }), [checkins]);
+  }), [checkins, hasCheckin]);
 
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

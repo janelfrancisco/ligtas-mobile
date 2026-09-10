@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import * as ImagePicker from 'expo-image-picker';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { PrimaryButton } from '@/components/buttons/PrimaryButton';
+import { LocalizedText as Text } from '@/components/common/LocalizedText';
+import { LocalizedTextInput as TextInput } from '@/components/common/LocalizedTextInput';
 import { UploadPhotoCard } from '@/components/reports/UploadPhotoCard';
 import type { FloodReportInput } from '@/services/reports';
 import { colors, fontFamily, radius, spacing, typography } from '@/theme';

@@ -1,5 +1,6 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { colors, fontFamily, radius, spacing, typography } from '@/theme';
 
 export type AlertStatus = 'Active' | 'Monitoring' | 'Resolved';

@@ -1,5 +1,7 @@
 import React, { ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View, ViewStyle, TextStyle } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View, ViewStyle, TextStyle } from 'react-native';
+import { LocalizedText as Text } from '@/components/common/LocalizedText';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { colors, radius, spacing, typography } from '@/theme';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'text';
@@ -72,6 +74,7 @@ export function ButtonBase({
   textStyle,
   testID,
 }: ButtonBaseProps) {
+  const { t } = useLanguage();
   const buttonStyle = [
     styles.button,
     variantStyles[variant].button,
@@ -92,7 +95,7 @@ export function ButtonBase({
       onPress={onPress}
       disabled={disabled || isLoading}
       style={({ pressed }) => [buttonStyle, pressed && !disabled && styles.pressed]}
-      accessibilityLabel={accessibilityLabel ?? title}
+      accessibilityLabel={t(accessibilityLabel ?? title)}
       accessibilityRole="button"
       testID={testID}>
       {isLoading && <ActivityIndicator color={variant === 'outline' ? colors.primary : colors.text.inverse} style={styles.loading} />}

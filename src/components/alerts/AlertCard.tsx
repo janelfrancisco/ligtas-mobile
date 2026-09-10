@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import type { ComponentProps } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { BaseCard } from '@/components/cards/BaseCard';
+import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { colors, fontFamily, radius, spacing, typography } from '@/theme';
 
 export type AlertCategory = 'Critical' | 'Weather' | 'Community';

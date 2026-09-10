@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, type Href } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { BaseCard } from '@/components/cards/BaseCard';
+import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { BarangayOfficialHeader } from '@/components/layout/BarangayOfficialHeader';
 import { ScreenContainer } from '@/components/layout/ScreenContainer';
 import { useOfficialReports } from '@/contexts/OfficialReportsContext';

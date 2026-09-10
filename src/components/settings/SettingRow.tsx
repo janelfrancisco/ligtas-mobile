@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, View } from 'react-native';
 
+import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { colors, fontFamily, spacing, typography } from '@/theme';
 
 type IconName = keyof typeof Ionicons.glyphMap;

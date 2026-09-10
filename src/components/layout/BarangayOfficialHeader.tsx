@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { colors, fontFamily, typography } from '@/theme';
 import { useOfficialAlerts } from '@/contexts/OfficialAlertsContext';
 

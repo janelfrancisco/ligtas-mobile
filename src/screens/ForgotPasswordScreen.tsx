@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { SafeAreaView, ScrollView, StyleSheet, Text, View, Pressable } from 'react-native';
+import { SafeAreaView, ScrollView, StyleSheet, View, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { colors, radius, spacing, typography, fontFamily } from '@/theme';
 import { InputField } from '@/components/inputs/InputField';
 import { PrimaryButton } from '@/components/buttons/PrimaryButton';
 import { TextButton } from '@/components/buttons/TextButton';
+import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { sendResetLink } from '@/services/api';
 
 export default function ForgotPasswordScreen() {
@@ -28,7 +29,7 @@ export default function ForgotPasswordScreen() {
     setLoading(true);
     try {
       await sendResetLink(account);
-      setMessage('Password reset link sent. Please check the registered email inbox.');
+      setMessage('If an account uses this email, a password reset link will arrive in its inbox.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to send reset link.');
     } finally {
@@ -60,12 +61,12 @@ export default function ForgotPasswordScreen() {
 
         <View style={styles.card}>
           <Text style={styles.title}>Forgot Password</Text>
-          <Text style={styles.subtitle}>Enter your official email or resident mobile number to receive a reset link.</Text>
+          <Text style={styles.subtitle}>Enter your registered email address to receive a reset link.</Text>
 
           <View style={styles.fieldGroup}>
             <InputField
-              label="Email or Mobile Number"
-              placeholder="you@example.com or 912 345 6789"
+              label="Email"
+              placeholder="you@example.com"
               keyboardType="email-address"
               autoCapitalize="none"
               autoCorrect={false}

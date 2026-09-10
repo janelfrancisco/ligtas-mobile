@@ -2,15 +2,16 @@ import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
 import {
   Alert,
+  Image,
   Modal,
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from "react-native";
 
 import { BaseCard } from "@/components/cards/BaseCard";
+import { LocalizedText as Text } from "@/components/common/LocalizedText";
 import { BarangayOfficialHeader } from "@/components/layout/BarangayOfficialHeader";
 import { ScreenContainer } from "@/components/layout/ScreenContainer";
 import {
@@ -18,38 +19,55 @@ import {
   useOfficialReports
 } from "@/contexts/OfficialReportsContext";
 import { colors, fontFamily, radius, spacing, typography } from "@/theme";
+import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 type Tab = "verify" | "feed" | "mine";
 type FeedFilter = "All" | "Flooding" | "Road Obstruction";
 
 export default function OfficialReports() {
+  const { user } = useAuth();
+  const { t } = useLanguage();
   const { reports, verifyReport, rejectReport } = useOfficialReports();
   const [tab, setTab] = useState<Tab>("verify");
   const [filter, setFilter] = useState<FeedFilter>("All");
   const [selected, setSelected] = useState<OfficialReport | null>(null);
+  const [actionId, setActionId] = useState<string | null>(null);
   const pending = reports.filter(
     (report) => report.status === "Pending" && !report.submittedByOfficial,
-  );
+  ).sort((a, b) => ['Critical', 'High', 'Normal'].indexOf(a.priority ?? 'Normal') - ['Critical', 'High', 'Normal'].indexOf(b.priority ?? 'Normal'));
   const feed = reports.filter(
     (report) =>
       report.status === "Verified" &&
       (filter === "All" || report.type === filter),
   );
   const mine = reports.filter((report) => report.submittedByOfficial);
+  const ownReports = mine.filter((report) => report.reporterId === user?.id);
   const confirm = (report: OfficialReport, action: "verify" | "reject") =>
     Alert.alert(
-      action === "verify" ? "Verify this report?" : "Reject this report?",
+      t(action === "verify" ? "Verify this report?" : "Reject this report?"),
       undefined,
       [
-        { text: "Cancel", style: "cancel" },
+        { text: t("Cancel"), style: "cancel" },
         {
-          text: action === "verify" ? "Verify" : "Reject",
+          text: t(action === "verify" ? "Verify" : "Reject"),
           style: action === "reject" ? "destructive" : "default",
-          onPress: () => {
-            action === "verify"
-              ? verifyReport(report.id)
-              : rejectReport(report.id);
-            setSelected(null);
+          onPress: async () => {
+            setActionId(`${report.id}:${action}`);
+            try {
+              if (action === "verify") await verifyReport(report.id);
+              else await rejectReport(report.id);
+              setSelected(null);
+            } catch (error) {
+              Alert.alert(
+                t("Update failed"),
+                t(error instanceof Error
+                  ? error.message
+                  : "Unable to save this report update."),
+              );
+            } finally {
+              setActionId(null);
+            }
           },
         },
       ],
@@ -103,6 +121,7 @@ export default function OfficialReports() {
                   onOpen={() => setSelected(report)}
                   onVerify={() => confirm(report, "verify")}
                   onReject={() => confirm(report, "reject")}
+                  busy={actionId?.startsWith(`${report.id}:`) ?? false}
                 />
               ))
             ) : (
@@ -151,7 +170,7 @@ export default function OfficialReports() {
         {tab === "mine" ? (
           <>
             <Text style={styles.sectionTitle}>My Reports</Text>
-            {mine.map((report) => (
+            {ownReports.map((report) => (
               <ReportCard
                 key={report.id}
                 report={report}
@@ -166,6 +185,7 @@ export default function OfficialReports() {
         onClose={() => setSelected(null)}
         onVerify={() => selected && confirm(selected, "verify")}
         onReject={() => selected && confirm(selected, "reject")}
+        busy={selected ? actionId?.startsWith(`${selected.id}:`) ?? false : false}
       />
     </ScreenContainer>
   );
@@ -176,11 +196,13 @@ function VerificationCard({
   onOpen,
   onVerify,
   onReject,
+  busy,
 }: {
   report: OfficialReport;
   onOpen: () => void;
   onVerify: () => void;
   onReject: () => void;
+  busy: boolean;
 }) {
   return (
     <BaseCard style={styles.verificationCard}>
@@ -195,15 +217,17 @@ function VerificationCard({
       <View style={styles.actionRow}>
         <Pressable
           accessibilityRole="button"
-          style={styles.verifyButton}
+          disabled={busy}
+          style={[styles.verifyButton, busy && styles.disabledButton]}
           onPress={onVerify}
         >
           <Ionicons name="checkmark" size={17} color={colors.text.inverse} />
-          <Text style={styles.verifyText}>Verify</Text>
+          <Text style={styles.verifyText}>{busy ? "Saving..." : "Verify"}</Text>
         </Pressable>
         <Pressable
           accessibilityRole="button"
-          style={styles.rejectButton}
+          disabled={busy}
+          style={[styles.rejectButton, busy && styles.disabledButton]}
           onPress={onReject}
         >
           <Ionicons name="close" size={17} color={colors.danger} />
@@ -233,11 +257,15 @@ function ReportCard({
           { backgroundColor: report.photoColor ?? "#CBD5E1" },
         ]}
       >
-        <Ionicons
-          name="image-outline"
-          size={22}
-          color="rgba(255,255,255,0.92)"
-        />
+        {report.photoUrl ? (
+          <Image source={{ uri: report.photoUrl }} style={styles.thumbnailImage} resizeMode="cover" />
+        ) : (
+          <Ionicons
+            name="image-outline"
+            size={22}
+            color="rgba(255,255,255,0.92)"
+          />
+        )}
       </View>
       <View style={styles.feedCopy}>
         <ReportHeader report={report} />
@@ -319,11 +347,13 @@ function ReportDetails({
   onClose,
   onVerify,
   onReject,
+  busy,
 }: {
   report: OfficialReport | null;
   onClose: () => void;
   onVerify: () => void;
   onReject: () => void;
+  busy: boolean;
 }) {
   if (!report) return null;
   return (
@@ -343,11 +373,15 @@ function ReportDetails({
                 { backgroundColor: report.photoColor ?? "#CBD5E1" },
               ]}
             >
-              <Ionicons
-                name="image-outline"
-                size={34}
-                color="rgba(255,255,255,0.9)"
-              />
+              {report.photoUrl ? (
+                <Image source={{ uri: report.photoUrl }} style={styles.detailPhoto} resizeMode="cover" />
+              ) : (
+                <Ionicons
+                  name="image-outline"
+                  size={34}
+                  color="rgba(255,255,255,0.9)"
+                />
+              )}
             </View>
             <ReportHeader report={report} />
             <Text style={styles.detailLocation}>{report.location}</Text>
@@ -366,10 +400,10 @@ function ReportDetails({
           </ScrollView>
           {report.status === "Pending" && !report.submittedByOfficial ? (
             <View style={styles.detailActions}>
-              <Pressable style={styles.verifyButton} onPress={onVerify}>
-                <Text style={styles.verifyText}>Verify</Text>
+              <Pressable disabled={busy} style={[styles.verifyButton, busy && styles.disabledButton]} onPress={onVerify}>
+                <Text style={styles.verifyText}>{busy ? "Saving..." : "Verify"}</Text>
               </Pressable>
-              <Pressable style={styles.rejectButton} onPress={onReject}>
+              <Pressable disabled={busy} style={[styles.rejectButton, busy && styles.disabledButton]} onPress={onReject}>
                 <Text style={styles.rejectText}>Reject</Text>
               </Pressable>
             </View>
@@ -557,6 +591,7 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     color: colors.danger,
   },
+  disabledButton: { opacity: 0.65 },
   filters: { flexDirection: "row", gap: 7, marginBottom: 11 },
   filter: {
     borderRadius: radius.full,
@@ -592,7 +627,9 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
     alignItems: "center",
     justifyContent: "center",
+    overflow: "hidden",
   },
+  thumbnailImage: { width: "100%", height: "100%" },
   feedCopy: { flex: 1 },
   barangay: {
     ...typography.styles.caption,
@@ -649,7 +686,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 14,
+    overflow: "hidden",
   },
+  detailPhoto: { width: "100%", height: "100%" },
   detailLocation: {
     ...typography.styles.title,
     fontFamily: fontFamily.bold,

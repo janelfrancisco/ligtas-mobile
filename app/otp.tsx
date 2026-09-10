@@ -1,5 +1,5 @@
-import OtpVerificationScreen from '@/screens/OtpVerificationScreen';
+import { Redirect } from 'expo-router';
 
 export default function OtpRoute() {
-  return <OtpVerificationScreen />;
+  return <Redirect href="/forgot-password" />;
 }

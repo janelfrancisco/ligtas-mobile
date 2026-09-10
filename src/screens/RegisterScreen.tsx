@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, SafeAreaView, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { colors, radius, spacing, typography, fontFamily } from '@/theme';
@@ -8,6 +8,7 @@ import { PasswordInput } from '@/components/inputs/PasswordInput';
 import { PrimaryButton } from '@/components/buttons/PrimaryButton';
 import { TextButton } from '@/components/buttons/TextButton';
 import { Checkbox } from '@/components/common/Checkbox';
+import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { useAuth } from '@/contexts/AuthContext';
 import { watchBarangays, type Barangay } from '@/services/barangays';
 
@@ -20,6 +21,7 @@ export default function RegisterScreen() {
   const [barangay, setBarangay] = useState('');
   const [barangayId, setBarangayId] = useState('');
   const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
@@ -40,7 +42,7 @@ export default function RegisterScreen() {
     }
     setLoading(true);
     try {
-      await signUpResident({ name, phone, password, barangayId: barangayId || undefined });
+      await signUpResident({ name, phone, email, password, barangayId: barangayId || undefined });
       router.replace('/(tabs)/home');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to create account');
@@ -104,6 +106,7 @@ export default function RegisterScreen() {
               }
               containerStyle={styles.inputFieldSpacing}
             />
+            <InputField label="Email" placeholder="you@example.com" keyboardType="email-address" autoCapitalize="none" autoCorrect={false} value={email} onChangeText={setEmail} containerStyle={styles.inputFieldSpacing} />
             <PasswordInput label="Password" placeholder="••••••••" value={password} onChangeText={setPassword} containerStyle={styles.inputFieldSpacing} />
             <PasswordInput label="Confirm Password" placeholder="••••••••" value={confirmPassword} onChangeText={setConfirmPassword} containerStyle={styles.inputFieldSpacing} errorMessage={error} />
           </View>

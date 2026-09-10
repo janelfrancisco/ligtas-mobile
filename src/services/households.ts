@@ -1,65 +1,119 @@
-import { doc, getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
-
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { collection, doc, getDoc, onSnapshot, query, runTransaction, serverTimestamp, where } from 'firebase/firestore';
 import { auth, db } from '@/services/firebase';
+import { normalizePhone, parseHouseholdQr } from '@/services/validation';
+import { readWithTimeout } from '@/services/readTimeout';
 
-export type HouseholdMember = {
-  id: string;
-  name: string;
-  relationship: string;
-};
-
+export type HouseholdMember = { id: string; name: string; relationship: string; userId?: string };
 export type HouseholdRecord = {
-  name: string;
-  id: string;
-  street: string;
-  barangay: string;
-  contact: string;
-  head: string;
-  members: HouseholdMember[];
+  name: string; id: string; street: string; barangay: string; barangayId?: string;
+  contact: string; head: string; members: HouseholdMember[]; createdBy?: string; memberUids?: string[];
 };
-
-function householdFromDoc(id: string, data: any): HouseholdRecord {
-  return {
-    id,
-    name: String(data.name ?? data.householdName ?? 'Household'),
-    street: String(data.street ?? data.address ?? ''),
-    barangay: String(data.barangay ?? data.barangayName ?? data.barangayId ?? ''),
-    contact: String(data.contact ?? data.contactNumber ?? ''),
-    head: String(data.head ?? data.householdHead ?? ''),
-    members: Array.isArray(data.members)
-      ? data.members.map((member: any, index: number) => ({
-        id: String(member.id ?? index),
-        name: String(member.name ?? ''),
-        relationship: String(member.relationship ?? ''),
-      }))
-      : [],
-  };
+export type HouseholdRequest = { id: string; householdId: string; userId: string; name: string; relationship: string; status: 'Pending' | 'Approved' | 'Rejected' };
+function currentUser() {
+  if (!auth.currentUser) throw new Error('Please log in first.');
+  return auth.currentUser;
 }
-
-export async function getHousehold(id: string) {
-  const snapshot = await getDoc(doc(db, 'households', id));
-  if (!snapshot.exists()) return null;
-  return householdFromDoc(snapshot.id, snapshot.data());
+function fromDoc(id: string, data: any): HouseholdRecord {
+  return { id, name: String(data.name ?? data.householdName ?? 'Household'),
+    street: String(data.street ?? data.address ?? ''), barangay: String(data.barangay ?? data.barangayId ?? ''),
+    barangayId: data.barangayId, contact: String(data.contact ?? data.contactNumber ?? ''),
+    head: String(data.head ?? data.householdHead ?? ''), createdBy: data.createdBy,
+    memberUids: data.memberUids ?? [], members: Array.isArray(data.members) ? data.members : [] };
 }
-
-export async function createHousehold(input: Omit<HouseholdRecord, 'id'>) {
-  const user = auth.currentUser;
-  const id = `H-${Math.floor(10000 + Math.random() * 89999)}`;
-  await setDoc(doc(db, 'households', id), {
-    ...input,
-    householdId: id,
-    createdBy: user?.uid ?? null,
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  });
-
-  if (user) {
-    await updateDoc(doc(db, 'users', user.uid), {
-      householdId: id,
-      updatedAt: serverTimestamp(),
-    }).catch(() => undefined);
+const cacheKey = (id: string) => `ligtas:household:${currentUser().uid}:${id}`;
+export async function getHousehold(value: string) {
+  const id = parseHouseholdQr(value);
+  const key = cacheKey(id);
+  try {
+    const snapshot = await readWithTimeout(getDoc(doc(db, 'households', id)));
+    if (!snapshot.exists()) return null;
+    const household = fromDoc(id, snapshot.data());
+    await AsyncStorage.setItem(key, JSON.stringify(household));
+    return household;
+  } catch (error) {
+    if ((error as { code?: string }).code !== 'unavailable' && !/timed out/i.test(String(error))) throw error;
+    const cached = await AsyncStorage.getItem(key);
+    if (!cached) throw new Error('This household is not available offline. Use manual registration.');
+    return JSON.parse(cached) as HouseholdRecord;
   }
-
-  return { ...input, id };
 }
-
+export function watchHousehold(id: string, onChange: (household: HouseholdRecord | null) => void, onError: (message: string) => void) {
+  const key = cacheKey(id);
+  let live = false;
+  let active = true;
+  void AsyncStorage.getItem(key).then((cached) => { if (active && !live && cached) onChange(JSON.parse(cached)); }).catch(() => undefined);
+  const stop = onSnapshot(doc(db, 'households', id), (snapshot) => {
+    live = true;
+    const household = snapshot.exists() ? fromDoc(id, snapshot.data()) : null;
+    onChange(household);
+    if (household) void AsyncStorage.setItem(key, JSON.stringify(household)).catch(() => undefined);
+  }, (error) => onError(error.code === 'permission-denied' ? 'You cannot access this household.' : 'Unable to refresh household. Showing saved information.'));
+  return () => { active = false; stop(); };
+}
+export async function createHousehold(input: Omit<HouseholdRecord, 'id'>) {
+  const user = currentUser();
+  const ref = doc(collection(db, 'households'));
+  const id = `H-${ref.id.toUpperCase()}`;
+  const profileRef = doc(db, 'users', user.uid);
+  if (!input.name.trim() || !input.street.trim() || !input.members.length) throw new Error('Complete household details and add its members.');
+  const contact = normalizePhone(input.contact);
+  if (input.members.length > 100 || input.members.some((member) => !member.name.trim() || !member.relationship.trim())
+    || new Set(input.members.map((member) => member.id)).size !== input.members.length) throw new Error('Check member names, relationships, and duplicate entries.');
+  await runTransaction(db, async (transaction) => {
+    const profile = (await transaction.get(profileRef)).data();
+    if (!profile?.barangayId) throw new Error('Select your barangay in your profile first.');
+    if (profile.householdId) throw new Error('You already belong to a household.');
+    if (profile.pendingHouseholdId) throw new Error('You have a membership request awaiting approval. Ask the household head to decide it first.');
+    const area = (await transaction.get(doc(db, 'barangays', profile.barangayId))).data();
+    if (!area) throw new Error('Your assigned barangay is unavailable. Update your profile.');
+    transaction.set(doc(db, 'households', id), { ...input, contact, householdId: id,
+      barangay: area.name ?? area.displayName ?? profile.barangayId,
+      barangayId: profile.barangayId, createdBy: user.uid, memberUids: [user.uid],
+      createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+    transaction.update(profileRef, { householdId: id, updatedAt: serverTimestamp() });
+  });
+  return { ...input, id, contact, createdBy: user.uid, memberUids: [user.uid] };
+}
+export async function requestHouseholdMembership(value: string, relationship: string) {
+  const user = currentUser();
+  const householdId = parseHouseholdQr(value);
+  if (!relationship.trim()) throw new Error('Enter your relationship to the household head.');
+  const requestRef = doc(db, 'householdRequests', `${householdId}_${user.uid}`);
+  await runTransaction(db, async (transaction) => {
+    const profileRef = doc(db, 'users', user.uid);
+    const profile = (await transaction.get(profileRef)).data();
+    if (profile?.householdId) throw new Error('You already belong to a household.');
+    if (profile?.pendingHouseholdId && profile.pendingHouseholdId !== householdId) throw new Error('You already have a request awaiting approval.');
+    transaction.set(requestRef, { householdId, userId: user.uid, name: profile?.name ?? user.displayName ?? '',
+      relationship: relationship.trim(), status: 'Pending', createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+    transaction.update(profileRef, { pendingHouseholdId: householdId, updatedAt: serverTimestamp() });
+  });
+}
+export function watchHouseholdRequests(householdId: string | null, onChange: (requests: HouseholdRequest[]) => void, onError: () => void) {
+  const field = householdId ? 'householdId' : 'userId';
+  return onSnapshot(query(collection(db, 'householdRequests'), where(field, '==', householdId ?? currentUser().uid)),
+    (snapshot) => onChange(snapshot.docs.map((item) => ({ ...item.data(), id: item.id } as HouseholdRequest))), onError);
+}
+export async function decideHouseholdRequest(request: HouseholdRequest, approve: boolean) {
+  const user = currentUser();
+  const householdRef = doc(db, 'households', request.householdId);
+  const requestRef = doc(db, 'householdRequests', request.id);
+  const applicantRef = doc(db, 'users', request.userId);
+  await runTransaction(db, async (transaction) => {
+    const household = (await transaction.get(householdRef)).data();
+    const pending = (await transaction.get(requestRef)).data();
+    const applicant = (await transaction.get(applicantRef)).data();
+    if (household?.createdBy !== user.uid || pending?.status !== 'Pending') throw new Error('This request is no longer available for approval.');
+    if (applicant?.householdId) throw new Error('This resident already belongs to a household.');
+    if (approve) {
+      transaction.update(householdRef, {
+        memberUids: Array.from(new Set([...(household.memberUids ?? [household.createdBy]), request.userId])),
+        members: [...household.members, { id: request.userId, userId: request.userId, name: pending.name, relationship: pending.relationship }],
+        updatedAt: serverTimestamp(),
+      });
+    }
+    transaction.update(requestRef, { status: approve ? 'Approved' : 'Rejected', decidedBy: user.uid, updatedAt: serverTimestamp() });
+    transaction.update(applicantRef, { ...(approve ? { householdId: request.householdId } : {}), pendingHouseholdId: null, updatedAt: serverTimestamp() });
+  });
+}

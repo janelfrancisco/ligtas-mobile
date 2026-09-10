@@ -1,6 +1,7 @@
 import { addDoc, collection, doc, getDoc, serverTimestamp, updateDoc } from 'firebase/firestore';
 
 import { auth, db } from '@/services/firebase';
+import { normalizeUserRole } from '@/services/validation';
 
 export type OfficialAlertPriority = 'Critical' | 'High' | 'Normal';
 export type OfficialAlertCategory =
@@ -31,21 +32,21 @@ const barangayNames: Record<string, string> = {
   barangay_wawa: 'Wawa',
 };
 
-async function requireLguProfile() {
+async function requireOfficialProfile() {
   const user = auth.currentUser;
   if (!user) throw new Error('Please log in first.');
 
   const snapshot = await getDoc(doc(db, 'users', user.uid));
   const data = snapshot.exists() ? snapshot.data() : {};
-  const role = String(data.role ?? 'RESIDENT');
+  const role = normalizeUserRole(data.role);
 
   if (role !== 'LGU_ADMIN') {
-    throw new Error('Only LGU/MDRRMO personnel can create and publish official alerts.');
+    throw new Error('Only LGU/MDRRMO accounts can publish announcements.');
   }
 
   return {
     id: user.uid,
-    name: String(data.name ?? data.displayName ?? user.displayName ?? user.email ?? 'LGU/MDRRMO'),
+    name: String(data.name ?? data.displayName ?? user.displayName ?? user.email ?? 'Official'),
     role,
   };
 }
@@ -92,7 +93,7 @@ function defaultRecommendations(category: OfficialAlertCategory) {
 }
 
 export async function createOfficialAlert(input: OfficialAlertWriteInput, publish: boolean) {
-  const profile = await requireLguProfile();
+  const profile = await requireOfficialProfile();
   const barangayIds = uniqueBarangayIds(input.barangayIds);
   const affectedAreas = barangayIds.length
     ? barangayIds.map((id) => barangayNames[id])
@@ -108,7 +109,7 @@ export async function createOfficialAlert(input: OfficialAlertWriteInput, publis
     title,
     message,
     description: message,
-    source: 'LGU/MDRRMO',
+    source: profile.role === 'LGU_ADMIN' ? 'LGU/MDRRMO' : 'Barangay Official',
     status: publish ? 'active' : 'draft',
     coverageArea: barangayIds.length ? 'barangay' : 'municipality',
     barangayId: barangayIds[0] ?? null,
@@ -130,7 +131,7 @@ export async function createOfficialAlert(input: OfficialAlertWriteInput, publis
 }
 
 export async function publishOfficialAlert(id: string) {
-  await requireLguProfile();
+  await requireOfficialProfile();
   await updateDoc(doc(db, 'alerts', id), {
     status: 'active',
     publishedAt: serverTimestamp(),

@@ -1,166 +1,75 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Crypto from 'expo-crypto';
 import * as Device from 'expo-device';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
-import { arrayUnion, doc, getDoc, serverTimestamp, updateDoc } from 'firebase/firestore';
-
+import { doc, getDoc, serverTimestamp, setDoc, deleteDoc } from 'firebase/firestore';
 import { auth, db } from '@/services/firebase';
 
-export type PushRegistrationState = {
-  enabled: boolean;
-  token?: string | null;
-  message?: string;
-};
-
+export type PushRegistrationState = { enabled: boolean; token?: string | null; message?: string };
 type NotificationsModule = typeof import('expo-notifications');
 
-function isAndroidExpoGo() {
-  return Platform.OS === 'android' && Constants.executionEnvironment === 'storeClient';
-}
-
-async function notificationModule(): Promise<NotificationsModule | null> {
-  if (isAndroidExpoGo()) return null;
-
-  const Notifications = await import('expo-notifications');
-  Notifications.setNotificationHandler({
+export async function notificationModule(): Promise<NotificationsModule | null> {
+  if (Platform.OS === 'web' || (Platform.OS === 'android' && Constants.executionEnvironment === 'storeClient')) return null;
+  const notifications = await import('expo-notifications');
+  notifications.setNotificationHandler({
     handleNotification: async () => ({
-      shouldShowAlert: true,
-      shouldPlaySound: true,
-      shouldSetBadge: true,
-      shouldShowBanner: true,
-      shouldShowList: true,
+      shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: true,
     }),
   });
-
-  return Notifications;
+  return notifications;
 }
 
-function currentProjectId() {
-  return Constants.easConfig?.projectId ?? Constants.expoConfig?.extra?.eas?.projectId;
+async function installationId() {
+  const key = 'ligtas:notification-installation';
+  const saved = await AsyncStorage.getItem(key);
+  if (saved) return saved;
+  const id = Crypto.randomUUID();
+  await AsyncStorage.setItem(key, id);
+  return id;
 }
-
-async function ensureAndroidChannel(Notifications: NotificationsModule) {
-  if (Platform.OS !== 'android') return;
-
-  await Notifications.setNotificationChannelAsync('default', {
-    name: 'LigTAS Alerts',
-    importance: Notifications.AndroidImportance.MAX,
-    vibrationPattern: [0, 250, 250, 250],
-    lightColor: '#2563EB',
-  });
-}
+async function deviceRef(uid: string) { return doc(db, 'users', uid, 'devices', await installationId()); }
 
 export async function getPushRegistrationState(): Promise<PushRegistrationState> {
-  const currentUser = auth.currentUser;
-  if (!currentUser) return { enabled: false, message: 'Please log in first.' };
-
-  const snapshot = await getDoc(doc(db, 'users', currentUser.uid));
-  const data = snapshot.exists() ? snapshot.data() : {};
-
-  return {
-    enabled: data.pushNotificationsEnabled === true,
-    token: typeof data.expoPushToken === 'string' ? data.expoPushToken : null,
-  };
+  const uid = auth.currentUser?.uid;
+  if (!uid) return { enabled: false };
+  const data = (await getDoc(await deviceRef(uid))).data();
+  return { enabled: data?.enabled === true, token: data?.token ?? null };
 }
-
 export async function registerForPushNotifications(): Promise<PushRegistrationState> {
-  const currentUser = auth.currentUser;
-  if (!currentUser) return { enabled: false, message: 'Please log in first.' };
-
-  const Notifications = await notificationModule();
-  if (!Notifications) {
-    await updateDoc(doc(db, 'users', currentUser.uid), {
-      pushNotificationsEnabled: false,
-      pushNotificationPermission: 'expo-go-android-unavailable',
-      pushNotificationUpdatedAt: serverTimestamp(),
-    }).catch(() => undefined);
-
-    return {
-      enabled: false,
-      message: 'Android push notifications need a development build. Expo Go cannot create push tokens on SDK 54.',
-    };
-  }
-
-  await ensureAndroidChannel(Notifications);
-
-  if (!Device.isDevice) {
-    return {
-      enabled: false,
-      message: 'Push notifications need a real phone or a development build device.',
-    };
-  }
-
-  const { status: existingStatus } = await Notifications.getPermissionsAsync();
-  let finalStatus = existingStatus;
-
-  if (existingStatus !== 'granted') {
-    const permission = await Notifications.requestPermissionsAsync();
-    finalStatus = permission.status;
-  }
-
-  if (finalStatus !== 'granted') {
-    await updateDoc(doc(db, 'users', currentUser.uid), {
-      pushNotificationsEnabled: false,
-      pushNotificationPermission: finalStatus,
-      pushNotificationUpdatedAt: serverTimestamp(),
-    });
-
-    return {
-      enabled: false,
-      message: 'Notification permission was not granted.',
-    };
-  }
-
-  const projectId = currentProjectId();
-  if (!projectId) {
-    await updateDoc(doc(db, 'users', currentUser.uid), {
-      pushNotificationsEnabled: false,
-      pushNotificationPermission: finalStatus,
-      pushNotificationUpdatedAt: serverTimestamp(),
-    });
-
-    return {
-      enabled: false,
-      message: 'Expo project ID is missing. Push tokens need an EAS project/development build.',
-    };
-  }
-
-  try {
-    const token = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
-
-    await updateDoc(doc(db, 'users', currentUser.uid), {
-      expoPushToken: token,
-      pushTokens: arrayUnion(token),
-      pushNotificationsEnabled: true,
-      pushNotificationPermission: finalStatus,
-      pushNotificationPlatform: Platform.OS,
-      pushNotificationProjectId: projectId,
-      pushNotificationUpdatedAt: serverTimestamp(),
-    });
-
-    return { enabled: true, token };
-  } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unable to generate Expo push token.';
-    console.error('Push notification registration failed:', error);
-
-    await updateDoc(doc(db, 'users', currentUser.uid), {
-      pushNotificationsEnabled: false,
-      pushNotificationPermission: finalStatus,
-      pushNotificationError: message,
-      pushNotificationUpdatedAt: serverTimestamp(),
-    }).catch(() => undefined);
-
-    return { enabled: false, message };
-  }
-}
-
-export async function disablePushNotifications(): Promise<PushRegistrationState> {
-  const currentUser = auth.currentUser;
-  if (!currentUser) return { enabled: false, message: 'Please log in first.' };
-
-  await updateDoc(doc(db, 'users', currentUser.uid), {
-    pushNotificationsEnabled: false,
-    pushNotificationUpdatedAt: serverTimestamp(),
+  const uid = auth.currentUser?.uid;
+  if (!uid) return { enabled: false, message: 'Please log in first.' };
+  const notifications = await notificationModule();
+  if (!notifications) return { enabled: false, message: 'Push alerts require the installed LigTAS development or production app. The notification inbox still works in Expo Go.' };
+  if (!Device.isDevice) return { enabled: false, message: 'Use a physical phone for push alerts.' };
+  const projectId = Constants.easConfig?.projectId ?? Constants.expoConfig?.extra?.eas?.projectId;
+  if (!projectId) return { enabled: false, message: 'Push alerts are not configured in this build yet. The notification inbox remains available.' };
+  if (Platform.OS === 'android') await notifications.setNotificationChannelAsync('default', {
+    name: 'LigTAS Alerts', importance: notifications.AndroidImportance.MAX,
+    vibrationPattern: [0, 250, 250, 250], lightColor: '#2563EB',
   });
-
+  let permission = await notifications.getPermissionsAsync();
+  if (permission.status !== 'granted') permission = await notifications.requestPermissionsAsync();
+  if (permission.status !== 'granted') return { enabled: false, message: 'Notification permission was not granted.' };
+  const token = (await notifications.getExpoPushTokenAsync({ projectId })).data;
+  if (auth.currentUser?.uid !== uid) throw new Error('Your account changed. Please try again.');
+  // Each installation has one owner. Retire its previous account registration first.
+  const previous = await AsyncStorage.getItem('ligtas:push-owner');
+  if (previous && previous !== uid) throw new Error('This device still has a previous account registration. Sign in to that account and turn push alerts off first.');
+  await setDoc(await deviceRef(uid), { token, enabled: true, platform: Platform.OS, updatedAt: serverTimestamp() });
+  await AsyncStorage.setItem('ligtas:push-owner', uid);
+  return { enabled: true, token };
+}
+export async function disablePushNotifications(): Promise<PushRegistrationState> {
+  const uid = auth.currentUser?.uid;
+  if (uid) {
+    await deleteDoc(await deviceRef(uid));
+    await AsyncStorage.removeItem('ligtas:push-owner');
+  }
   return { enabled: false };
+}
+export async function unregisterPushBeforeLogout() {
+  if (await AsyncStorage.getItem('ligtas:push-owner') === auth.currentUser?.uid) {
+    await disablePushNotifications();
+  }
 }

@@ -1,5 +1,7 @@
-import { initializeApp } from 'firebase/app';
-import { getAuth } from 'firebase/auth';
+import { getApp, getApps, initializeApp } from 'firebase/app';
+import { getAuth, initializeAuth, inMemoryPersistence, browserLocalPersistence, setPersistence } from 'firebase/auth';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
 import { getFirestore } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 
@@ -12,7 +14,22 @@ const firebaseConfig = {
   appId: process.env.EXPO_PUBLIC_FIREBASE_APP_ID ?? '1:778494737546:web:7f818c3b97617a48d60173',
 };
 
-export const firebaseApp = initializeApp(firebaseConfig);
-export const auth = getAuth(firebaseApp);
+export const firebaseApp = getApps().length ? getApp() : initializeApp(firebaseConfig);
+// Metro resolves the React Native entry; TypeScript resolves the web declarations.
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const nativePersistence = () => (require('firebase/auth') as {
+  getReactNativePersistence: (storage: typeof AsyncStorage) => typeof browserLocalPersistence;
+}).getReactNativePersistence(AsyncStorage);
+export const auth = (() => {
+  try {
+    return initializeAuth(firebaseApp, { persistence: Platform.OS === 'web' ? browserLocalPersistence : nativePersistence() });
+  } catch (error) {
+    if ((error as { code?: string }).code === 'auth/already-initialized') return getAuth(firebaseApp);
+    throw error;
+  }
+})();
+export async function rememberSession(remember: boolean) {
+  await setPersistence(auth, remember ? (Platform.OS === 'web' ? browserLocalPersistence : nativePersistence()) : inMemoryPersistence);
+}
 export const db = getFirestore(firebaseApp);
 export const storage = getStorage(firebaseApp);

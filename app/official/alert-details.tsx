@@ -1,12 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
 import { BaseCard } from '@/components/cards/BaseCard';
+import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { BarangayOfficialHeader } from '@/components/layout/BarangayOfficialHeader';
 import { ScreenContainer } from '@/components/layout/ScreenContainer';
 import { useOfficialAlerts } from '@/contexts/OfficialAlertsContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { publishOfficialAlert } from '@/services/officialAlerts';
 import { colors, fontFamily, radius, spacing, typography } from '@/theme';
 
@@ -15,6 +17,7 @@ const priorityStyle = { Critical: { background: '#FDEEEE', color: colors.danger 
 export default function OfficialAlertDetails() {
   const { alertId } = useLocalSearchParams<{ alertId?: string }>();
   const { canManageAlerts, getAlert, markAsRead } = useOfficialAlerts();
+  const { t } = useLanguage();
   const [publishing, setPublishing] = useState(false);
   const alert = typeof alertId === 'string' ? getAlert(alertId) : undefined;
   useEffect(() => { if (alert && !alert.isRead) markAsRead(alert.id); }, [alert, markAsRead]);
@@ -23,9 +26,9 @@ export default function OfficialAlertDetails() {
     setPublishing(true);
     try {
       await publishOfficialAlert(alert.id);
-      Alert.alert('Alert published', 'Residents in the selected coverage area can now see this alert.');
+      Alert.alert(t('Alert published'), t('Residents in the selected coverage area can now see this alert.'));
     } catch (error) {
-      Alert.alert('Publish failed', error instanceof Error ? error.message : 'Unable to publish alert.');
+      Alert.alert(t('Publish failed'), t(error instanceof Error ? error.message : 'Unable to publish alert.'));
     } finally {
       setPublishing(false);
     }

@@ -1,28 +1,45 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
 
 import { PrimaryButton } from '@/components/buttons/PrimaryButton';
+import { LocalizedText as Text } from '@/components/common/LocalizedText';
+import { LocalizedTextInput as TextInput } from '@/components/common/LocalizedTextInput';
 import { SecondaryButton } from '@/components/buttons/SecondaryButton';
 import { BaseCard } from '@/components/cards/BaseCard';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { ScreenContainer } from '@/components/layout/ScreenContainer';
-import { createHousehold, getHousehold } from '@/services/households';
+import QRCode from 'react-native-qrcode-svg';
+import { createHousehold, watchHousehold, requestHouseholdMembership, watchHouseholdRequests, decideHouseholdRequest, type HouseholdRequest, type HouseholdRecord } from '@/services/households';
+import { useAuth } from '@/contexts/AuthContext';
+import { householdQr } from '@/services/validation';
 import { colors, fontFamily, radius, spacing, typography } from '@/theme';
 
 type Member = { id: string; name: string; relationship: string };
-type Household = { name: string; id: string; street: string; barangay: string; contact: string; head: string; members: Member[] };
+type Household = HouseholdRecord;
 type ViewState = 'landing' | 'join' | 'create' | 'dashboard';
 
 export function HouseholdScreen() {
+  const { user } = useAuth();
+  const [error, setError] = useState('');
   const [view, setView] = useState<ViewState>('landing');
   const [household, setHousehold] = useState<Household | null>(null);
   const showDashboard = (nextHousehold: Household) => { setHousehold(nextHousehold); setView('dashboard'); };
 
+  useEffect(() => {
+    setHousehold(null); setView('landing'); setError('');
+    if (!user?.householdId) return;
+    return watchHousehold(user.householdId, (record) => {
+      setHousehold(record); setView(record ? 'dashboard' : 'landing');
+    }, setError);
+  }, [user?.id, user?.householdId]);
+
   return (
     <ScreenContainer header={<AppHeader />} scrollable contentContainerStyle={styles.content} backgroundColor="#F8FAFC">
+      {error ? <Text style={styles.error}>{error}</Text> : null}
+      {!user?.householdId ? <MembershipRequests /> : null}
       {view === 'landing' ? <Landing onCreate={() => setView('create')} onJoin={() => setView('join')} /> : null}
-      {view === 'join' ? <JoinHousehold onBack={() => setView('landing')} onJoin={showDashboard} /> : null}
+      {view === 'join' ? <JoinHousehold onBack={() => setView('landing')} /> : null}
       {view === 'create' ? <CreateHousehold onBack={() => setView('landing')} onCreate={showDashboard} /> : null}
       {view === 'dashboard' && household ? <HouseholdDashboard household={household} /> : null}
     </ScreenContainer>
@@ -33,46 +50,88 @@ function Landing({ onCreate, onJoin }: { onCreate: () => void; onJoin: () => voi
   return <View style={styles.landing}><View style={styles.heroIcon}><Ionicons name="home-outline" size={62} color={colors.primary} /></View><Text style={styles.pageTitle}>Household</Text><Text style={styles.landingText}>To access evacuation check-in and household QR features, you must belong to a registered household.</Text><PrimaryButton title="Create Household" onPress={onCreate} style={styles.primaryAction} textStyle={styles.actionText} /><SecondaryButton title="Join Household" onPress={onJoin} style={styles.secondaryAction} textStyle={styles.secondaryActionText} /></View>;
 }
 
-function JoinHousehold({ onBack, onJoin }: { onBack: () => void; onJoin: (household: Household) => void }) {
-  const [householdId, setHouseholdId] = useState('');
+function MembershipRequests({ householdId }: { householdId?: string }) {
+  const { user } = useAuth();
+  const [requests, setRequests] = useState<HouseholdRequest[]>([]);
+  const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
-  const join = async () => {
-    const id = householdId.trim().toUpperCase();
-    if (!/^H-\d{5}$/.test(id)) { setError('Enter a valid Household ID, e.g. H-10293.'); return; }
-    const household = await getHousehold(id);
-    if (!household) { setError('Household ID was not found.'); return; }
-    onJoin(household);
+  useEffect(() => {
+    setRequests([]);
+    if (!user?.id) return;
+    return watchHouseholdRequests(householdId ?? null, setRequests, () => setError('Unable to load membership requests.'));
+  }, [householdId, user?.id]);
+  const decide = async (request: HouseholdRequest, approve: boolean) => {
+    if (busy) return;
+    setBusy(request.id); setError('');
+    try { await decideHouseholdRequest(request, approve); }
+    catch (err) { setError(err instanceof Error ? err.message : 'Unable to update request.'); }
+    finally { setBusy(''); }
   };
-  return <View><BackButton onPress={onBack} /><Text style={styles.pageTitle}>Join Household</Text><Text style={styles.pageSubtitle}>Enter the Household ID shared by your household head.</Text><BaseCard style={styles.formCard}><Text style={styles.label}>Household ID</Text><TextInput value={householdId} onChangeText={(value) => { setHouseholdId(value); setError(''); }} placeholder="e.g. H-10293" placeholderTextColor={colors.text.disabled} autoCapitalize="characters" style={[styles.input, error && styles.inputError]} /><Text style={styles.helper}>Ask your household head for the registered Household ID.</Text>{error ? <Text style={styles.error}>{error}</Text> : null}</BaseCard><PrimaryButton title="Join Household" onPress={join} style={styles.bottomAction} textStyle={styles.actionText} /></View>;
+  return <View>{requests.filter((request) => !householdId || request.status === 'Pending').map((request) =>
+    <BaseCard key={request.id} style={styles.formCard}>
+      <Text style={styles.label}>{householdId ? request.name : request.householdId}</Text>
+      <Text>{request.relationship} - {request.status}</Text>
+      {householdId && request.status === 'Pending' ? <View style={{ flexDirection: 'row', gap: 12 }}>
+        <PrimaryButton title="Approve" disabled={!!busy} onPress={() => decide(request, true)} />
+        <SecondaryButton title="Reject" disabled={!!busy} onPress={() => decide(request, false)} />
+      </View> : null}
+    </BaseCard>)}
+    {error ? <Text style={styles.error}>{error}</Text> : null}
+  </View>;
+}
+function JoinHousehold({ onBack }: { onBack: () => void }) {
+  const [householdId, setHouseholdId] = useState('');
+  const [relationship, setRelationship] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const join = async () => {
+    if (busy) return;
+    setBusy(true); setError('');
+    try { await requestHouseholdMembership(householdId, relationship); onBack(); }
+    catch (err) { setError(err instanceof Error ? err.message : 'Unable to send request.'); }
+    finally { setBusy(false); }
+  };
+  return <View><BackButton onPress={onBack} /><Text style={styles.pageTitle}>Join Household</Text>
+    <BaseCard style={styles.formCard}>
+      <FormField label="Household ID" value={householdId} setValue={setHouseholdId} placeholder="H-..." />
+      <FormField label="Relationship to Head" value={relationship} setValue={setRelationship} placeholder="e.g. Daughter" />
+      {error ? <Text style={styles.error}>{error}</Text> : null}
+    </BaseCard><PrimaryButton title={busy ? 'Sending...' : 'Request Membership'} disabled={busy} onPress={join} style={styles.bottomAction} />
+  </View>;
 }
 
 function CreateHousehold({ onBack, onCreate }: { onBack: () => void; onCreate: (household: Household) => void }) {
-  const [name, setName] = useState(''); const [street, setStreet] = useState(''); const [barangay, setBarangay] = useState(''); const [contact, setContact] = useState(''); const [head, setHead] = useState('');
+  const { user } = useAuth();
+  const [busy, setBusy] = useState(false);
+  const [name, setName] = useState(''); const [street, setStreet] = useState(''); const [barangay, setBarangay] = useState(user?.barangayId ?? ''); const [contact, setContact] = useState(user?.phone ?? ''); const [head, setHead] = useState(user?.name ?? '');
   const [memberName, setMemberName] = useState(''); const [relationship, setRelationship] = useState(''); const [members, setMembers] = useState<Member[]>([]); const [error, setError] = useState('');
   const addMember = () => { if (!memberName.trim() || !relationship.trim()) return; setMembers((current) => [...current, { id: `${Date.now()}`, name: memberName.trim(), relationship: relationship.trim() }]); setMemberName(''); setRelationship(''); };
   const create = async () => {
+    if (busy) return;
     if (!name.trim() || !street.trim() || !barangay.trim() || !contact.trim() || !head.trim()) { setError('Complete all Household Info fields before creating your household.'); return; }
+    setBusy(true);
     const headMember: Member = { id: 'head', name: head.trim(), relationship: 'Head of Household' };
     try {
       const household = await createHousehold({ name: name.trim(), street: street.trim(), barangay: barangay.trim(), contact: contact.trim(), head: head.trim(), members: [headMember, ...members.filter((member) => member.name !== headMember.name)] });
       onCreate(household);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to create household.');
-    }
+    } finally { setBusy(false); }
   };
-  return <View><BackButton onPress={onBack} /><Text style={styles.pageTitle}>Create Household</Text><Text style={styles.pageSubtitle}>Register your household details for evacuation check-in.</Text><Text style={styles.sectionTitle}>Household Info</Text><BaseCard style={styles.formCard}>{[{ label: 'Household Name', value: name, setValue: setName, placeholder: 'e.g. Dela Cruz Household' }, { label: 'House No. / Street', value: street, setValue: setStreet, placeholder: 'e.g. 24 Rizal Street' }, { label: 'Barangay', value: barangay, setValue: setBarangay, placeholder: 'e.g. Barangay San Roque' }, { label: 'Contact Number', value: contact, setValue: setContact, placeholder: 'e.g. 0917 123 4567', keyboardType: 'phone-pad' as const }, { label: 'Head of Household', value: head, setValue: setHead, placeholder: 'Full name' }].map((field) => <FormField key={field.label} {...field} />)}</BaseCard><Text style={styles.sectionTitle}>Household Members</Text><BaseCard style={styles.formCard}>{members.length ? members.map((member) => <MemberRow key={member.id} member={member} onRemove={() => setMembers((current) => current.filter((item) => item.id !== member.id))} />) : <Text style={styles.emptyMembers}>Add the people who live in this household.</Text>}<View style={styles.addMemberForm}><TextInput value={memberName} onChangeText={setMemberName} placeholder="Member name" placeholderTextColor={colors.text.disabled} style={styles.input} /><TextInput value={relationship} onChangeText={setRelationship} placeholder="Relationship" placeholderTextColor={colors.text.disabled} style={styles.input} /><Pressable style={styles.addMemberButton} onPress={addMember}><Ionicons name="add" size={19} color={colors.primary} /><Text style={styles.addMemberText}>Add Member</Text></Pressable></View></BaseCard>{error ? <Text style={styles.error}>{error}</Text> : null}<PrimaryButton title="Create Household" onPress={create} style={styles.bottomAction} textStyle={styles.actionText} /></View>;
+  return <View><BackButton onPress={onBack} /><Text style={styles.pageTitle}>Create Household</Text><Text style={styles.pageSubtitle}>Register your household details for evacuation check-in.</Text><Text style={styles.sectionTitle}>Household Info</Text><BaseCard style={styles.formCard}>{[{ label: 'Household Name', value: name, setValue: setName, placeholder: 'e.g. Dela Cruz Household' }, { label: 'House No. / Street', value: street, setValue: setStreet, placeholder: 'e.g. 24 Rizal Street' }, { label: 'Barangay', value: barangay, setValue: setBarangay, placeholder: 'e.g. Borol 1st' }, { label: 'Contact Number', value: contact, setValue: setContact, placeholder: 'e.g. 0917 123 4567', keyboardType: 'phone-pad' as const }, { label: 'Head of Household', value: head, setValue: setHead, placeholder: 'Full name' }].map((field) => <FormField key={field.label} {...field} />)}</BaseCard><Text style={styles.sectionTitle}>Household Members</Text><BaseCard style={styles.formCard}>{members.length ? members.map((member) => <MemberRow key={member.id} member={member} onRemove={() => setMembers((current) => current.filter((item) => item.id !== member.id))} />) : <Text style={styles.emptyMembers}>Add the people who live in this household.</Text>}<View style={styles.addMemberForm}><TextInput value={memberName} onChangeText={setMemberName} placeholder="Member name" placeholderTextColor={colors.text.disabled} style={styles.input} /><TextInput value={relationship} onChangeText={setRelationship} placeholder="Relationship" placeholderTextColor={colors.text.disabled} style={styles.input} /><Pressable style={styles.addMemberButton} onPress={addMember}><Ionicons name="add" size={19} color={colors.primary} /><Text style={styles.addMemberText}>Add Member</Text></Pressable></View></BaseCard>{error ? <Text style={styles.error}>{error}</Text> : null}<PrimaryButton title={busy ? "Creating..." : "Create Household"} disabled={busy} onPress={create} style={styles.bottomAction} textStyle={styles.actionText} /></View>;
 }
 
 function HouseholdDashboard({ household }: { household: Household }) {
+  const { user } = useAuth();
   const [qrVisible, setQrVisible] = useState(false);
-  return <View><Text style={styles.pageTitle}>Household</Text><BaseCard style={styles.summaryCard}><View style={styles.summaryIcon}><Ionicons name="home" size={25} color={colors.primary} /></View><View style={styles.summaryCopy}><Text style={styles.householdName}>{household.name}</Text><Text style={styles.householdId}>Household ID: {household.id}</Text><Text style={styles.memberCount}>{household.members.length} household member{household.members.length === 1 ? '' : 's'}</Text></View></BaseCard><Text style={styles.sectionTitle}>Household QR Code</Text><BaseCard style={styles.qrCard}><QrPlaceholder size={132} /><Text style={styles.qrDescription}>Show this Household QR code to Barangay Officials during evacuation check-in.</Text><Pressable style={styles.enlargeButton} onPress={() => setQrVisible(true)}><Ionicons name="expand-outline" size={18} color={colors.primary} /><Text style={styles.enlargeText}>Enlarge QR Code</Text></Pressable></BaseCard><Text style={styles.sectionTitle}>Household Members</Text><BaseCard style={styles.membersCard}>{household.members.map((member) => <MemberRow key={member.id} member={member} />)}</BaseCard><Text style={styles.sectionTitle}>Household Information</Text><BaseCard style={styles.infoCard}><InfoRow icon="location-outline" label="Address" value={`${household.street}, ${household.barangay}`} /><InfoRow icon="call-outline" label="Contact Number" value={household.contact} /><InfoRow icon="person-outline" label="Head of Household" value={household.head} /></BaseCard><Modal transparent visible={qrVisible} animationType="fade" onRequestClose={() => setQrVisible(false)}><Pressable style={styles.modalOverlay} onPress={() => setQrVisible(false)}><Pressable style={styles.qrModal} onPress={() => {}}><Text style={styles.modalTitle}>{household.name}</Text><QrPlaceholder size={228} /><Text style={styles.modalId}>{household.id}</Text><PrimaryButton title="Close" onPress={() => setQrVisible(false)} style={styles.closeButton} /></Pressable></Pressable></Modal></View>;
+  return <View><Text style={styles.pageTitle}>Household</Text><BaseCard style={styles.summaryCard}><View style={styles.summaryIcon}><Ionicons name="home" size={25} color={colors.primary} /></View><View style={styles.summaryCopy}><Text style={styles.householdName}>{household.name}</Text><Text style={styles.householdId}>Household ID: {household.id}</Text><Text style={styles.memberCount}>{household.members.length} household member{household.members.length === 1 ? '' : 's'}</Text></View></BaseCard><Text style={styles.sectionTitle}>Household QR Code</Text><BaseCard style={styles.qrCard}><HouseholdQr value={householdQr(household.id)} size={132} /><Text style={styles.qrDescription}>Show this Household QR code to Barangay Officials during evacuation check-in.</Text><Pressable style={styles.enlargeButton} onPress={() => setQrVisible(true)}><Ionicons name="expand-outline" size={18} color={colors.primary} /><Text style={styles.enlargeText}>Enlarge QR Code</Text></Pressable></BaseCard>{household.createdBy === user?.id ? <MembershipRequests householdId={household.id} /> : null}<Text style={styles.sectionTitle}>Household Members</Text><BaseCard style={styles.membersCard}>{household.members.map((member) => <MemberRow key={member.id} member={member} />)}</BaseCard><Text style={styles.sectionTitle}>Household Information</Text><BaseCard style={styles.infoCard}><InfoRow icon="location-outline" label="Address" value={`${household.street}, ${household.barangay}`} /><InfoRow icon="call-outline" label="Contact Number" value={household.contact} /><InfoRow icon="person-outline" label="Head of Household" value={household.head} /></BaseCard><Modal transparent visible={qrVisible} animationType="fade" onRequestClose={() => setQrVisible(false)}><Pressable style={styles.modalOverlay} onPress={() => setQrVisible(false)}><Pressable style={styles.qrModal} onPress={() => {}}><Text style={styles.modalTitle}>{household.name}</Text><HouseholdQr value={householdQr(household.id)} size={228} /><Text style={styles.modalId}>{household.id}</Text><PrimaryButton title="Close" onPress={() => setQrVisible(false)} style={styles.closeButton} /></Pressable></Pressable></Modal></View>;
 }
 
 function BackButton({ onPress }: { onPress: () => void }) { return <Pressable style={styles.backButton} onPress={onPress}><Ionicons name="arrow-back" size={21} color={colors.text.primary} /><Text style={styles.backText}>Back</Text></Pressable>; }
 function FormField({ label, value, setValue, placeholder, keyboardType }: { label: string; value: string; setValue: (value: string) => void; placeholder: string; keyboardType?: 'phone-pad' }) { return <View style={styles.field}><Text style={styles.label}>{label}</Text><TextInput value={value} onChangeText={setValue} placeholder={placeholder} placeholderTextColor={colors.text.disabled} keyboardType={keyboardType} style={styles.input} /></View>; }
 function MemberRow({ member, onRemove }: { member: Member; onRemove?: () => void }) { return <View style={styles.memberRow}><View style={styles.memberAvatar}><Ionicons name="person" size={17} color={colors.primary} /></View><View style={styles.memberCopy}><Text style={styles.memberName}>{member.name}</Text><Text style={styles.memberRelationship}>{member.relationship}</Text></View>{onRemove ? <Pressable onPress={onRemove} hitSlop={8}><Ionicons name="close-circle-outline" size={21} color={colors.text.secondary} /></Pressable> : null}</View>; }
 function InfoRow({ icon, label, value }: { icon: 'location-outline' | 'call-outline' | 'person-outline'; label: string; value: string }) { return <View style={styles.infoRow}><Ionicons name={icon} size={19} color={colors.primary} /><View style={styles.infoCopy}><Text style={styles.infoLabel}>{label}</Text><Text style={styles.infoValue}>{value}</Text></View></View>; }
-function QrPlaceholder({ size }: { size: number }) { const cells = Array.from({ length: 81 }, (_, index) => index); return <View style={[styles.qrCode, { width: size, height: size }]}>{cells.map((cell) => <View key={cell} style={[styles.qrCell, { width: `${100 / 9}%`, height: `${100 / 9}%` }, (cell % 3 === 0 || (cell * 7) % 11 < 5) && styles.qrCellDark]} />)}</View>; }
+function HouseholdQr({ size, value }: { size: number; value: string }) { return <QRCode value={value} size={size} quietZone={12} />; }
 
 const styles = StyleSheet.create({
   content: { paddingHorizontal: 24, paddingTop: spacing.md, paddingBottom: spacing.xl, backgroundColor: '#F8FAFC' }, landing: { alignItems: 'center', paddingTop: 40 }, heroIcon: { width: 124, height: 124, borderRadius: 62, backgroundColor: '#EAF3FF', alignItems: 'center', justifyContent: 'center', marginBottom: 20 }, pageTitle: { ...typography.styles.title, fontFamily: fontFamily.bold, fontSize: 22, lineHeight: 29, color: colors.text.primary, marginBottom: 7 }, landingText: { ...typography.styles.body, fontSize: 15, lineHeight: 22, color: colors.text.secondary, textAlign: 'center', maxWidth: 315 }, primaryAction: { alignSelf: 'stretch', minHeight: 52, marginTop: 26 }, secondaryAction: { alignSelf: 'stretch', minHeight: 52, marginTop: 12, borderColor: colors.primary, backgroundColor: colors.background.default }, actionText: { fontSize: 15, lineHeight: 21 }, secondaryActionText: { fontSize: 15, lineHeight: 21, color: colors.primary }, backButton: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginBottom: 18 }, backText: { ...typography.styles.body, fontFamily: fontFamily.medium, fontSize: 15, lineHeight: 21, color: colors.text.primary }, pageSubtitle: { ...typography.styles.body, fontSize: 14, lineHeight: 21, color: colors.text.secondary, marginBottom: 20 }, sectionTitle: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 17, lineHeight: 23, color: colors.text.primary, marginTop: 20, marginBottom: 10 }, formCard: { padding: 16 }, label: { ...typography.styles.caption, fontFamily: fontFamily.semibold, fontSize: 13, lineHeight: 18, color: colors.text.primary, marginBottom: 6 }, input: { minHeight: 48, borderRadius: radius.md, borderWidth: 1, borderColor: '#CBD5E1', paddingHorizontal: 12, ...typography.styles.body, fontSize: 14, lineHeight: 20, color: colors.text.primary, backgroundColor: colors.background.default }, inputError: { borderColor: colors.danger }, helper: { ...typography.styles.caption, fontSize: 13, lineHeight: 18, color: colors.text.secondary, marginTop: 8 }, error: { ...typography.styles.caption, fontFamily: fontFamily.medium, fontSize: 13, lineHeight: 18, color: colors.danger, marginTop: 10 }, bottomAction: { minHeight: 52, marginTop: 22 }, field: { marginBottom: 13 }, emptyMembers: { ...typography.styles.body, fontSize: 14, lineHeight: 20, color: colors.text.secondary }, addMemberForm: { gap: 9, marginTop: 14 }, addMemberButton: { minHeight: 42, borderRadius: radius.md, borderWidth: 1, borderColor: '#BFDBFE', backgroundColor: '#EAF3FF', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 }, addMemberText: { ...typography.styles.button, fontSize: 14, lineHeight: 20, color: colors.primary }, summaryCard: { flexDirection: 'row', alignItems: 'center', padding: 17 }, summaryIcon: { width: 50, height: 50, borderRadius: 25, backgroundColor: '#EAF3FF', alignItems: 'center', justifyContent: 'center', marginRight: 13 }, summaryCopy: { flex: 1 }, householdName: { ...typography.styles.body, fontFamily: fontFamily.bold, fontSize: 18, lineHeight: 24, color: colors.text.primary }, householdId: { ...typography.styles.caption, fontFamily: fontFamily.medium, fontSize: 13, lineHeight: 18, color: colors.primary, marginTop: 2 }, memberCount: { ...typography.styles.caption, fontSize: 13, lineHeight: 18, color: colors.text.secondary, marginTop: 2 }, qrCard: { alignItems: 'center', paddingVertical: 20 }, qrCode: { flexDirection: 'row', flexWrap: 'wrap', padding: 7, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#CBD5E1' }, qrCell: { backgroundColor: '#FFFFFF' }, qrCellDark: { backgroundColor: '#111827' }, qrDescription: { ...typography.styles.body, fontSize: 14, lineHeight: 20, color: colors.text.secondary, textAlign: 'center', marginTop: 14 }, enlargeButton: { flexDirection: 'row', gap: 7, alignItems: 'center', paddingVertical: 10, paddingHorizontal: 14, borderRadius: radius.md, backgroundColor: '#EAF3FF', marginTop: 13 }, enlargeText: { ...typography.styles.button, fontSize: 14, lineHeight: 20, color: colors.primary }, membersCard: { paddingVertical: 4 }, memberRow: { minHeight: 60, flexDirection: 'row', alignItems: 'center', paddingVertical: 10 }, memberAvatar: { width: 35, height: 35, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: '#EAF3FF', marginRight: 11 }, memberCopy: { flex: 1 }, memberName: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 15, lineHeight: 21, color: colors.text.primary }, memberRelationship: { ...typography.styles.caption, fontSize: 13, lineHeight: 18, color: colors.text.secondary, marginTop: 1 }, infoCard: { paddingVertical: 4 }, infoRow: { flexDirection: 'row', alignItems: 'flex-start', paddingVertical: 12 }, infoCopy: { flex: 1, marginLeft: 11 }, infoLabel: { ...typography.styles.caption, fontFamily: fontFamily.medium, fontSize: 13, lineHeight: 18, color: colors.text.secondary }, infoValue: { ...typography.styles.body, fontSize: 15, lineHeight: 21, color: colors.text.primary, marginTop: 2 }, modalOverlay: { flex: 1, backgroundColor: 'rgba(15,23,42,0.55)', alignItems: 'center', justifyContent: 'center', padding: 24 }, qrModal: { width: '100%', maxWidth: 330, alignItems: 'center', backgroundColor: colors.background.elevated, borderRadius: radius.lg, padding: 24 }, modalTitle: { ...typography.styles.body, fontFamily: fontFamily.bold, fontSize: 18, lineHeight: 24, color: colors.text.primary, textAlign: 'center', marginBottom: 18 }, modalId: { ...typography.styles.body, fontFamily: fontFamily.medium, fontSize: 14, lineHeight: 20, color: colors.primary, marginTop: 14 }, closeButton: { alignSelf: 'stretch', marginTop: 20 },

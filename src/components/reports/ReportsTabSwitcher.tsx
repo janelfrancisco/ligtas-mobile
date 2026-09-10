@@ -1,5 +1,6 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
+import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { colors, fontFamily, radius, spacing, typography } from '@/theme';
 
 export type ReportsTab = 'submit' | 'feed' | 'my-reports';

@@ -1,11 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { LocalizedText as Text } from '@/components/common/LocalizedText';
+import { LocalizedTextInput as TextInput } from '@/components/common/LocalizedTextInput';
 import { BarangayOfficialHeader } from '@/components/layout/BarangayOfficialHeader';
 import { ScreenContainer } from '@/components/layout/ScreenContainer';
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import {
   createOfficialAlert,
   type OfficialAlertCategory,
@@ -37,6 +40,7 @@ const barangays = [
 
 export default function CreateOfficialAlert() {
   const { user } = useAuth();
+  const { t } = useLanguage();
   const [category, setCategory] = useState<OfficialAlertCategory>('Flood Warning');
   const [priority, setPriority] = useState<OfficialAlertPriority>('High');
   const [title, setTitle] = useState('');
@@ -59,8 +63,9 @@ export default function CreateOfficialAlert() {
   };
 
   const submit = async (publish: boolean) => {
+    if (submitting) return;
     if (!title.trim() || !message.trim()) {
-      Alert.alert('Missing details', 'Please add an alert title and message.');
+      Alert.alert(t('Missing details'), t('Please add an alert title and message.'));
       return;
     }
 
@@ -68,14 +73,14 @@ export default function CreateOfficialAlert() {
     try {
       const id = await createOfficialAlert({ category, priority, title, message, barangayIds }, publish);
       Alert.alert(
-        publish ? 'Alert published' : 'Draft saved',
-        publish
+        t(publish ? 'Alert published' : 'Draft saved'),
+        t(publish
           ? 'Residents in the selected coverage area can now see this alert.'
-          : 'The alert was saved as a draft for LGU/MDRRMO review.',
-        [{ text: 'View alert', onPress: () => router.replace(`/official/alert-details?alertId=${id}`) }],
+          : 'The alert was saved as a draft for LGU/MDRRMO review.'),
+        [{ text: t('View alert'), onPress: () => router.replace(`/official/alert-details?alertId=${id}`) }],
       );
     } catch (error) {
-      Alert.alert('Alert failed', error instanceof Error ? error.message : 'Unable to save alert.');
+      Alert.alert(t('Alert failed'), t(error instanceof Error ? error.message : 'Unable to save alert.'));
     } finally {
       setSubmitting(false);
     }
@@ -96,7 +101,7 @@ export default function CreateOfficialAlert() {
 
         <Text style={styles.title}>Create Alert</Text>
         <Text style={styles.subtitle}>
-          LGU/MDRRMO alerts, announcements, advisories, and evacuation instructions.
+          Official alerts, announcements, advisories, and evacuation instructions.
         </Text>
 
         {!canCreateAlerts ? (

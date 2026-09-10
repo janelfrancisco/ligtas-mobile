@@ -1,8 +1,9 @@
-import { SafeAreaView, ScrollView, StyleSheet, Text, View, Pressable } from 'react-native';
+import { SafeAreaView, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { colors, radius, spacing, typography, fontFamily } from '@/theme';
+import { colors, spacing, typography, fontFamily } from '@/theme';
 import { PrimaryButton } from '@/components/buttons/PrimaryButton';
+import { LocalizedText as Text } from '@/components/common/LocalizedText';
 
 export default function SuccessScreen() {
   const router = useRouter();

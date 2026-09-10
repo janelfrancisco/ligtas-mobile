@@ -1,14 +1,22 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { doc, onSnapshot, updateDoc } from 'firebase/firestore';
+import { db } from '@/services/firebase';
+import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { watchSavedContacts } from '@/services/operationalCache';
+import type { EmergencyContact } from '@/services/emergency';
 import {
   Linking,
+  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
 
+import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { ScreenContainer } from '@/components/layout/ScreenContainer';
 import { colors, fontFamily, radius, spacing, typography } from '@/theme';
@@ -41,16 +49,16 @@ const manualPhases: ManualPhase[] = [
     label: 'BEFORE A FLOOD',
     cardTitle: 'Before a Flood',
     previewItems: ['Protect electrical equipment', 'Know evacuation routes', 'Prepare an emergency go-bag'],
-    title: 'Bago ang Baha',
-    section: 'Paghahanda',
+    title: 'Before a Flood',
+    section: 'Preparation',
     items: [
-      { title: 'Protektahan ang mga Kagamitan', description: 'Ilipat sa mas mataas na lugar ang mga appliances, socket, at circuit breaker upang maiwasan ang pagkasira.' },
-      { title: 'Alamin ang mga Ruta ng Paglikas', description: 'Alamin ang pangunahing evacuation route at mga alternatibong daan papunta sa ligtas na lugar.' },
-      { title: 'Maghanda ng Emergency Go-Bag', description: 'Maghanda ng sapat na pagkain, tubig, flashlight, first aid kit, at iba pang mahahalagang gamit.' },
-      { title: 'Protektahan ang Mahahalagang Dokumento', description: 'Itago ang mga ID, sertipiko, at mahahalagang dokumento sa waterproof na lalagyan o digital storage.' },
+      { title: 'Protect Equipment', description: 'Move appliances, outlets, and circuit breakers to higher ground to prevent damage.' },
+      { title: 'Know Evacuation Routes', description: 'Know the primary evacuation route and alternate roads to a safe location.' },
+      { title: 'Prepare an Emergency Go-Bag', description: 'Prepare enough food, water, a flashlight, a first aid kit, and other essentials.' },
+      { title: 'Protect Important Documents', description: 'Store IDs, certificates, and important documents in a waterproof container or digital storage.' },
     ],
     tipLabel: 'Tip',
-    tip: 'Ang maagang paghahanda ay nakababawas sa panganib. Huwag hintaying lumala ang sitwasyon bago maghanda.',
+    tip: 'Early preparation reduces risk. Do not wait for the situation to worsen before preparing.',
     button: 'Next: During a Flood →',
   },
   {
@@ -59,16 +67,16 @@ const manualPhases: ManualPhase[] = [
     label: 'DURING A FLOOD',
     cardTitle: 'During a Flood',
     previewItems: ['Move to higher ground', 'Avoid floodwater', 'Stay informed'],
-    title: 'Habang may Baha',
-    section: 'Kaligtasan',
+    title: 'During a Flood',
+    section: 'Safety',
     items: [
-      { title: 'Pumunta sa Mas Mataas na Lugar', description: 'Agad na pumunta sa mas mataas at ligtas na lugar kung may posibilidad ng mabilis na pagtaas ng tubig.' },
-      { title: 'Iwasan ang Tubig-Baha', description: 'Huwag lumusong, lumangoy, o magmaneho sa tubig-baha. Maaaring may malakas na agos o nakatagong panganib.' },
-      { title: 'Manatiling Nakaalam', description: 'Makinig sa mga opisyal na abiso at regular na tingnan ang mga update tungkol sa baha at paglikas.' },
-      { title: 'Lumikas Kung Kailangan', description: 'Kung inabisuhan na lumikas, gawin ito agad at sundin ang itinakdang evacuation route.' },
+      { title: 'Move to Higher Ground', description: 'Go to higher, safer ground immediately when floodwater may rise quickly.' },
+      { title: 'Avoid Floodwater', description: 'Do not walk, swim, or drive through floodwater. It may have strong currents or hidden hazards.' },
+      { title: 'Stay Informed', description: 'Listen to official advisories and regularly check flood and evacuation updates.' },
+      { title: 'Evacuate If Needed', description: 'If officials advise evacuation, leave immediately and follow the designated evacuation route.' },
     ],
     tipLabel: 'Pro Tip',
-    tip: 'Anim na pulgada lamang ng mabilis na agos ng tubig ay maaaring makapagpatumba ng isang tao. Huwag kailanman tumawid sa rumaragasang tubig.',
+    tip: 'Only six inches of fast-moving water can knock a person down. Never cross rushing water.',
     button: 'Next: After a Flood →',
   },
   {
@@ -77,16 +85,16 @@ const manualPhases: ManualPhase[] = [
     label: 'AFTER A FLOOD',
     cardTitle: 'After a Flood',
     previewItems: ['Wait for official clearance', 'Avoid floodwater', 'Check for damage'],
-    title: 'Pagkatapos ng Baha',
-    section: 'Pagbangon',
+    title: 'After a Flood',
+    section: 'Recovery',
     items: [
-      { title: 'Maghintay ng Opisyal na Abiso', description: 'Huwag bumalik sa inyong tahanan hangga\'t hindi sinasabing ligtas na ito ng mga awtoridad.' },
-      { title: 'Iwasan ang Tubig-Baha', description: 'Maaaring marumi o may nakatagong panganib ang tubig-baha. Iwasang hawakan o lusungin ito.' },
-      { title: 'Suriin ang Pinsala', description: 'Suriin ang bahay para sa pinsala sa istruktura, kuryente, gas, at iba pang posibleng panganib.' },
-      { title: 'Linisin at Magdisimpekta', description: 'Magsuot ng protective gear at linisin at disimpektahin ang mga lugar na naapektuhan ng baha.' },
+      { title: 'Wait for Official Clearance', description: 'Do not return home until authorities say it is safe.' },
+      { title: 'Avoid Floodwater', description: 'Floodwater may be contaminated or hide hazards. Avoid touching or walking through it.' },
+      { title: 'Check for Damage', description: 'Check your home for structural, electrical, gas, and other possible hazards.' },
+      { title: 'Clean and Disinfect', description: 'Wear protective gear, then clean and disinfect areas affected by flooding.' },
     ],
     tipLabel: 'Pro Tip',
-    tip: 'Ang tubig-baha ay maaaring maglaman ng mapanganib na mikrobyo at kemikal. Kung hindi ka sigurado na ligtas ito, huwag itong hawakan.',
+    tip: 'Floodwater can contain harmful germs and chemicals. If you are unsure it is safe, do not touch it.',
     button: '✓ Complete Guide',
   },
 ];
@@ -100,15 +108,32 @@ const goBagCategories = [
   { id: 'other', title: 'Other Essentials', items: ['Multi-purpose Tool', 'Waterproof Bag', 'Ziplock Bags', 'Duct Tape'] },
 ];
 
-const hotlines = [
-  { name: 'MDRRMO', number: '0917-XXX-XXXX', emergency: true },
-  { name: 'BFP (FIRE)', number: '911', emergency: true },
-  { name: 'PNP (POLICE)', number: '117', emergency: true },
-  { name: 'AMBULANCE', number: '911', emergency: true },
-  { name: 'RED CROSS', number: '143', emergency: false },
-];
-
 export default function PreparednessTabScreen() {
+  const { user } = useAuth();
+  const { t } = useLanguage();
+  const [contacts, setContacts] = useState<EmergencyContact[]>([]);
+  const [contactError, setContactError] = useState('');
+  const [checklistReady, setChecklistReady] = useState(false);
+  const checklistKey = `ligtas:go-bag:${user?.id ?? 'guest'}`;
+  const hotlines = contacts.filter((contact) => !contact.barangayId || contact.barangayId === user?.barangayId)
+    .map((contact) => ({ ...contact, emergency: contact.type.toLowerCase() !== 'support' }));
+  useEffect(() => watchSavedContacts(setContacts, () => setContactError('Unable to refresh contacts. Showing saved numbers.')), []);
+  useEffect(() => {
+    let active = true;
+    let live = false;
+    setCheckedItems([]);
+    setChecklistReady(false);
+    void AsyncStorage.getItem(checklistKey).then((value) => {
+      if (active && !live) { setCheckedItems(value ? JSON.parse(value) : []); setChecklistReady(true); }
+    }).catch(() => { if (active) setChecklistReady(true); });
+    const stop = user?.id ? onSnapshot(doc(db, 'users', user.id), (snapshot) => {
+      const items = snapshot.data()?.preparednessChecklist;
+      if (!Array.isArray(items)) return;
+      live = true; setCheckedItems(items); setChecklistReady(true);
+      void AsyncStorage.setItem(checklistKey, JSON.stringify(items)).catch(() => undefined);
+    }, () => undefined) : undefined;
+    return () => { active = false; stop?.(); };
+  }, [checklistKey, user?.id]);
   const [isManualOpen, setIsManualOpen] = useState(false);
   const [activePhase, setActivePhase] = useState<PhaseId>('before');
   const [isChecklistOpen, setIsChecklistOpen] = useState(false);
@@ -116,9 +141,11 @@ export default function PreparednessTabScreen() {
   const [expandedCategories, setExpandedCategories] = useState<string[]>([]);
 
   const toggleChecklistItem = (index: number) => {
-    setCheckedItems((current) => current.includes(index)
-      ? current.filter((item) => item !== index)
-      : [...current, index]);
+    if (!checklistReady) return;
+    const next = checkedItems.includes(index) ? checkedItems.filter((item) => item !== index) : [...checkedItems, index];
+    setCheckedItems(next);
+    void AsyncStorage.setItem(checklistKey, JSON.stringify(next)).catch(() => Alert.alert(t('Not saved'), t('Unable to save the checklist on this device.')));
+    if (user?.id) void updateDoc(doc(db, 'users', user.id), { preparednessChecklist: next }).catch(() => undefined);
   };
 
   const toggleCategory = (categoryId: string) => {
@@ -207,11 +234,13 @@ export default function PreparednessTabScreen() {
       </View>
 
       <View style={styles.hotlineHeader}><Ionicons name="call-outline" size={19} color="#C81E1E" /><Text style={styles.sectionTitle}>Emergency Hotlines</Text></View>
+      {contactError ? <Text style={styles.introduction}>{contactError}</Text> : null}
+      {!hotlines.length ? <Text style={styles.introduction}>No saved emergency contacts available.</Text> : null}
       <View style={styles.hotlineList}>
         {hotlines.map((hotline) => (
           <View key={hotline.name} style={[styles.hotlineCard, hotline.emergency ? styles.emergencyHotline : styles.redCrossHotline]}>
             <View><Text style={[styles.hotlineName, hotline.emergency ? styles.emergencyText : styles.redCrossText]}>{hotline.name}</Text><Text style={[styles.hotlineNumber, hotline.emergency ? styles.emergencyText : styles.redCrossText]}>{hotline.number}</Text></View>
-            <Pressable style={[styles.callButton, hotline.emergency ? styles.emergencyCall : styles.redCrossCall]} onPress={() => Linking.openURL(`tel:${hotline.number.replace(/[^+\d]/g, '')}`)} accessibilityLabel={`Call ${hotline.name}`}><Ionicons name="call" size={18} color="#FFFFFF" /></Pressable>
+            <Pressable style={[styles.callButton, hotline.emergency ? styles.emergencyCall : styles.redCrossCall]} onPress={() => Linking.openURL(`tel:${hotline.number.replace(/[^+\d]/g, '')}`).catch(() => Alert.alert(t('Unable to open phone'), t('Dial the displayed number using your phone.')))} accessibilityLabel={t(`Call ${hotline.name}`)}><Ionicons name="call" size={18} color="#FFFFFF" /></Pressable>
           </View>
         ))}
       </View>

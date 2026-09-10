@@ -1,5 +1,6 @@
 import React from 'react';
-import { StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { StyleSheet, View, ViewStyle } from 'react-native';
+import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { colors, typography, spacing } from '@/theme';
 
 export interface SectionTitleProps {

@@ -10,7 +10,10 @@ import { EmergencyModeProvider } from '@/contexts/EmergencyModeContext';
 import { OfficialReportsProvider } from '@/contexts/OfficialReportsContext';
 import { EvacuationCheckinsProvider } from '@/contexts/EvacuationCheckinsContext';
 import { OfficialAlertsProvider } from '@/contexts/OfficialAlertsContext';
+import { OutboxSync } from '@/components/common/SyncStatus';
+import { PushNotificationRouting } from '@/components/common/PushNotificationRouting';
 import { AuthProvider } from '@/contexts/AuthContext';
+import { LanguageProvider } from '@/contexts/LanguageContext';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
 export default function RootLayout() {
@@ -29,22 +32,26 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <AuthProvider>
-      <EmergencyModeProvider>
-      <NotificationsProvider>
-      <OfficialReportsProvider>
-      <OfficialAlertsProvider>
-      <EvacuationCheckinsProvider>
-        <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-          <Stack screenOptions={{ headerShown: false }} />
-          <StatusBar style="auto" />
-        </ThemeProvider>
-      </EvacuationCheckinsProvider>
-      </OfficialAlertsProvider>
-      </OfficialReportsProvider>
-      </NotificationsProvider>
-      </EmergencyModeProvider>
-      </AuthProvider>
+      <LanguageProvider>
+        <AuthProvider>
+          <OutboxSync />
+          <EmergencyModeProvider>
+            <NotificationsProvider>
+              <OfficialReportsProvider>
+                <OfficialAlertsProvider>
+                  <EvacuationCheckinsProvider>
+                    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+                      <Stack screenOptions={{ headerShown: false }} />
+                      <PushNotificationRouting />
+                      <StatusBar style="auto" />
+                    </ThemeProvider>
+                  </EvacuationCheckinsProvider>
+                </OfficialAlertsProvider>
+              </OfficialReportsProvider>
+            </NotificationsProvider>
+          </EmergencyModeProvider>
+        </AuthProvider>
+      </LanguageProvider>
     </SafeAreaProvider>
   );
 }

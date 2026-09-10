@@ -1,8 +1,9 @@
 import { router, type Href } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { AlertCard, type AlertCardData } from '@/components/alerts/AlertCard';
+import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { AlertFilterChip, type AlertFilter } from '@/components/alerts/AlertFilterChip';
 import { EmptyState } from '@/components/common/EmptyState';
 import { AppHeader } from '@/components/layout/AppHeader';
