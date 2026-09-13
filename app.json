@@ -7,7 +7,6 @@
     "icon": "./assets/images/icon.png",
     "scheme": "ligtasmobile",
     "userInterfaceStyle": "automatic",
-    "newArchEnabled": true,
     "ios": {
       "supportsTablet": true
     },
@@ -18,12 +17,7 @@
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
-      "navigationBar": {
-        "backgroundColor": "#000000",
-        "barStyle": "light-content"
-      },
       "package": "com.anonymous.ligtasmobile"
     },
     "web": {
@@ -33,7 +27,13 @@
     "plugins": [
       "expo-router",
       "expo-notifications",
-      ["expo-camera", { "cameraPermission": "Allow LigTAS to scan household QR codes for evacuation attendance.", "recordAudioAndroid": false }],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow LigTAS to scan household QR codes for evacuation attendance.",
+          "recordAudioAndroid": false
+        }
+      ],
       [
         "expo-splash-screen",
         {
@@ -45,7 +45,11 @@
             "backgroundColor": "#000000"
           }
         }
-      ]
+      ],
+      "expo-font",
+      "expo-image",
+      "expo-web-browser",
+      "expo-status-bar"
     ],
     "experiments": {
       "typedRoutes": true,
