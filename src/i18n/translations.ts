@@ -3,6 +3,21 @@ export type AppLanguage = 'English' | 'Filipino';
 export const LANGUAGE_STORAGE_KEY = 'ligtas:language';
 
 const filipino: Record<string, string> = {
+  "Loading alerts…": "Kinukuha ang mga babala…",
+  "Checking for the latest advisories.": "Tinitingnan ang pinakabagong mga abiso.",
+  "Check your connection and try again.": "Suriin ang iyong koneksyon at subukang muli.",
+  "No active alerts": "Walang aktibong babala",
+  "New advisories will appear here.": "Dito makikita ang mga bagong abiso.",
+  "Checking advisories": "Tinitingnan ang mga abiso",
+  "Alerts unavailable": "Hindi makuha ang mga babala",
+  "Check your connection to view current advisories.": "Suriin ang iyong koneksyon upang makita ang kasalukuyang mga abiso.",
+  "Connecting…": "Kumokonekta…",
+  "Connection interrupted": "Naputol ang koneksyon",
+  "Stay prepared and check back for updates": "Manatiling handa at bumalik para sa mga bagong abiso",
+  "No matching alerts": "Walang tumutugmang babala",
+  "Try another filter to see more advisories.": "Pumili ng ibang filter upang makita ang iba pang abiso.",
+  "No reviewed reports yet.": "Wala pang nasusuring ulat.",
+  "Try again": "Subukang muli",
   'About': 'Tungkol',
   'About LigTAS': 'Tungkol sa LigTAS',
   'Account': 'Account',

@@ -96,9 +96,9 @@ export function ButtonBase({
       disabled={disabled || isLoading}
       style={({ pressed }) => [buttonStyle, pressed && !disabled && styles.pressed]}
       accessibilityLabel={t(accessibilityLabel ?? title)}
-      accessibilityRole="button"
+      accessibilityRole="button" accessibilityState={{ disabled: disabled || isLoading, busy: isLoading }}
       testID={testID}>
-      {isLoading && <ActivityIndicator color={variant === 'outline' ? colors.primary : colors.text.inverse} style={styles.loading} />}
+      {isLoading && <ActivityIndicator color={(variant === 'outline' || variant === 'text') ? colors.primary : colors.text.inverse} style={styles.loading} />}
       {leftIcon && !isLoading ? <View style={styles.iconWrapper}>{leftIcon}</View> : null}
       <Text style={titleStyle}>{title}</Text>
       {rightIcon && !isLoading ? <View style={styles.iconWrapper}>{rightIcon}</View> : null}
@@ -121,7 +121,7 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
   },
   title: {
-    ...typography.styles.button,
+    ...typography.styles.button, flexShrink: 1, textAlign: 'center',
   },
   iconWrapper: {
     marginHorizontal: spacing.xs,

@@ -1,4 +1,4 @@
-import React, { ReactNode } from 'react';
+import React, { ReactNode, useState } from 'react';
 import { StyleProp, StyleSheet, TextInput as RNTextInput, TextInputProps, View, ViewStyle, TextStyle } from 'react-native';
 import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -31,10 +31,11 @@ export function InputField({
   ...inputProps
 }: InputFieldProps) {
   const { t } = useLanguage();
+  const [focused, setFocused] = useState(false);
   const hasError = Boolean(errorMessage);
   const backgroundColor = backgroundVariant === 'dark' ? colors.neutral[900] : colors.surface.default;
   const textColor = backgroundVariant === 'dark' ? colors.text.inverse : colors.text.primary;
-  const borderColor = hasError ? colors.danger : colors.border.default;
+  const borderColor = hasError ? colors.danger : focused ? colors.primary : colors.border.default;
 
   return (
     <View style={[styles.container, containerStyle]}>
@@ -50,12 +51,14 @@ export function InputField({
           placeholderTextColor={colors.text.secondary}
           style={[styles.input, { color: textColor }, inputStyle, style]}
           {...inputProps}
+          onFocus={(event) => { setFocused(true); inputProps.onFocus?.(event); }}
+          onBlur={(event) => { setFocused(false); inputProps.onBlur?.(event); }}
           placeholder={inputProps.placeholder ? t(inputProps.placeholder) : inputProps.placeholder}
-          accessibilityLabel={inputProps.accessibilityLabel ? t(inputProps.accessibilityLabel) : inputProps.accessibilityLabel}
+          accessibilityLabel={(inputProps.accessibilityLabel ?? label) ? t(inputProps.accessibilityLabel ?? label!) : undefined}
         />
         {rightElement ? <View style={styles.sideElement}>{rightElement}</View> : null}
       </View>
-      {errorMessage ? <Text style={styles.errorText}>{errorMessage}</Text> : helperText ? <Text style={styles.helperText}>{helperText}</Text> : null}
+      {errorMessage ? <Text accessibilityLiveRegion="polite" style={styles.errorText}>{errorMessage}</Text> : helperText ? <Text style={styles.helperText}>{helperText}</Text> : null}
     </View>
   );
 }

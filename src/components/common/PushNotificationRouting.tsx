@@ -18,7 +18,7 @@ export function PushNotificationRouting() {
         if (!active || !response) return;
         const request = response.notification.request;
         const data = request.content.data;
-        if (data.userId !== uid || handled.has(request.identifier)) return;
+        if (!data || data.userId !== uid || handled.has(request.identifier)) return;
         const id = typeof data.targetId === 'string' ? data.targetId : '';
         if (!id || id.includes('/')) return;
         handled.add(request.identifier);

@@ -10,7 +10,7 @@ export default function OfficialLayout() {
   const insets = useSafeAreaInsets();
   const { t } = useLanguage();
 
-  return <Tabs screenOptions={{ headerShown: false, tabBarActiveTintColor: colors.primary, tabBarInactiveTintColor: colors.text.secondary, tabBarStyle: [styles.bar, { height: 64 + insets.bottom, paddingBottom: insets.bottom }], tabBarLabelStyle: styles.label }}>
+  return <Tabs screenOptions={{ headerShown: false, tabBarHideOnKeyboard: true, tabBarActiveTintColor: colors.primary, tabBarInactiveTintColor: colors.text.secondary, tabBarStyle: [styles.bar, { height: 64 + insets.bottom, paddingBottom: insets.bottom }], tabBarLabelStyle: styles.label }}>
     <Tabs.Screen name="dashboard" options={{ title: t('Home'), tabBarIcon: ({ color, size }) => <Ionicons name="home" color={color} size={size} /> }} />
     <Tabs.Screen name="reports" options={{ title: t('Reports'), tabBarIcon: ({ color, size }) => <Ionicons name="document-text" color={color} size={size} /> }} />
     <Tabs.Screen name="qr-scan" options={{ title: t('QR Scan'), tabBarIcon: ({ color, size }) => <Ionicons name="qr-code" color={color} size={size} /> }} />

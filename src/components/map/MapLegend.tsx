@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors, fontFamily, radius, shadows, spacing, typography } from '@/theme';
@@ -14,7 +14,7 @@ const legendItems = [
 /** A retractable map key that keeps the map unobstructed by default. */
 export function MapLegend() {
   const [expanded, setExpanded] = useState(false);
-  const visibility = useRef(new Animated.Value(0)).current;
+  const [visibility] = useState(() => new Animated.Value(0));
   const toggle = () => {
     const next = !expanded;
     setExpanded(next);
@@ -43,8 +43,8 @@ export function MapLegend() {
 }
 
 const styles = StyleSheet.create({
-  root: { ...StyleSheet.absoluteFillObject, zIndex: 3, pointerEvents: 'box-none' },
-  dismissArea: { ...StyleSheet.absoluteFillObject },
+  root: { ...StyleSheet.absoluteFill, zIndex: 3, pointerEvents: 'box-none' },
+  dismissArea: { ...StyleSheet.absoluteFill },
   button: { position: 'absolute', top: spacing.md, right: spacing.md, flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: colors.background.elevated, borderRadius: radius.full, paddingHorizontal: 11, paddingVertical: 8, ...shadows.md },
   buttonIcon: { color: colors.primary, fontSize: 15 },
   buttonText: { ...typography.styles.caption, fontFamily: fontFamily.semibold, fontSize: 13, lineHeight: 18, color: colors.text.primary },

@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter, type Href } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { FeedState } from '@/components/common/FeedState';
 import { BaseCard } from '@/components/cards/BaseCard';
 import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { BarangayOfficialHeader } from '@/components/layout/BarangayOfficialHeader';
@@ -17,13 +18,15 @@ export default function OfficialDashboard() {
   const router = useRouter();
   const { reports, pendingCount, verifiedTodayCount } = useOfficialReports();
   const { checkinsToday } = useEvacuationCheckins();
-  const { alerts } = useOfficialAlerts();
+  const { alerts, loading, error, retry } = useOfficialAlerts();
   const goTo = (route: Route) => router.push(route);
   const summary = [
     { label: 'Pending Reports', value: pendingCount, icon: 'document-text-outline' as const, route: '/official/reports' as const },
     { label: 'Verified Today', value: verifiedTodayCount, icon: 'checkmark-circle-outline' as const, route: '/official/reports' as const },
     { label: 'Check-ins Today', value: checkinsToday, icon: 'qr-code-outline' as const, route: '/official/evacuation' as const },
   ];
+  const priorityRank = { Critical: 0, High: 1, Normal: 2 };
+  const priorityAlerts = alerts.filter(alert => alert.status === 'Active').sort((a, b) => priorityRank[a.priority] - priorityRank[b.priority]);
   const recentActivity = reports
     .filter((report) => report.status !== 'Pending')
     .slice(0, 3);
@@ -44,7 +47,8 @@ export default function OfficialDashboard() {
 
         <SectionTitle title="Priority Feed" />
         <View style={styles.feedList}>
-          {alerts.slice(0, 2).map((item) => <Pressable key={item.id} accessibilityRole="button" style={({ pressed }) => [styles.feedCard, item.priority === 'Critical' && styles.pinnedFeedCard, pressed && styles.pressed]} onPress={() => router.push(`/official/alert-details?alertId=${item.id}` as Href)}><View style={[styles.feedIcon, item.priority === 'Critical' && styles.pinnedFeedIcon]}><Ionicons name={item.priority === 'Critical' ? 'megaphone-outline' : 'water-outline'} size={20} color={item.priority === 'Critical' ? '#B45309' : colors.primary} /></View><View style={styles.feedCopy}><View style={styles.feedLabelRow}><Text style={[styles.feedCategory, item.priority === 'Critical' && styles.pinnedFeedCategory]}>{item.category.toUpperCase()}</Text>{item.priority === 'Critical' ? <View style={styles.pinnedBadge}><Ionicons name="pin" size={10} color="#92400E" /><Text style={styles.pinnedText}>Critical</Text></View> : null}</View><Text style={styles.feedMessage}>{item.description}</Text><Text style={styles.feedTime}>{item.timeAgo}</Text></View></Pressable>)}
+          {loading || error || !priorityAlerts.length ? <FeedState loading={loading} error={error} onRetry={retry} /> : null}
+          {!loading && !error && priorityAlerts.slice(0, 2).map((item) => <Pressable key={item.id} accessibilityRole="button" style={({ pressed }) => [styles.feedCard, item.priority === 'Critical' && styles.pinnedFeedCard, pressed && styles.pressed]} onPress={() => router.push(`/official/alert-details?alertId=${item.id}` as Href)}><View style={[styles.feedIcon, item.priority === 'Critical' && styles.pinnedFeedIcon]}><Ionicons name={item.priority === 'Critical' ? 'megaphone-outline' : 'water-outline'} size={20} color={item.priority === 'Critical' ? '#B45309' : colors.primary} /></View><View style={styles.feedCopy}><View style={styles.feedLabelRow}><Text style={[styles.feedCategory, item.priority === 'Critical' && styles.pinnedFeedCategory]}>{item.category.toUpperCase()}</Text>{item.priority === 'Critical' ? <View style={styles.pinnedBadge}><Ionicons name="pin" size={10} color="#92400E" /><Text style={styles.pinnedText}>Critical</Text></View> : null}</View><Text style={styles.feedMessage}>{item.description}</Text><Text style={styles.feedTime}>{item.timeAgo}</Text></View></Pressable>)}
         </View>
 
         <SectionTitle title="Quick Actions" />
@@ -56,7 +60,7 @@ export default function OfficialDashboard() {
 
         <SectionTitle title="Recent Activity" />
         <BaseCard style={styles.activityCard}>
-          {recentActivity.length ? recentActivity.map((item, index) => <Pressable key={item.id} accessibilityRole="button" style={({ pressed }) => [styles.activityRow, index > 0 && styles.rowDivider, pressed && styles.pressed]} onPress={() => goTo('/official/reports')}><View style={styles.activityIcon}><Ionicons name={item.status === 'Verified' ? 'checkmark-circle-outline' : 'close-circle-outline'} size={19} color={item.status === 'Verified' ? '#15803D' : colors.danger} /></View><View style={styles.activityCopy}><Text style={styles.activityType}>REPORT {item.status.toUpperCase()}</Text><Text style={styles.activityLocation}>{item.location}</Text><Text style={styles.activityTime}>{item.verifiedAt ?? item.submittedAt}</Text></View><Ionicons name="chevron-forward" size={17} color={colors.text.secondary} /></Pressable>) : <View style={styles.emptyActivity}><Text style={styles.emptyActivityText}>No verified or rejected reports yet.</Text></View>}
+          {recentActivity.length ? recentActivity.map((item, index) => <Pressable key={item.id} accessibilityRole="button" style={({ pressed }) => [styles.activityRow, index > 0 && styles.rowDivider, pressed && styles.pressed]} onPress={() => goTo('/official/reports')}><View style={[styles.activityIcon, item.status === 'Rejected' && { backgroundColor: '#FEE2E2' }]}><Ionicons name={item.status === 'Rejected' ? 'close-circle-outline' : 'checkmark-circle-outline'} size={19} color={item.status === 'Rejected' ? colors.danger : '#15803D'} /></View><View style={styles.activityCopy}><Text style={[styles.activityType, item.status === 'Rejected' && { color: colors.danger }]}>REPORT {item.status.toUpperCase()}</Text><Text style={styles.activityLocation}>{item.location}</Text><Text style={styles.activityTime}>{item.verifiedAt ?? item.submittedAt}</Text></View><Ionicons name="chevron-forward" size={17} color={colors.text.secondary} /></Pressable>) : <View style={styles.emptyActivity}><Text style={styles.emptyActivityText}>No reviewed reports yet.</Text></View>}
         </BaseCard>
       </View>
     </ScreenContainer>
@@ -73,8 +77,8 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: 18, paddingTop: spacing.md, paddingBottom: 116 },
   inner: { width: '100%', maxWidth: 560, alignSelf: 'center' },
   sectionTitle: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 17, lineHeight: 23, color: colors.text.primary, marginTop: 16, marginBottom: 10 },
-  summaryRow: { flexDirection: 'row', gap: 8 },
-  summaryCard: { flex: 1, minHeight: 112, borderRadius: radius.lg, padding: 11, backgroundColor: colors.surface.default, shadowColor: '#0F172A', shadowOpacity: 0.06, shadowOffset: { width: 0, height: 2 }, shadowRadius: 5, elevation: 2 },
+  summaryRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  summaryCard: { flexGrow: 1, flexBasis: 130, minHeight: 112, borderRadius: radius.lg, padding: 11, backgroundColor: colors.surface.default, shadowColor: '#0F172A', shadowOpacity: 0.06, shadowOffset: { width: 0, height: 2 }, shadowRadius: 5, elevation: 2 },
   summaryIcon: { width: 31, height: 31, borderRadius: radius.full, backgroundColor: '#EAF3FF', alignItems: 'center', justifyContent: 'center' },
   summaryValue: { ...typography.styles.title, fontFamily: fontFamily.bold, fontSize: 25, lineHeight: 31, color: colors.text.primary, marginTop: 7 },
   summaryLabel: { ...typography.styles.caption, fontFamily: fontFamily.medium, fontSize: 11, lineHeight: 15, color: colors.text.secondary, marginTop: 1 },
@@ -91,8 +95,8 @@ const styles = StyleSheet.create({
   pinnedText: { ...typography.styles.caption, fontFamily: fontFamily.semibold, fontSize: 10, lineHeight: 13, color: '#92400E' },
   feedMessage: { ...typography.styles.body, fontSize: 14, lineHeight: 20, color: colors.text.primary, marginTop: 5 },
   feedTime: { ...typography.styles.caption, fontSize: 12, lineHeight: 16, color: colors.text.secondary, marginTop: 7 },
-  actionsRow: { flexDirection: 'row', gap: 10 },
-  quickAction: { flex: 1, minHeight: 103, borderRadius: radius.lg, borderWidth: 1, borderColor: '#BFDBFE', backgroundColor: '#F8FBFF', alignItems: 'center', justifyContent: 'center', padding: spacing.sm },
+  actionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  quickAction: { flexGrow: 1, flexBasis: 130, minHeight: 103, borderRadius: radius.lg, borderWidth: 1, borderColor: '#BFDBFE', backgroundColor: '#F8FBFF', alignItems: 'center', justifyContent: 'center', padding: spacing.sm },
   quickActionIcon: { width: 42, height: 42, borderRadius: radius.full, backgroundColor: '#EAF3FF', alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
   quickActionText: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 14, lineHeight: 20, color: colors.primary, textAlign: 'center' },
   activityCard: { paddingVertical: 2 },

@@ -18,6 +18,8 @@ export function FloatingActionButton({
 }: FloatingActionButtonProps) {
   return (
     <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Submit report"
       style={[
         styles.fab,
         {

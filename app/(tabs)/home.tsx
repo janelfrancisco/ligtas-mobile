@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { FeedState } from '@/components/common/FeedState';
 import { BaseCard } from '@/components/cards/BaseCard';
 import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { AppHeader } from '@/components/layout/AppHeader';
@@ -30,9 +31,14 @@ type HomeAlert = {
 
 export default function HomeTabScreen() {
   const [alerts, setAlerts] = useState<HomeAlert[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const latestAlert = alerts[0];
 
-  useEffect(() => watchAlerts((items) => {
+  useEffect(() => {
+    return watchAlerts((items) => {
+    setLoading(false);
     setAlerts(items.slice(0, 3).map((alert) => ({
       id: alert.id,
       title: alert.title,
@@ -42,7 +48,8 @@ export default function HomeTabScreen() {
       icon: alert.category === 'Critical' ? 'alert-circle-outline' : alert.category === 'Weather' ? 'rainy-outline' : 'megaphone-outline',
       iconColor: alert.category === 'Critical' ? '#DC2626' : alert.category === 'Weather' ? '#D97706' : '#2E7D32',
     })));
-  }), []);
+  }, () => { setLoading(false); setError(true); });
+  }, [attempt]);
 
   return (
     <ScreenContainer
@@ -66,26 +73,24 @@ export default function HomeTabScreen() {
           </View>
 
           <View style={styles.bannerCopy}>
-            <Text style={styles.bannerTitle}>{latestAlert?.title ?? 'No Active Alert'}</Text>
-            <Text style={styles.bannerSubtitle}>{latestAlert?.description ?? 'Latest advisories will appear here.'}</Text>
-            <Text style={styles.bannerMeta}>{latestAlert?.meta ?? 'Waiting for database updates'}</Text>
+            <Text style={styles.bannerTitle}>{loading ? 'Checking advisories' : error ? 'Alerts unavailable' : latestAlert?.title ?? 'No Active Alert'}</Text>
+            <Text style={styles.bannerSubtitle}>{error ? 'Check your connection to view current advisories.' : latestAlert?.description ?? 'Latest advisories will appear here.'}</Text>
+            <Text style={styles.bannerMeta}>{loading ? 'Connecting…' : error ? 'Connection interrupted' : latestAlert?.meta ?? 'Stay prepared and check back for updates'}</Text>
           </View>
         </View>
       </BaseCard>
 
       <View style={styles.sectionHeaderRow}>
         <Text style={styles.sectionTitle}>Latest Alerts</Text>
-        <Pressable onPress={() => router.push('/alerts')}>
+        <Pressable accessibilityRole="button" style={styles.viewAllButton} onPress={() => router.push('/alerts')}>
           <Text style={styles.viewAll}>View All</Text>
         </Pressable>
       </View>
 
-      {alerts.length === 0 ? (
-        <BaseCard style={styles.alertItem} backgroundColor={colors.surface.default}>
-          <Text style={styles.alertDescription}>No alerts found yet.</Text>
-        </BaseCard>
+      {loading || error || alerts.length === 0 ? (
+        <View style={styles.feedState}><FeedState loading={loading} error={error} onRetry={() => { setLoading(true); setError(false); setAttempt(value => value + 1); }} /></View>
       ) : alerts.map((alert) => (
-        <BaseCard key={alert.id} style={[styles.alertItem, { backgroundColor: alert.accent }]} backgroundColor={alert.accent}>
+        <Pressable key={alert.id} accessibilityRole="button" accessibilityLabel={alert.title} onPress={() => router.push({ pathname: '/alert-details', params: { alertId: alert.id } })} style={({ pressed }) => pressed && { opacity: 0.75 }}><BaseCard style={[styles.alertItem, { backgroundColor: alert.accent }]} backgroundColor={alert.accent}>
           <View style={styles.alertItemHeader}>
             <View style={[styles.alertIconCircle, { backgroundColor: `${alert.iconColor}1A` }]}>
               <Ionicons name={alert.icon as any} size={22} color={alert.iconColor} />
@@ -97,14 +102,14 @@ export default function HomeTabScreen() {
               <Text style={styles.alertMeta}>{alert.meta}</Text>
             </View>
           </View>
-        </BaseCard>
+        </BaseCard></Pressable>
       ))}
 
       <Text style={styles.sectionTitle}>Quick Actions</Text>
 
       <View style={styles.quickGrid}>
         {quickActions.map((action) => (
-          <Pressable key={action.id} onPress={() => {
+          <Pressable accessibilityRole="button" key={action.id} onPress={() => {
             if (action.id === 'view-map') router.push('/map');
             if (action.id === 'view-alerts') router.push('/alerts');
             if (action.id === 'feed') router.push({ pathname: '/reports', params: { tab: 'feed' } });
@@ -137,10 +142,13 @@ export default function HomeTabScreen() {
 }
 
 const styles = StyleSheet.create({
+  feedState: { marginHorizontal: 18, marginBottom: 16 },
+  viewAllButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 },
   scrollContent: {
     paddingHorizontal: 0,
     paddingTop: 8,
-    paddingBottom: 12,
+    paddingBottom: 100,
+    width: '100%', maxWidth: 640, alignSelf: 'center',
   },
   alertBanner: {
     marginHorizontal: 18,

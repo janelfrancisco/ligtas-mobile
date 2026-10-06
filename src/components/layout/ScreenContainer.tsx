@@ -29,16 +29,16 @@ export function ScreenContainer({
         <View style={styles.contentWrapper}>
           <ScrollView
             showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
+            keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets
             contentContainerStyle={contentContainerStyle}
-            style={styles.scrollView}
+            style={[styles.scrollView, { backgroundColor }]}
           >
             {children}
           </ScrollView>
           {floatingActionButton ? <View style={styles.fabContainer}>{floatingActionButton}</View> : null}
         </View>
       ) : (
-        <View style={[styles.content, contentContainerStyle]}>
+        <View style={[styles.content, { backgroundColor }, contentContainerStyle]}>
           {children}
           {floatingActionButton ? <View style={styles.fabContainer}>{floatingActionButton}</View> : null}
         </View>

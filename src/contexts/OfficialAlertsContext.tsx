@@ -24,6 +24,9 @@ export type OfficialAlert = {
 
 type Value = {
   alerts: OfficialAlert[];
+  loading: boolean;
+  error: boolean;
+  retry: () => void;
   canManageAlerts: boolean;
   unreadCount: number;
   getAlert: (id: string) => OfficialAlert | undefined;
@@ -34,36 +37,38 @@ const Context = createContext<Value | undefined>(undefined);
 
 export function OfficialAlertsProvider({ children }: { children: ReactNode }) {
   const { initializing, user } = useAuth();
-  const [alerts, setAlerts] = useState<OfficialAlert[]>([]);
-  const [readIds, setReadIds] = useState<string[]>([]);
+  const [attempt, setAttempt] = useState(0);
+  const [snapshotState, setSnapshotState] = useState<{ owner: typeof user; attempt: number; alerts: OfficialAlert[]; error: boolean } | null>(null);
+  const [readState, setReadState] = useState<{ owner: typeof user; ids: string[] } | null>(null);
+  const canRead = user?.role === 'BARANGAY_OFFICIAL' || user?.role === 'LGU_ADMIN';
 
   useEffect(() => {
-    if (initializing) return undefined;
-
-    const canReadOfficialAlerts = user?.role === 'BARANGAY_OFFICIAL' || user?.role === 'LGU_ADMIN';
-    if (!canReadOfficialAlerts) {
-      setAlerts([]);
-      return undefined;
-    }
-
+    if (initializing || !canRead) return undefined;
     const alertsQuery = query(collection(db, 'alerts'), orderBy('createdAt', 'desc'));
     return onSnapshot(alertsQuery, (snapshot) => {
-      setAlerts(snapshot.docs
+      setSnapshotState({ owner: user, attempt, error: false, alerts: snapshot.docs
         .filter((item) => officialCanSeeAlert(item.data(), user))
-        .map((item) => alertFromDoc(item.id, item.data(), readIds.includes(item.id))));
+        .map((item) => alertFromDoc(item.id, item.data(), false)) });
     }, (error) => {
       console.error('Official alerts sync failed:', error);
-      setAlerts([]);
+      setSnapshotState({ owner: user, attempt, error: true, alerts: [] });
     });
-  }, [initializing, readIds, user]);
+  }, [initializing, canRead, user, attempt]);
 
-  const value = useMemo(() => ({
-    alerts,
-    canManageAlerts: user?.role === 'LGU_ADMIN',
-    unreadCount: alerts.filter((alert) => !alert.isRead).length,
-    getAlert: (id: string) => alerts.find((alert) => alert.id === id),
-    markAsRead: (id: string) => setReadIds((current) => current.includes(id) ? current : [...current, id]),
-  }), [alerts, user?.role]);
+  const value = useMemo(() => {
+    const current = canRead && snapshotState?.owner === user && snapshotState?.attempt === attempt ? snapshotState : null;
+    const alerts = (current?.alerts ?? []).map(alert => ({ ...alert, isRead: readState?.owner === user && readState.ids.includes(alert.id) }));
+    return {
+      alerts,
+      loading: initializing || (canRead && !current),
+      error: current?.error ?? false,
+      retry: () => setAttempt(value => value + 1),
+      canManageAlerts: user?.role === 'LGU_ADMIN',
+      unreadCount: alerts.filter(alert => !alert.isRead).length,
+      getAlert: (id: string) => alerts.find(alert => alert.id === id),
+      markAsRead: (id: string) => setReadState(current => ({ owner: user, ids: Array.from(new Set([...(current?.owner === user ? current.ids : []), id])) })),
+    };
+  }, [snapshotState, readState, user, initializing, canRead, attempt]);
 
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

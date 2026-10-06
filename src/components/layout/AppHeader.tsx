@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, type Href } from 'expo-router';
-import { Alert, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -39,8 +39,9 @@ export function AppHeader({
 
   return (
     <View style={[styles.header, emergencyActive && { backgroundColor: '#DC2626' }, { paddingTop: insets.top }]}>
+      <View style={styles.topRow}>
       {showMenu ? (
-        <Pressable style={styles.menuButton} onPress={() => { onMenuPress(); setDrawerVisible(true); }}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Open menu" style={styles.menuButton} onPress={() => { onMenuPress(); setDrawerVisible(true); }}>
           <Ionicons name="menu" size={26} color={colors.text.inverse} />
         </Pressable>
       ) : (
@@ -49,27 +50,20 @@ export function AppHeader({
 
       <Text style={styles.brand}>{title}</Text>
 
+      {showNotifications ? <Pressable accessibilityRole="button" accessibilityLabel={`Notifications, ${unreadCount} unread`} style={styles.notifyButton} onPress={onNotificationPress ?? (() => router.push('/notifications' as Href))}><Ionicons name="notifications-outline" size={22} color={colors.text.inverse} /><NotificationBadge visible={unreadCount > 0} /></Pressable> : null}
+      </View>
       {showModeToggle ? (
         <View style={styles.modeToggle}>
-          <Pressable style={[styles.modeButton, !emergencyActive && styles.modeButtonActive]} onPress={() => { exitEmergencyMode(); router.replace('/(tabs)/home'); }}>
+          <Pressable accessibilityRole="button" accessibilityState={{ selected: !emergencyActive }} style={[styles.modeButton, !emergencyActive && styles.modeButtonActive]} onPress={() => { exitEmergencyMode(); router.replace('/(tabs)/home'); }}>
             <Text style={[styles.modeText, !emergencyActive && styles.modeTextActive]}>Regular</Text>
           </Pressable>
-          <Pressable style={[styles.modeButton, emergencyActive && { backgroundColor: '#FEE2E2' }]} onPress={() => { enterEmergencyMode(); router.replace('/emergency/evacuation' as Href); }}>
+          <Pressable accessibilityRole="button" accessibilityState={{ selected: emergencyActive }} style={[styles.modeButton, emergencyActive && { backgroundColor: '#FEE2E2' }]} onPress={() => { enterEmergencyMode(); router.replace('/emergency/evacuation' as Href); }}>
             <Text style={[styles.modeText, emergencyActive && { color: '#B91C1C' }]}>Emergency</Text>
           </Pressable>
         </View>
-      ) : (
-        <View style={styles.placeholderToggle} />
-      )}
+      ) : null}
 
-      {showNotifications ? (
-        <Pressable accessibilityRole="button" accessibilityLabel="Notifications" style={styles.notifyButton} onPress={onNotificationPress ?? (() => router.push('/notifications' as Href))}>
-          <Ionicons name="notifications-outline" size={20} color={colors.text.inverse} />
-          <NotificationBadge visible={unreadCount > 0} />
-        </Pressable>
-      ) : (
-        <View style={styles.placeholder} />
-      )}
+
       <NavigationDrawer visible={drawerVisible} onClose={() => setDrawerVisible(false)} onNavigate={navigateTo} onLogout={signOut} />
     </View>
   );
@@ -86,6 +80,7 @@ function NavigationDrawer({
   onNavigate: (route: '/profile' | '/household' | '/settings' | '/about') => void;
   onLogout: () => Promise<void>;
 }) {
+  const insets = useSafeAreaInsets();
   const items = [
     { label: 'Profile', icon: 'person-outline' as const, onPress: () => onNavigate('/profile') },
     { label: 'Household', icon: 'home-outline' as const, onPress: () => onNavigate('/household') },
@@ -102,22 +97,19 @@ function NavigationDrawer({
             text: 'Log Out',
             style: 'destructive',
             onPress: async () => {
-              await onLogout().catch((error) => Alert.alert('Logout failed', error instanceof Error ? error.message : 'Please try again.'));
-              router.replace('/');
+              try { await onLogout(); router.replace('/'); } catch (error) { Alert.alert('Logout failed', error instanceof Error ? error.message : 'Please try again.'); }
             },
           },
         ]);
       },
     },
   ];
-  return <Modal transparent visible={visible} animationType="fade" onRequestClose={onClose}><View style={styles.drawerOverlay}><Pressable style={StyleSheet.absoluteFill} onPress={onClose} /><View style={styles.drawer}><View style={styles.drawerBrand}><Ionicons name="shield-checkmark" size={26} color={colors.primary} /><Text style={styles.drawerBrandText}>LigTAS</Text></View>{items.map((item) => <Pressable key={item.label} style={styles.drawerItem} onPress={item.onPress}><Ionicons name={item.icon} size={21} color={colors.text.secondary} /><Text style={styles.drawerItemText}>{item.label}</Text></Pressable>)}</View></View></Modal>;
+  return <Modal transparent visible={visible} animationType="fade" onRequestClose={onClose}><View style={styles.drawerOverlay}><Pressable accessibilityRole="button" accessibilityLabel="Close menu" style={StyleSheet.absoluteFill} onPress={onClose} /><ScrollView style={styles.drawer} contentContainerStyle={{ paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }}><View style={styles.drawerBrand}><Ionicons name="shield-checkmark" size={26} color={colors.primary} /><Text style={styles.drawerBrandText}>LigTAS</Text></View>{items.map((item) => <Pressable key={item.label} accessibilityRole="button" style={styles.drawerItem} onPress={item.onPress}><Ionicons name={item.icon} size={21} color={colors.text.secondary} /><Text style={styles.drawerItemText}>{item.label}</Text></Pressable>)}</ScrollView></View></Modal>;
 }
 
 const styles = StyleSheet.create({
+  topRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
     backgroundColor: colors.primary,
     paddingHorizontal: 12,
     paddingBottom: 12,
@@ -125,8 +117,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   menuButton: {
-    width: 32,
-    height: 32,
+    width: 44,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -136,7 +128,7 @@ const styles = StyleSheet.create({
     fontSize: 28,
     lineHeight: 30,
     color: colors.text.inverse,
-    marginRight: 8,
+    flex: 1,
   },
   modeToggle: {
     flexDirection: 'row',
@@ -144,11 +136,10 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     backgroundColor: '#E2E8F0',
     padding: 4,
-    marginLeft: 'auto',
-    marginRight: 8,
-    flexShrink: 1,
+    alignSelf: 'stretch',
   },
   modeButton: {
+    flex: 1, minHeight: 44, justifyContent: 'center',
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: radius.full,
@@ -171,21 +162,18 @@ const styles = StyleSheet.create({
     color: colors.primary,
   },
   notifyButton: {
-    width: 32,
-    height: 32,
+    width: 44,
+    height: 44,
     borderRadius: 16,
     backgroundColor: 'rgba(255,255,255,0.18)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   placeholder: {
-    width: 32,
-    height: 32,
+    width: 44,
+    height: 44,
   },
-  placeholderToggle: {
-    width: 120,
-    height: 36,
-  },
+
   drawerOverlay: {
     flex: 1,
     backgroundColor: 'rgba(15,23,42,0.38)',
@@ -196,7 +184,7 @@ const styles = StyleSheet.create({
     maxWidth: 310,
     height: '100%',
     backgroundColor: colors.background.elevated,
-    paddingTop: 58,
+
     paddingHorizontal: 20,
   },
   drawerBrand: {

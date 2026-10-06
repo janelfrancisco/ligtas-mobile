@@ -1,14 +1,17 @@
 import { Ionicons } from '@expo/vector-icons';
-import type { BottomTabBarButtonProps } from '@react-navigation/bottom-tabs';
+import type { BottomTabBarButtonProps } from 'expo-router/js-tabs';
 import { usePathname } from 'expo-router';
-import { useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors, fontFamily } from '@/theme';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
-type AnimatedTabBarButtonProps = BottomTabBarButtonProps & {
+type AnimatedTabBarButtonProps = Pick<
+  BottomTabBarButtonProps,
+  'accessibilityState' | 'onPress' | 'onLongPress' | 'testID' | 'accessibilityLabel'
+> & {
   icon: IconName;
   label: string;
   routeName: 'home' | 'map' | 'alerts' | 'reports' | 'preparedness';
@@ -31,7 +34,7 @@ export function AnimatedTabBarButton({
   // The route is the single source of truth. This keeps the selected visual
   // mounted and correct while Expo Router switches the tab content on Android.
   const isActive = pathname === `/${routeName}` || pathname.endsWith(`/${routeName}`);
-  const progress = useRef(new Animated.Value(isActive ? 1 : 0)).current;
+  const [progress] = useState(() => new Animated.Value(isActive ? 1 : 0));
 
   useEffect(() => {
     const targetValue = isActive ? 1 : 0;

@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, PanResponder, StyleSheet, View } from 'react-native';
 
 import { colors, radius, shadows } from '@/theme';
@@ -13,7 +13,7 @@ type MapBottomSheetProps = {
 /** A map-attached sheet with collapsed, half, and full-height snap points. */
 export function MapBottomSheet({ children, onSwipeDown, isDetail = false }: MapBottomSheetProps) {
   const [availableHeight, setAvailableHeight] = useState(0);
-  const translateY = useRef(new Animated.Value(0)).current;
+  const [translateY] = useState(() => new Animated.Value(0));
   const currentTranslate = useRef(0);
   const hasMeasured = useRef(false);
   const wasDetail = useRef(false);
@@ -28,18 +28,20 @@ export function MapBottomSheet({ children, onSwipeDown, isDetail = false }: MapB
     return { collapsed: full - collapsed, half: full - half, full: 0, sheetHeight: full };
   }, [availableHeight]);
 
-  const animateTo = (target: number) => {
+  const animateTo = useCallback((target: number) => {
     currentTranslate.current = target;
     Animated.spring(translateY, { toValue: target, useNativeDriver: true, damping: 22, stiffness: 220, mass: 0.75 }).start();
-  };
+  }, [translateY]);
 
   useEffect(() => {
     if (isDetail && !wasDetail.current && hasMeasured.current && currentTranslate.current > snaps.half) {
       animateTo(snaps.half);
     }
     wasDetail.current = isDetail;
-  }, [isDetail, snaps.half]);
+  }, [animateTo, isDetail, snaps.half]);
 
+  // PanResponder registers these callbacks; refs are read only during gestures.
+  // eslint-disable-next-line react-hooks/refs
   const panResponder = useMemo(() => PanResponder.create({
     onStartShouldSetPanResponder: () => true,
     onMoveShouldSetPanResponder: (_, gesture) => Math.abs(gesture.dy) > 3,
@@ -60,7 +62,7 @@ export function MapBottomSheet({ children, onSwipeDown, isDetail = false }: MapB
       ));
       animateTo(target);
     },
-  }), [onSwipeDown, snaps, translateY]);
+  }), [animateTo, onSwipeDown, snaps, translateY]);
 
   const handleLayout = (height: number) => {
     if (height <= 0) return;
@@ -89,7 +91,7 @@ export function MapBottomSheet({ children, onSwipeDown, isDetail = false }: MapB
 }
 
 const styles = StyleSheet.create({
-  root: { ...StyleSheet.absoluteFillObject, justifyContent: 'flex-end' },
+  root: { ...StyleSheet.absoluteFill, justifyContent: 'flex-end' },
   sheet: {
     backgroundColor: colors.background.elevated,
     borderTopLeftRadius: radius.xl,
