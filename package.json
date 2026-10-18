@@ -3,7 +3,7 @@
   "main": "expo-router/entry",
   "version": "1.0.0",
   "scripts": {
-    "start": "expo start",
+    "start": "expo start --go --lan",
     "reset-project": "node ./scripts/reset-project.js",
     "seed:emergency-contacts": "node ./scripts/seed-emergency-contacts.js",
     "seed:official-account": "node ./scripts/seed-official-account.js",
@@ -13,7 +13,9 @@
     "lint": "expo lint",
     "test": "tsx --test tests/*.test.ts",
     "test:rules": "firebase emulators:exec --only firestore --project demo-ligtas-tests \"node --test --test-concurrency=1 tests/rules.test.mjs\"",
-    "map:bundle-assets": "node scripts/bundle-map-assets.cjs"
+    "map:bundle-assets": "node scripts/bundle-map-assets.cjs",
+    "start:dev": "expo start --dev-client",
+    "start:tunnel": "expo start --go --tunnel"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.3",
