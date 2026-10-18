@@ -56,6 +56,10 @@ export function MapBottomSheet({ children, onSwipeDown, isDetail = false }: MapB
         onSwipeDown();
         return;
       }
+      if (Math.abs(gesture.dy) < 5) {
+        animateTo(dragStart.current > snaps.half ? snaps.half : snaps.collapsed);
+        return;
+      }
       const next = dragStart.current + gesture.dy;
       const target = [snaps.full, snaps.half, snaps.collapsed].reduce((closest, point) => (
         Math.abs(point - next) < Math.abs(closest - next) ? point : closest
@@ -80,7 +84,7 @@ export function MapBottomSheet({ children, onSwipeDown, isDetail = false }: MapB
     <View style={styles.root} pointerEvents="box-none" onLayout={(event) => handleLayout(event.nativeEvent.layout.height)}>
       {availableHeight > 0 ? (
         <Animated.View style={[styles.sheet, { height: snaps.sheetHeight, transform: [{ translateY }] }]}>
-          <View style={styles.handleArea} {...panResponder.panHandlers}>
+          <View style={styles.handleArea} {...panResponder.panHandlers} accessible accessibilityRole="button" accessibilityLabel="Expand or collapse map locations" onAccessibilityTap={() => animateTo(currentTranslate.current > snaps.half ? snaps.half : snaps.collapsed)}>
             <View style={styles.handle} />
           </View>
           <View style={styles.content}>{children}</View>

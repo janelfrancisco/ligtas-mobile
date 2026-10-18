@@ -1,5 +1,5 @@
-import { type ReactNode, useEffect, useRef } from 'react';
-import { Animated, Pressable, StyleSheet, Text } from 'react-native';
+import { type ReactNode, useEffect, useState } from 'react';
+import { Animated, Pressable, ScrollView, StyleSheet, Text } from 'react-native';
 
 import { colors, fontFamily, spacing, typography } from '@/theme';
 
@@ -7,8 +7,8 @@ type MapDetailBottomSheetProps = { children: ReactNode; onBackToList: () => void
 
 /** Detail content rendered inside MapBottomSheet, preserving its current snap position. */
 export function MapDetailBottomSheet({ children, onBackToList }: MapDetailBottomSheetProps) {
-  const opacity = useRef(new Animated.Value(0)).current;
-  const translateY = useRef(new Animated.Value(14)).current;
+  const [opacity] = useState(() => new Animated.Value(0));
+  const [translateY] = useState(() => new Animated.Value(14));
 
   useEffect(() => {
     Animated.parallel([
@@ -22,7 +22,7 @@ export function MapDetailBottomSheet({ children, onBackToList }: MapDetailBottom
       <Pressable onPress={onBackToList} style={styles.backButton} accessibilityRole="button">
         <Text style={styles.backText}>‹  Back to List</Text>
       </Pressable>
-      {children}
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: spacing.lg }}>{children}</ScrollView>
     </Animated.View>
   );
 }

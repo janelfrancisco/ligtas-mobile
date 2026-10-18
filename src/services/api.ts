@@ -1,5 +1,6 @@
 import {
   createUserWithEmailAndPassword,
+  deleteUser,
   onAuthStateChanged,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
@@ -17,6 +18,7 @@ import { doc, getDoc, onSnapshot, serverTimestamp, setDoc, updateDoc } from 'fir
 import { auth, db, rememberSession } from '@/services/firebase';
 import { normalizePhone, validEmail, validatePassword, normalizeUserRole } from '@/services/validation';
 import { unregisterPushBeforeLogout } from '@/services/pushNotifications';
+import { completeResidentRegistration, type ResidentRegistrationInput } from '@/services/residentRegistration';
 import { readWithTimeout } from '@/services/readTimeout';
 
 export type UserRole = 'RESIDENT' | 'BARANGAY_OFFICIAL' | 'LGU_ADMIN';
@@ -25,6 +27,7 @@ export type User = {
   id: string;
   name: string;
   email: string;
+  emailVerified?: boolean;
   phone?: string | null;
   role: UserRole;
   barangayId?: string | null;
@@ -56,7 +59,9 @@ function roleFromData(value: unknown): UserRole {
 
 function friendlyAuthError(error: unknown) {
   const code = typeof error === 'object' && error && 'code' in error ? String(error.code) : '';
-  if (code === 'auth/email-already-in-use') return 'That email address is already registered.';
+  if (code === 'auth/invalid-email') return 'Enter a valid email address.';
+  if (code === 'auth/weak-password' || code === 'auth/password-does-not-meet-requirements') return 'Choose a stronger password that meets the account requirements.';
+  if (code === 'auth/email-already-in-use') return 'That email address is already registered. Log in or use Forgot Password.';
   if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
     return 'Invalid login details.';
   }
@@ -88,7 +93,7 @@ async function userFromAuth(uid: string, email: string | null): Promise<User> {
 
 export async function userFromFirebaseUser(firebaseUser: FirebaseUser): Promise<AuthResponse> {
   return {
-    user: await userFromAuth(firebaseUser.uid, firebaseUser.email),
+    user: { ...await userFromAuth(firebaseUser.uid, firebaseUser.email), emailVerified: firebaseUser.emailVerified },
     token: await firebaseUser.getIdToken(),
   };
 }
@@ -118,7 +123,7 @@ export function watchCurrentAuthUser(
         clearTimeout(profileTimer);
         const data = snapshot.data();
         onUser({ token, user: { id: firebaseUser.uid, name: String(data.name ?? data.displayName ?? ''),
-          email: firebaseUser.email ?? '', phone: data.phone ?? null, role: roleFromData(data.role),
+          email: firebaseUser.email ?? '', emailVerified: firebaseUser.emailVerified, phone: data.phone ?? null, role: roleFromData(data.role),
           barangayId: data.barangayId ?? null, householdId: data.householdId ?? null, address: data.address ?? null } });
       } catch (error) { onError?.(friendlyAuthError(error)); }
     }, (error) => { clearTimeout(profileTimer); onUser(null); onError?.(friendlyAuthError(error)); });
@@ -131,7 +136,7 @@ async function authResponseForCurrentUser(): Promise<AuthResponse> {
   if (!currentUser) throw new Error('No signed-in user.');
 
   return {
-    user: await userFromAuth(currentUser.uid, currentUser.email),
+    user: { ...await userFromAuth(currentUser.uid, currentUser.email), emailVerified: currentUser.emailVerified },
     token: await currentUser.getIdToken(),
   };
 }
@@ -162,41 +167,53 @@ export async function loginResident(phone: string, password: string, remember = 
   return response;
 }
 
-export async function registerResident(input: {
-  name: string;
-  phone: string;
-  email: string;
-  password: string;
-  barangayId?: string;
-}) {
+export async function registerResident(input: ResidentRegistrationInput) {
   try {
-    const email = input.email.trim().toLowerCase();
-    if (!validEmail(email)) throw new Error('Enter an email address you can access.');
-    if (!input.name.trim() || !input.barangayId) throw new Error('Enter your name and select your barangay.');
-    validatePassword(input.password);
-    const phone = normalizePhone(input.phone);
-    await rememberSession(true);
-    const credential = await createUserWithEmailAndPassword(auth, email, input.password);
-    await updateProfile(credential.user, { displayName: input.name.trim() });
-    const userRef = doc(db, 'users', credential.user.uid);
-
-    await setDoc(userRef, {
-      name: input.name.trim(),
-      displayName: input.name.trim(),
-      email,
-      phone,
-      role: 'RESIDENT',
-      barangayId: input.barangayId || null,
-      householdId: null,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
+    return await completeResidentRegistration(input, {
+      create: async (normalized) => {
+        await rememberSession(true);
+        return (await createUserWithEmailAndPassword(auth, normalized.email, normalized.password)).user;
+      },
+      saveProfile: async (account, normalized) => {
+        await updateProfile(account, { displayName: normalized.name });
+        await setDoc(doc(db, 'users', account.uid), {
+          name: normalized.name, displayName: normalized.name, email: normalized.email,
+          phone: normalized.phone, role: 'RESIDENT', barangayId: normalized.barangayId,
+          householdId: null, createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+        });
+      },
+      removeNewAccount: (account) => deleteUser(account),
+      sendVerification: (account) => sendEmailVerification(account),
+      response: async (account) => ({
+        user: { id: account.uid, name: input.name.trim(), email: account.email || input.email.trim().toLowerCase(),
+          phone: normalizePhone(input.phone), role: 'RESIDENT' as const, barangayId: input.barangayId,
+          emailVerified: account.emailVerified },
+        token: await account.getIdToken(),
+      }),
+      errorMessage: friendlyAuthError,
     });
+  } catch (error) { throw new Error(friendlyAuthError(error)); }
+}
 
-    await sendEmailVerification(credential.user).catch(() => undefined);
+export async function resendResidentVerification() {
+  const user = auth.currentUser;
+  if (!user || !user.email || !validEmail(user.email)) throw new Error('Sign in with your registered email first.');
+  try {
+    await user.reload();
+    if (user.emailVerified) return false;
+    await sendEmailVerification(user);
+    return true;
+  } catch (error) { throw new Error(friendlyAuthError(error)); }
+}
+
+export async function refreshEmailVerification() {
+  const user = auth.currentUser;
+  if (!user) throw new Error('Please sign in again.');
+  try {
+    await user.reload();
+    await user.getIdToken(true);
     return await authResponseForCurrentUser();
-  } catch (error) {
-    throw new Error(friendlyAuthError(error));
-  }
+  } catch (error) { throw new Error(friendlyAuthError(error)); }
 }
 
 export async function updateUserProfile(input: {

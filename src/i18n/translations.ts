@@ -3,6 +3,34 @@ export type AppLanguage = 'English' | 'Filipino';
 export const LANGUAGE_STORAGE_KEY = 'ligtas:language';
 
 const filipino: Record<string, string> = {
+  "This account uses SMS codes instead of a password.": "Gumagamit ang account na ito ng SMS code sa halip na password.",
+  "Email registration": "Pagrehistro gamit ang email",
+  "Phone registration": "Pagrehistro gamit ang numero",
+  "Sign in with SMS": "Mag-login gamit ang SMS",
+  "Sign in with SMS code": "Mag-login gamit ang SMS code",
+  "Send SMS code": "Ipadala ang SMS code",
+  "SMS verification code": "Code ng beripikasyon sa SMS",
+  "Verify and create account": "Beripikahin at gumawa ng account",
+  "Verify and sign in": "Beripikahin at mag-login",
+  "Resend SMS": "Ipadala muli ang SMS",
+  "Change phone number": "Palitan ang numero ng telepono",
+  "SMS sent. Enter the 6-digit code from your latest message.": "Naipadala na ang SMS. Ilagay ang 6 na digit na code mula sa pinakabagong mensahe.",
+  "Incorrect SMS code. Check the latest message and try again.": "Mali ang SMS code. Tingnan ang pinakabagong mensahe at subukang muli.",
+  "This SMS code has expired. Request a new code.": "Nag-expire na ang SMS code na ito. Humiling ng bagong code.",
+  "Enter the 6-digit code from your SMS.": "Ilagay ang 6 na digit na code mula sa iyong SMS.",
+  "Register with your mobile number and an SMS code. No email or password is required. Google processes this number for verification and abuse prevention. SMS charges may apply.": "Magrehistro gamit ang numero ng telepono at SMS code. Hindi kailangan ng email o password. Pinoproseso ng Google ang numero para sa beripikasyon at pag-iwas sa pang-aabuso. Maaaring may singil sa SMS.",
+  "Use the mobile number you registered with. Google processes this number for verification and abuse prevention. SMS charges may apply.": "Gamitin ang numerong ipinanrehistro mo. Pinoproseso ng Google ang numero para sa beripikasyon at pag-iwas sa pang-aabuso. Maaaring may singil sa SMS.",
+  "Verify your email": "Beripikahin ang iyong email",
+  "Verify email address": "Beripikahin ang email address",
+  "Your registered email": "Ang iyong rehistradong email",
+  "I've verified my email": "Naberipika ko na ang aking email",
+  "Resend email": "Ipadala muli ang email",
+  "Back to login": "Bumalik sa pag-login",
+  "Verification email sent. Check your inbox and spam folder.": "Naipadala na ang email para sa beripikasyon. Tingnan ang iyong inbox at spam folder.",
+  "Open the verification link in your email, then return here.": "Buksan ang link para sa beripikasyon sa iyong email, pagkatapos ay bumalik dito.",
+  "Email is not verified yet. Open the latest verification link and try again.": "Hindi pa beripikado ang email. Buksan ang pinakabagong link at subukang muli.",
+  "Tap the link sent by LigTAS, then come back to this screen. Use the latest email if you requested another link.": "Pindutin ang link mula sa LigTAS at bumalik sa screen na ito. Gamitin ang pinakabagong email kung humiling ka ng bagong link.",
+  "Use this email to log in, verify your account, and reset your password.": "Gamitin ang email na ito sa pag-login, pagberipika ng account, at pag-reset ng password.",
   "Loading alerts…": "Kinukuha ang mga babala…",
   "Checking for the latest advisories.": "Tinitingnan ang pinakabagong mga abiso.",
   "Check your connection and try again.": "Suriin ang iyong koneksyon at subukang muli.",
@@ -535,6 +563,10 @@ export function translateText(text: string, language: AppLanguage): string {
   if (language === 'English') return text;
   const exact = filipino[text];
   if (exact) return exact;
+  const resendSms = text.match(/^Resend SMS \((\d+)s\)$/);
+  if (resendSms) return `Ipadala muli ang SMS (${resendSms[1]}s)`;
+  const resend = text.match(/^Resend email \((\d+)s\)$/);
+  if (resend) return `Ipadala muli ang email (${resend[1]}s)`;
   const phase = text.match(/^PHASE (\d+)$/);
   if (phase) return `YUGTO ${phase[1]}`;
   const unread = text.match(/^(\d+) unread notifications?$/);

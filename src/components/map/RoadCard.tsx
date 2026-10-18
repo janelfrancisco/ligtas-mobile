@@ -15,7 +15,7 @@ export type Road = {
   location: string;
   latitude?: number;
   longitude?: number;
-  path?: Array<{ latitude: number; longitude: number }>;
+  path?: { latitude: number; longitude: number }[];
 };
 type RoadCardProps = Road & { onPress?: (road: Road) => void };
 
@@ -33,17 +33,18 @@ export function RoadCard({ id, name, description, status, reason, lastUpdated, l
         <Text style={styles.name} numberOfLines={1}>{name}</Text>
         <Text style={styles.description} numberOfLines={1}>{description}</Text>
         <Text style={styles.updated} numberOfLines={1}>Updated {lastUpdated}</Text>
+        {!path || path.length < 2 ? <Text style={styles.updated}>Road segment not mapped yet</Text> : null}
       </View>
       <View style={[styles.badge, { backgroundColor: statusColor.background }]}>
         <Text style={[styles.badgeText, { color: statusColor.text }]}>{status}</Text>
       </View>
     </>
   );
-  return onPress ? <Pressable style={styles.card} onPress={() => onPress({ id, name, description, status, reason, lastUpdated, location, latitude, longitude, path })}>{content}</Pressable> : <View style={styles.card}>{content}</View>;
+  return onPress ? <Pressable accessibilityRole="button" accessibilityLabel={`${name}, ${status}`} style={({ pressed }) => [styles.card, pressed && { opacity: 0.65 }]} onPress={() => onPress({ id, name, description, status, reason, lastUpdated, location, latitude, longitude, path })}>{content}</Pressable> : <View style={styles.card}>{content}</View>;
 }
 
 const styles = StyleSheet.create({
-  card: { flexDirection: 'row', alignItems: 'center', paddingVertical: 13, gap: spacing.sm },
+  card: { flexDirection: 'row', alignItems: 'center', paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: colors.border.default, gap: spacing.sm },
   textBlock: { flex: 1 },
   name: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 16, lineHeight: 22, color: colors.text.primary },
   description: { ...typography.styles.body, fontSize: 14, lineHeight: 20, color: colors.text.secondary, marginTop: 2 },

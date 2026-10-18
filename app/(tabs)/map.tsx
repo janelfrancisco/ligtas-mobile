@@ -1,13 +1,8 @@
-import { Ionicons } from "@expo/vector-icons";
 import * as Location from "expo-location";
 import { useEffect, useMemo, useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
-import MapView, {
-  Marker,
-  Polygon,
-  Polyline,
-  type LatLng,
-} from "react-native-maps";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import type { LatLng } from "react-native-maps";
+import { BalagtasStreetMap } from "@/components/map/BalagtasStreetMap";
 
 import { AppHeader } from "@/components/layout/AppHeader";
 import {
@@ -24,46 +19,9 @@ import {
 } from "@/components/map/MapSegmentControl";
 import { RoadCard, type Road } from "@/components/map/RoadCard";
 import { RoadDetails } from "@/components/map/RoadDetails";
-import {
-  BALAGTAS_BOUNDARY,
-  MASK_OUTER,
-  getBalagtasRoadSegmentsPolygon,
-} from "@/services/balagtasBoundary";
-import {
-  BALAGTAS_LIMITS,
-  BALAGTAS_REGION,
-  clampToBalagtas,
-} from "@/services/balagtasLocations";
+import { getBalagtasRoadSegmentsPolygon } from "@/services/balagtasBoundary";
 import { watchEvacuationCenters, watchRoads } from "@/services/mapData";
-import { colors, fontFamily, shadows, spacing, typography } from "@/theme";
-
-function clamp(value: number, min: number, max: number) {
-  return Math.min(Math.max(value, min), max);
-}
-
-function markerCoordinate(
-  item: { latitude?: number; longitude?: number },
-  index: number,
-): LatLng {
-  if (typeof item.latitude === "number" && typeof item.longitude === "number") {
-    return clampToBalagtas({
-      latitude: item.latitude,
-      longitude: item.longitude,
-    });
-  }
-
-  return clampToBalagtas({
-    latitude: BALAGTAS_REGION.latitude + ((index % 5) - 2) * 0.006,
-    longitude: BALAGTAS_REGION.longitude + (Math.floor(index / 5) - 1) * 0.008,
-  });
-}
-
-function roadColor(status: Road["status"]) {
-  if (status === "PASSABLE") return colors.success;
-  if (status === "LIMITED") return colors.warning;
-  if (status === "NOT PASSABLE") return colors.danger;
-  return colors.primary;
-}
+import { colors, fontFamily, spacing, typography } from "@/theme";
 
 function roadSegments(road: Road): LatLng[][] {
   if (!road.path?.length) return [];
@@ -72,20 +30,23 @@ function roadSegments(road: Road): LatLng[][] {
 
 export default function MapTabScreen() {
   const [selectedTab, setSelectedTab] = useState<MapTab>("evacuation-centers");
-  const [region, setRegion] = useState(BALAGTAS_REGION);
   const [evacuationCenters, setEvacuationCenters] = useState<
     EvacuationCenter[]
   >([]);
+  const [search, setSearch] = useState("");
+  const [loaded, setLoaded] = useState({ centers: false, roads: false });
+  const [dataError, setDataError] = useState({ centers: false, roads: false });
+  const [locationHint, setLocationHint] = useState("Finding your location…");
   const [roads, setRoads] = useState<Road[]>([]);
   const [currentLocation, setCurrentLocation] = useState<LatLng | null>(null);
-  const [selectedCenter, setSelectedCenter] = useState<EvacuationCenter | null>(
-    null,
-  );
-  const [selectedRoad, setSelectedRoad] = useState<Road | null>(null);
+  const [selectedCenterId, setSelectedCenterId] = useState<string | null>(null);
+  const [selectedRoadId, setSelectedRoadId] = useState<string | null>(null);
+  const selectedCenter = evacuationCenters.find(center => center.id === selectedCenterId) ?? null;
+  const selectedRoad = roads.find(road => road.id === selectedRoadId) ?? null;
 
   useEffect(() => {
-    const unsubscribeCenters = watchEvacuationCenters(setEvacuationCenters);
-    const unsubscribeRoads = watchRoads(setRoads);
+    const unsubscribeCenters = watchEvacuationCenters(items => { setEvacuationCenters(items); setLoaded(value => ({ ...value, centers: true })); setDataError(value => ({ ...value, centers: false })); }, () => { setLoaded(value => ({ ...value, centers: true })); setDataError(value => ({ ...value, centers: true })); });
+    const unsubscribeRoads = watchRoads(items => { setRoads(items); setLoaded(value => ({ ...value, roads: true })); setDataError(value => ({ ...value, roads: false })); }, () => { setLoaded(value => ({ ...value, roads: true })); setDataError(value => ({ ...value, roads: true })); });
     return () => {
       unsubscribeCenters();
       unsubscribeRoads();
@@ -94,14 +55,18 @@ export default function MapTabScreen() {
 
   useEffect(() => {
     let subscription: Location.LocationSubscription | null = null;
+    let cancelled = false;
 
     async function startLocationUpdates() {
       const permission = await Location.requestForegroundPermissionsAsync();
-      if (permission.status !== "granted") return;
+      if (cancelled) return;
+      if (permission.status !== "granted") { setLocationHint("Enable location in your phone settings to see your position."); return; }
 
       const location = await Location.getCurrentPositionAsync({
         accuracy: Location.Accuracy.Balanced,
       });
+      if (cancelled) return;
+      setLocationHint("");
       setCurrentLocation({
         latitude: location.coords.latitude,
         longitude: location.coords.longitude,
@@ -110,65 +75,62 @@ export default function MapTabScreen() {
       subscription = await Location.watchPositionAsync(
         { accuracy: Location.Accuracy.Balanced, distanceInterval: 10 },
         (nextLocation) => {
+          if (cancelled) return;
           setCurrentLocation({
             latitude: nextLocation.coords.latitude,
             longitude: nextLocation.coords.longitude,
           });
         },
       );
+      if (cancelled) subscription.remove();
     }
 
-    startLocationUpdates().catch(() => undefined);
+    startLocationUpdates().catch(() => { if (!cancelled) setLocationHint("Location unavailable. You can still browse the map."); });
 
     return () => {
+      cancelled = true;
       subscription?.remove();
     };
   }, []);
 
-  const roadMarkers = useMemo(
-    () =>
-      roads
-        .map((road, index) => ({
-          road,
-          coordinate: markerCoordinate(road, index),
-          segments: roadSegments(road),
-        }))
-        .filter((item) => item.segments.length > 0),
-    [roads],
-  );
-
-  const centerMarkers = useMemo(
-    () =>
-      evacuationCenters.map((center, index) => ({
-        center,
-        coordinate: markerCoordinate(center, index + 8),
-      })),
-    [evacuationCenters],
-  );
+  const mapData = useMemo(() => ({
+    centers: evacuationCenters,
+    roads: roads.map(road => ({ id: road.id, name: road.name, status: road.status, segments: roadSegments(road) })),
+    currentLocation,
+    tab: selectedTab,
+  }), [evacuationCenters, roads, currentLocation, selectedTab]);
 
   const clearSelection = () => {
-    setSelectedCenter(null);
-    setSelectedRoad(null);
+    setSelectedCenterId(null);
+    setSelectedRoadId(null);
   };
-  const showCenterDetails = (id: string) =>
-    setSelectedCenter(
-      evacuationCenters.find((center) => center.id === id) ?? null,
-    );
-  const showRoadDetails = (id: string) =>
-    setSelectedRoad(roads.find((road) => road.id === id) ?? null);
+  const showCenterDetails = (id: string) => {
+    setSelectedRoadId(null);
+    setSelectedCenterId(id);
+  };
+  const showRoadDetails = (id: string) => {
+    setSelectedCenterId(null);
+    setSelectedRoadId(id);
+  };
+  const query = search.trim().toLowerCase();
+  const centersInList = evacuationCenters.filter(center => [center.name, center.address, center.status].join(" ").toLowerCase().includes(query));
+  const roadsInList = roads.filter(road => [road.name, road.location, road.description, road.status].join(" ").toLowerCase().includes(query));
+  const isCenters = selectedTab === "evacuation-centers";
+  const isLoading = !(isCenters ? loaded.centers : loaded.roads);
+  const hasError = isCenters ? dataError.centers : dataError.roads;
   const visibleItems =
     selectedTab === "evacuation-centers"
-      ? evacuationCenters.map((center) => (
+      ? centersInList.map((center) => (
           <EvacuationCenterCard
             key={center.id}
             {...center}
-            onPress={setSelectedCenter}
+            onPress={center => showCenterDetails(center.id)}
           />
         ))
-      : roads.map((road) => (
-          <RoadCard key={road.id} {...road} onPress={setSelectedRoad} />
+      : roadsInList.map((road) => (
+          <RoadCard key={road.id} {...road} onPress={road => showRoadDetails(road.id)} />
         ));
-  const emptyText =
+  const emptyText = query ? "No matching locations. Try a different name or address." :
     selectedTab === "evacuation-centers"
       ? "No evacuation centers found yet."
       : "No road updates found yet.";
@@ -180,103 +142,13 @@ export default function MapTabScreen() {
         style={styles.map}
         accessibilityLabel="Live Balagtas map"
       >
-        <MapView
-          style={StyleSheet.absoluteFill}
-          region={region}
-          minZoomLevel={13}
-          maxZoomLevel={18}
-          rotateEnabled={false}
-          pitchEnabled={false}
-          toolbarEnabled={false}
-          onRegionChangeComplete={(nextRegion) => {
-            setRegion({
-              latitude: clamp(
-                nextRegion.latitude,
-                BALAGTAS_LIMITS.minLat,
-                BALAGTAS_LIMITS.maxLat,
-              ),
-              longitude: clamp(
-                nextRegion.longitude,
-                BALAGTAS_LIMITS.minLng,
-                BALAGTAS_LIMITS.maxLng,
-              ),
-              latitudeDelta: clamp(
-                nextRegion.latitudeDelta,
-                BALAGTAS_LIMITS.minDelta,
-                BALAGTAS_LIMITS.maxDelta,
-              ),
-              longitudeDelta: clamp(
-                nextRegion.longitudeDelta,
-                BALAGTAS_LIMITS.minDelta,
-                BALAGTAS_LIMITS.maxDelta,
-              ),
-            });
-          }}
-          showsUserLocation={false}
-          showsMyLocationButton
-        >
-          {/* Mask: tinatakpan ang LAHAT maliban sa tunay na hugis ng
-              Balagtas. Ang "coordinates" ay isang malaking parisukat na
-              sumasakop sa Gitnang Bulacan, at ang "holes" ay ang eksaktong
-              polygon ng Balagtas (kaya doon lang "may butas" — makikita
-              ang mapa sa loob lang ng hugis na iyon). */}
-          <Polygon
-            coordinates={MASK_OUTER}
-            holes={[BALAGTAS_BOUNDARY]}
-            fillColor="rgba(230, 232, 230, 0.94)"
-            strokeColor="rgba(37, 99, 235, 0.6)"
-            strokeWidth={2}
-          />
-          {currentLocation ? (
-            <Marker
-              coordinate={currentLocation}
-              title="You are here"
-              description="Current device location"
-            >
-              <View style={styles.currentMarker}>
-                <View style={styles.currentMarkerInner} />
-              </View>
-            </Marker>
-          ) : null}
-          {selectedTab === "roads"
-            ? roadMarkers.flatMap(({ road, segments }) =>
-                segments.map((segment, segmentIndex) => (
-                  <Polyline
-                    key={`${road.id}-${segmentIndex}`}
-                    coordinates={segment}
-                    strokeColor={roadColor(road.status)}
-                    strokeWidth={4}
-                    lineCap="round"
-                    lineJoin="round"
-                    tappable
-                    onPress={() => showRoadDetails(road.id)}
-                  />
-                )),
-              )
-            : null}
-          {selectedTab === "evacuation-centers"
-            ? centerMarkers.map(({ center, coordinate }) => (
-                <Marker
-                  key={center.id}
-                  coordinate={coordinate}
-                  title={center.name}
-                  description={`${center.status} - ${center.occupancy}`}
-                  onPress={() => showCenterDetails(center.id)}
-                >
-                  <View style={styles.evacMarker}>
-                    <View style={styles.evacMarkerIcon}>
-                      <Ionicons
-                        name="home-outline"
-                        size={20}
-                        color={colors.text.inverse}
-                      />
-                    </View>
-                    <View style={styles.evacMarkerTip} />
-                  </View>
-                </Marker>
-              ))
-            : null}
-        </MapView>
+        <BalagtasStreetMap
+          data={mapData}
+          selectedCenterId={selectedCenter?.id}
+          selectedRoadId={selectedRoad?.id}
+          onCenter={showCenterDetails}
+          onRoad={showRoadDetails}
+        />
         <MapLegend />
       </View>
       <MapBottomSheet
@@ -294,14 +166,22 @@ export default function MapTabScreen() {
           </MapDetailBottomSheet>
         ) : (
           <View style={styles.listContent}>
-            <Text style={styles.swipeHint}>SWIPE UP FOR UPDATES</Text>
-            <MapSegmentControl value={selectedTab} onChange={setSelectedTab} />
+            <Text style={styles.swipeHint}>Tap the handle or swipe up for locations</Text>
+            <MapSegmentControl value={selectedTab} onChange={tab => { setSelectedTab(tab); setSearch(""); clearSelection(); }} />
+            <View style={styles.searchRow}>
+              <TextInput style={styles.search} value={search} onChangeText={setSearch} placeholder={isCenters ? "Search centers or address" : "Search roads or condition"} placeholderTextColor={colors.text.disabled} accessibilityLabel="Search map locations" returnKeyType="search" autoCorrect={false} />
+              {search ? <Pressable accessibilityRole="button" accessibilityLabel="Clear location search" onPress={() => setSearch("")} style={styles.clearSearch}><Text style={{ color: colors.primary }}>Clear</Text></Pressable> : null}
+            </View>
+            <Text style={styles.listMeta}>{isLoading ? "Loading updates…" : (isCenters ? centersInList.length : roadsInList.length) + " " + (isCenters ? "centers" : "roads")}{query ? " matching your search" : " · tap to view on map"}</Text>
+            {locationHint ? <Text style={styles.locationHint}>{locationHint}</Text> : null}
+            {hasError ? <Text accessibilityRole="alert" style={styles.errorText}>Updates could not be loaded. Check your connection; the list may be out of date.</Text> : null}
             <ScrollView
+              keyboardShouldPersistTaps="handled"
               style={styles.scrollList}
               showsVerticalScrollIndicator={false}
               contentContainerStyle={styles.list}
             >
-              {visibleItems.length > 0 ? (
+              {isLoading ? <ActivityIndicator style={{ marginVertical: spacing.lg }} color={colors.primary} accessibilityLabel="Loading map locations" /> : visibleItems.length > 0 ? (
                 visibleItems
               ) : (
                 <Text style={styles.emptyText}>{emptyText}</Text>
@@ -322,47 +202,6 @@ const styles = StyleSheet.create({
     backgroundColor: "#B7CCCE",
     position: "relative",
   },
-  currentMarker: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: "rgba(59,130,246,0.18)",
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: "rgba(59,130,246,0.28)",
-    ...shadows.sm,
-  },
-  currentMarkerInner: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    backgroundColor: "#2563EB",
-    borderWidth: 3,
-    borderColor: colors.background.default,
-  },
-  evacMarker: { width: 40, height: 48, alignItems: "center" },
-  evacMarkerTip: {
-    width: 15,
-    height: 15,
-    marginTop: -10,
-    backgroundColor: colors.primary,
-    transform: [{ rotate: "45deg" }],
-    borderRightWidth: 3,
-    borderBottomWidth: 3,
-    borderColor: colors.background.default,
-  },
-  evacMarkerIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: colors.primary,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 3,
-    borderColor: colors.background.default,
-    ...shadows.md,
-  },
   swipeHint: {
     ...typography.styles.caption,
     fontFamily: fontFamily.medium,
@@ -378,6 +217,12 @@ const styles = StyleSheet.create({
     textAlign: "center",
     paddingVertical: spacing.lg,
   },
+  searchRow: { flexDirection: "row", alignItems: "center", borderWidth: 1, borderColor: colors.border.default, borderRadius: 12, backgroundColor: colors.surface.card, marginTop: spacing.sm },
+  search: { flex: 1, minHeight: 44, paddingHorizontal: 12, color: colors.text.primary, fontSize: 14 },
+  clearSearch: { padding: 12 },
+  listMeta: { fontSize: 12, color: colors.text.secondary, marginTop: 8, marginBottom: 4 },
+  locationHint: { fontSize: 12, color: colors.text.secondary, marginVertical: 4 },
+  errorText: { fontSize: 13, color: colors.danger, marginVertical: 8 },
   listContent: { flex: 1, minHeight: 0 },
   scrollList: { flex: 1, minHeight: 0 },
   list: { paddingBottom: spacing.lg },

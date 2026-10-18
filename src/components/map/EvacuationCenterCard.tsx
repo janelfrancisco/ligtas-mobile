@@ -25,13 +25,14 @@ const statusColors: Record<EvacuationCenterStatus, { background: string; text: s
   CLOSED: { background: '#F3F4F6', text: colors.text.secondary },
 };
 
-export function EvacuationCenterCard({ id, name, occupancy, status, occupied, capacity, description, address, onPress }: EvacuationCenterCardProps) {
+export function EvacuationCenterCard({ id, name, occupancy, status, occupied, capacity, description, address, latitude, longitude, onPress }: EvacuationCenterCardProps) {
   const statusColor = statusColors[status];
   const content = (
     <>
       <View style={styles.textBlock}>
         <Text style={styles.name} numberOfLines={1}>{name}</Text>
         <Text style={styles.occupancy}>Occupancy: {occupancy}</Text>
+        {(!Number.isFinite(latitude) || !Number.isFinite(longitude)) ? <Text style={styles.occupancy}>Map location not available yet</Text> : null}
       </View>
       <View style={[styles.badge, { backgroundColor: statusColor.background }]}>
         <Text style={[styles.badgeText, { color: statusColor.text }]}>{status}</Text>
@@ -40,12 +41,12 @@ export function EvacuationCenterCard({ id, name, occupancy, status, occupied, ca
   );
 
   return onPress ? (
-    <Pressable style={styles.card} onPress={() => onPress({ id, name, occupancy, status, occupied, capacity, description, address })}>{content}</Pressable>
+    <Pressable accessibilityRole="button" accessibilityLabel={`${name}, ${status}, occupancy ${occupancy}`} style={({ pressed }) => [styles.card, pressed && { opacity: 0.65 }]} onPress={() => onPress({ id, name, occupancy, status, occupied, capacity, description, address, latitude, longitude })}>{content}</Pressable>
   ) : <View style={styles.card}>{content}</View>;
 }
 
 const styles = StyleSheet.create({
-  card: { flexDirection: 'row', alignItems: 'center', paddingVertical: 13, gap: spacing.sm },
+  card: { flexDirection: 'row', alignItems: 'center', paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: colors.border.default, gap: spacing.sm },
   textBlock: { flex: 1 },
   name: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 16, lineHeight: 22, color: colors.text.primary },
   occupancy: { ...typography.styles.body, fontSize: 14, lineHeight: 20, color: colors.text.secondary, marginTop: 2 },

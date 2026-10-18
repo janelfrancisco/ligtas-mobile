@@ -231,3 +231,17 @@ test('attendance cannot disguise another barangay household as a local or manual
   await assertFails(entry('H-MISSING', false, 'missing-household'));
   await assertSucceeds(entry('MANUAL-test-123', true, 'manual-entry'));
 });
+
+test('SMS registration requires the authenticated phone claim and cannot create an official', async () => {
+  const phone = '+639123456789';
+  const store = env.authenticatedContext('sms-resident', { phone_number: phone, firebase: { sign_in_provider: 'phone' } }).firestore();
+  const data = { ...profile(), email: '', phone };
+  await assertFails(setDoc(doc(store, 'users/sms-resident'), { ...data, phone: '+639987654321' }));
+  await assertFails(setDoc(doc(store, 'users/sms-resident'), { ...data, role: 'LGU_ADMIN' }));
+  await assertFails(setDoc(doc(store, 'users/sms-resident'), { ...data, barangayId: 'unknown' }));
+  await assertSucceeds(setDoc(doc(store, 'users/sms-resident'), data));
+  const unverified = env.authenticatedContext('no-phone-claim', {}).firestore();
+  await assertFails(setDoc(doc(unverified, 'users/no-phone-claim'), data));
+  const email = db('email-registration');
+  await assertSucceeds(setDoc(doc(email, 'users/email-registration'), { ...profile(), email: 'email-registration@example.org' }));
+});

@@ -39,7 +39,10 @@ service cloud.firestore {
       allow list: if admin() || (official() && inArea(resource.data));
       allow create: if (owner(id) && request.resource.data.role == 'RESIDENT'
         && request.resource.data.get('householdId', null) == null
-        && request.resource.data.email == request.auth.token.email
+        && ((request.resource.data.email is string && request.resource.data.email.size() > 0
+              && request.resource.data.email == request.auth.token.get('email', null))
+          || (request.resource.data.email == '' && request.auth.token.get('phone_number', null) is string
+              && request.resource.data.phone == request.auth.token.phone_number))
         && exists(/databases/$(database)/documents/barangays/$(request.resource.data.barangayId))) || admin();
       allow update: if admin() || (owner(id) && ownProfileChange()) || headLinksMember(id);
       allow delete: if admin();

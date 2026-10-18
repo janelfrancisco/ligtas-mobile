@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { mapDirectionsUrl } from '@/services/mapNavigation';
+import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { CapacityIndicator } from '@/components/map/CapacityIndicator';
 import type { EvacuationCenter } from '@/components/map/EvacuationCenterCard';
@@ -27,8 +28,8 @@ export function EvacuationCenterDetails({ center }: EvacuationCenterDetailsProps
         <Text style={styles.meta}>Address</Text>
         <Text style={styles.body}>{center.address}</Text>
       </View>
-      <Pressable style={styles.button} onPress={() => {}} accessibilityRole="button">
-        <Text style={styles.buttonText}>Navigate Now</Text>
+      <Pressable style={styles.button} onPress={() => { void Linking.openURL(mapDirectionsUrl({ ...center, address: center.address })).catch(() => Alert.alert('Unable to open directions', 'Please try again or open your maps app.')); }} accessibilityRole="button">
+        <Text style={styles.buttonText}>Get directions</Text>
       </Pressable>
     </View>
   );

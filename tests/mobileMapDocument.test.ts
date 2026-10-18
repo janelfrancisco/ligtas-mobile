@@ -1,0 +1,92 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import { buildMobileMapDocument, mapScriptData } from '../src/services/mobileMapDocument';
+test('map data cannot break out of its script when a record contains HTML', () => {
+ const input = { name: '</script><script>bad()</script>', id: 'road-1' };
+ const serialized = mapScriptData(input);
+ assert.ok(!serialized.includes('<')); assert.deepEqual(JSON.parse(serialized), input);
+});
+test('street map HTML is self-contained and its startup script parses', () => {
+ const html = buildMobileMapDocument([{ latitude:14.8,longitude:120.9 },{latitude:14.81,longitude:120.9},{latitude:14.8,longitude:120.91}]);
+ const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(match => match[1]);
+ assert.equal(scripts.length,4);
+ for (const script of scripts) assert.doesNotThrow(() => new Function(script));
+ assert.ok(!html.includes('<script src='));
+});
+
+test('outside shading uses an opaque gray world ring with the exact boundary as a transparent hole', () => {
+ const boundary = [{latitude:14.8,longitude:120.9},{latitude:14.81,longitude:120.9},{latitude:14.8,longitude:120.91}];
+ const html = buildMobileMapDocument(boundary);
+ const startup = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].at(-1)![1];
+ let captured: { rings: number[][][]; options: Record<string, unknown> } | undefined;
+ const map = {createPane: () => ({style:{}}), fitBounds: () => undefined};
+ const layer = {addTo: () => undefined};
+ const L = {
+  map: () => map, control: {attribution: () => layer}, latLngBounds: () => ({}),
+  polygon: (rings: number[][][], options: Record<string, unknown>) => {captured={rings,options};return layer;},
+  polyline: () => layer,
+ };
+ // Execute the actual boundary setup, stopping before tile/network initialization.
+ vm.runInNewContext(startup.slice(0,startup.indexOf('const notice='))+'})();', {L});
+ assert.ok(captured);
+ assert.equal(captured.options.fillRule,'evenodd');
+ assert.equal(captured.options.fillColor,'#6b7280');
+ assert.equal(captured.options.fillOpacity,1);
+ assert.equal(captured.options.interactive,false);
+ assert.deepEqual(JSON.parse(JSON.stringify(captured.rings)), [
+  [[-85,-180],[-85,180],[85,180],[85,-180]],
+  boundary.map(p => [p.latitude,p.longitude]),
+ ]);
+});
+
+function basemapHarness() {
+ const html=buildMobileMapDocument([{latitude:14.8,longitude:120.9}]);
+ const startup=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].at(-1)![1];
+ const section=startup.slice(startup.indexOf('const notice='),startup.indexOf('const records='));
+ const handlers: Record<string, () => void>={};
+ const tileHandlers: Record<string, () => void>={};
+ const removed: unknown[]=[];
+ const paints: unknown[][]=[];
+ const messages: {type:string;basemap?:string}[]=[];
+ const notice={hidden:false,textContent:'',appendChild:()=>undefined};
+ const gl={on:(name:string,callback:()=>void)=>{handlers[name]=callback;},once:(name:string,callback:()=>void)=>{handlers[name]=callback;},getLayer:()=>true,getStyle:()=>({layers:[]}),setPaintProperty:(...args:unknown[])=>paints.push(args)};
+ const vector={addTo:()=>vector,getMaplibreMap:()=>gl,onRemove:()=>{throw new Error('WebGL initialization was incomplete');}};
+ const raster={addTo:()=>raster,on:(name:string,callback:()=>void)=>{tileHandlers[name]=callback;}};
+ let style='';let rasterStarts=0;
+ const context={
+  document:{getElementById:()=>notice,createElement:()=>({textContent:'',onclick:undefined})},
+  window:{ReactNativeWebView:{postMessage:(message:string)=>messages.push(JSON.parse(message))}},
+  map:{removeLayer:(layer:unknown)=>{(layer as {onRemove?:()=>void}).onRemove?.();removed.push(layer);},attributionControl:{addAttribution:()=>undefined,removeAttribution:()=>undefined}},
+  L:{tileLayer:()=>{rasterStarts++;return raster;}},
+  MaplibreGLLeaflet:{maplibreGL:(options:{style:string})=>{style=options.style;return vector;}},
+  setTimeout:()=>undefined,
+ };
+ vm.runInNewContext(section,context);
+ return {handlers,tileHandlers,notice,removed,paints,messages,context,vector,raster,style,rasterStarts:()=>rasterStarts};
+}
+test('modern streets are the default and use the lighter palette after style load',()=>{
+ const state=basemapHarness();
+ assert.equal(state.style,'https://tiles.openfreemap.org/styles/liberty');
+ assert.equal(state.rasterStarts(),0);
+ state.handlers['style.load']();
+ assert.ok(state.paints.some(args=>args[0]==='background'&&args[2]==='#f8f9fa'));
+ assert.ok(state.paints.some(args=>args[0]==='water'&&args[2]==='#aadaff'));
+ state.handlers.load();
+ assert.equal(state.notice.hidden,true);
+ assert.equal(state.messages.at(-1)?.basemap,'modern');
+});
+test('failed modern startup falls back, ignores its late load event, and supports retry',()=>{
+ const state=basemapHarness();
+ state.handlers.error();
+ assert.ok(state.removed.includes(state.vector));
+ assert.equal(state.rasterStarts(),1);
+ state.handlers.load();
+ assert.equal(state.notice.hidden,false);
+ state.tileHandlers.tileload();
+ assert.equal(state.messages.at(-1)?.basemap,'standard');
+ vm.runInNewContext('startModern()',state.context);
+ assert.ok(state.removed.includes(state.raster));
+ state.handlers.load();
+ assert.equal(state.messages.at(-1)?.basemap,'modern');
+});

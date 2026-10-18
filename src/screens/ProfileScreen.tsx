@@ -1,5 +1,6 @@
+import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 
 import { PrimaryButton } from '@/components/buttons/PrimaryButton';
@@ -13,6 +14,7 @@ import { colors, fontFamily, radius, spacing, typography } from '@/theme';
 
 export function ProfileScreen() {
   const { user, updateProfile } = useAuth();
+  const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(user?.name ?? '');
   const [phone, setPhone] = useState(user?.phone ?? '');
@@ -20,11 +22,10 @@ export function ProfileScreen() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    setName(user?.name ?? '');
-    setPhone(user?.phone ?? '');
-    setAddress(user?.address ?? '');
-  }, [user]);
+  const openEditor = () => {
+    setName(user?.name ?? ''); setPhone(user?.phone ?? ''); setAddress(user?.address ?? '');
+    setError(''); setEditing(true);
+  };
 
   const save = async () => {
     if (!user || saving) return;
@@ -63,12 +64,13 @@ export function ProfileScreen() {
         <View style={styles.avatar}><Ionicons name="person" size={40} color={colors.primary} /></View>
         <Text style={styles.name}>{user?.name ?? 'Not signed in'}</Text>
         <Text style={styles.role}>{user?.role ? user.role.replace(/_/g, ' ') : 'Resident'}</Text>
-        <Pressable style={styles.editButton} onPress={() => setEditing(true)} accessibilityLabel="Edit Profile">
+        <Pressable style={styles.editButton} onPress={openEditor} accessibilityLabel="Edit Profile">
           <Ionicons name="pencil-outline" size={17} color={colors.primary} />
           <Text style={styles.editText}>Edit Profile</Text>
         </Pressable>
       </BaseCard>
 
+      {user?.role === 'RESIDENT' && user.email && !user.email.endsWith('@ligtas.local') && !user.emailVerified ? <PrimaryButton title="Verify email address" onPress={() => router.push('/verify-email')} /> : null}
       <Text style={styles.sectionTitle}>Personal Information</Text>
       <BaseCard style={styles.detailsCard} backgroundColor={colors.background.elevated}>
         {details.map((detail, index) => (

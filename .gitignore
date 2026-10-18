@@ -47,3 +47,7 @@ app-example
 # generated native folders
 /ios
 /android
+
+# Local Firebase native app configuration
+/google-services.json
+/GoogleService-Info.plist

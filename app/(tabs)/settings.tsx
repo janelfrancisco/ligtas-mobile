@@ -93,7 +93,7 @@ export default function SettingsScreen() {
           <View style={styles.divider} />
           <SettingLinkRow icon="home-outline" label="Household Profile" description={user?.householdId ? `Linked: ${user.householdId}` : 'Create or update your household record.'} onPress={() => router.push('/household')} />
           <View style={styles.divider} />
-          <SettingLinkRow icon="lock-closed-outline" label="Change Password" description="Update your password or connect a recovery email." onPress={() => router.push('/reset-password')} />
+          <>{user && !user.email ? <Text style={styles.accountMeta}>This account uses SMS codes instead of a password.</Text> : <SettingLinkRow icon="lock-closed-outline" label="Change Password" description="Update your password or connect a recovery email." onPress={() => router.push('/reset-password')} />}</>
         </SettingSection>
 
         <SettingSection title="Notifications">

@@ -8,7 +8,10 @@ const legendItems = [
   { label: 'Passable', color: roadStatusColors.PASSABLE },
   { label: 'Limited', color: roadStatusColors.LIMITED },
   { label: 'Not Passable', color: roadStatusColors['NOT PASSABLE'] },
-  { label: 'Evac Center', color: evacuationCenterColor },
+  { label: 'Open center', color: evacuationCenterColor },
+  { label: 'Full center', color: '#dc2626' },
+  { label: 'Closed center', color: '#64748b' },
+  { label: 'Outside Balagtas', color: '#6b7280' },
 ] as const;
 
 /** A retractable map key that keeps the map unobstructed by default. */
@@ -45,7 +48,7 @@ export function MapLegend() {
 const styles = StyleSheet.create({
   root: { ...StyleSheet.absoluteFill, zIndex: 3, pointerEvents: 'box-none' },
   dismissArea: { ...StyleSheet.absoluteFill },
-  button: { position: 'absolute', top: spacing.md, right: spacing.md, flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: colors.background.elevated, borderRadius: radius.full, paddingHorizontal: 11, paddingVertical: 8, ...shadows.md },
+  button: { position: 'absolute', top: spacing.md, right: spacing.md, flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: colors.background.elevated, borderRadius: radius.full, paddingHorizontal: 11, minHeight: 44, paddingVertical: 10, ...shadows.md },
   buttonIcon: { color: colors.primary, fontSize: 15 },
   buttonText: { ...typography.styles.caption, fontFamily: fontFamily.semibold, fontSize: 13, lineHeight: 18, color: colors.text.primary },
   legend: { position: 'absolute', top: 54, right: spacing.md, backgroundColor: colors.background.elevated, borderRadius: radius.md, padding: spacing.sm, gap: 6, ...shadows.md },
