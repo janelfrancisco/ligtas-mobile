@@ -28,15 +28,17 @@ type FeedFilter = "All" | "Flooding" | "Road Obstruction";
 export default function OfficialReports() {
   const { user } = useAuth();
   const { t } = useLanguage();
-  const { reports, verifyReport, rejectReport } = useOfficialReports();
+  const { reports, feedReports, loading, error, retry, verifyReport, rejectReport } = useOfficialReports();
   const [tab, setTab] = useState<Tab>("verify");
   const [filter, setFilter] = useState<FeedFilter>("All");
-  const [selected, setSelected] = useState<OfficialReport | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selected = [...reports, ...feedReports].find(report => report.id === selectedId) ?? null;
+  const setSelected = (report: OfficialReport | null) => setSelectedId(report?.id ?? null);
   const [actionId, setActionId] = useState<string | null>(null);
   const pending = reports.filter(
     (report) => report.status === "Pending" && !report.submittedByOfficial,
   ).sort((a, b) => ['Critical', 'High', 'Normal'].indexOf(a.priority ?? 'Normal') - ['Critical', 'High', 'Normal'].indexOf(b.priority ?? 'Normal'));
-  const feed = reports.filter(
+  const feed = feedReports.filter(
     (report) =>
       report.status === "Verified" &&
       (filter === "All" || report.type === filter),
@@ -105,7 +107,13 @@ export default function OfficialReports() {
             </Pressable>
           ))}
         </View>
-        {tab === "verify" ? (
+        {loading || error ? (
+          <View accessibilityLiveRegion="polite" style={styles.empty}>
+            <Text style={styles.emptyText}>{loading ? 'Loading reports…' : 'Unable to sync reports. Check your connection and account access.'}</Text>
+            {error ? <Pressable accessibilityRole="button" onPress={retry}><Text style={styles.barangay}>Try again</Text></Pressable> : null}
+          </View>
+        ) : null}
+        {tab === "verify" && !loading && !error ? (
           <>
             <View style={styles.sectionRow}>
               <Text style={styles.sectionTitle}>Verification Queue</Text>
@@ -191,6 +199,16 @@ export default function OfficialReports() {
   );
 }
 
+function ReportPhoto({ uri, large = false }: { uri: string; large?: boolean }) {
+  const [failedUri, setFailedUri] = useState<string | null>(null);
+  return failedUri === uri ? (
+    <Ionicons name="image-outline" size={large ? 34 : 22} color="rgba(255,255,255,0.92)" />
+  ) : (
+    <Image source={{ uri }} style={styles.thumbnailImage} resizeMode="cover"
+      accessibilityLabel="Report photo" onError={() => setFailedUri(uri)} />
+  );
+}
+
 function VerificationCard({
   report,
   onOpen,
@@ -258,7 +276,7 @@ function ReportCard({
         ]}
       >
         {report.photoUrl ? (
-          <Image source={{ uri: report.photoUrl }} style={styles.thumbnailImage} resizeMode="cover" />
+          <ReportPhoto uri={report.photoUrl} />
         ) : (
           <Ionicons
             name="image-outline"
@@ -374,7 +392,7 @@ function ReportDetails({
               ]}
             >
               {report.photoUrl ? (
-                <Image source={{ uri: report.photoUrl }} style={styles.detailPhoto} resizeMode="cover" />
+                <ReportPhoto uri={report.photoUrl} large />
               ) : (
                 <Ionicons
                   name="image-outline"
@@ -623,13 +641,14 @@ const styles = StyleSheet.create({
   },
   thumbnail: {
     width: 76,
-    minHeight: 108,
+    height: 108,
+    alignSelf: "flex-start",
     borderRadius: radius.sm,
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
   },
-  thumbnailImage: { width: "100%", height: "100%" },
+  thumbnailImage: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, width: "100%", height: "100%" },
   feedCopy: { flex: 1 },
   barangay: {
     ...typography.styles.caption,
@@ -688,7 +707,6 @@ const styles = StyleSheet.create({
     marginBottom: 14,
     overflow: "hidden",
   },
-  detailPhoto: { width: "100%", height: "100%" },
   detailLocation: {
     ...typography.styles.title,
     fontFamily: fontFamily.bold,

@@ -9,34 +9,35 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { ScreenContainer } from '@/components/layout/ScreenContainer';
 import { SearchBar } from '@/components/search/SearchBar';
+import { useAuth } from '@/contexts/AuthContext';
 import { watchAlerts } from '@/services/alerts';
 import { colors, fontFamily, spacing, typography } from '@/theme';
 
 const filters: AlertFilter[] = ['All', 'Critical', 'Weather', 'Community'];
 
 export function AlertsScreen() {
+  const { user } = useAuth();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedFilter, setSelectedFilter] = useState<AlertFilter>('All');
-  const [alerts, setAlerts] = useState<AlertCardData[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [hasError, setHasError] = useState(false);
+  const [alertState, setAlertState] = useState<{ scope?: string | null; alerts: AlertCardData[]; error: boolean } | null>(null);
+  const current = alertState?.scope === user?.barangayId ? alertState : null;
+  const alerts = useMemo(() => current?.alerts ?? [], [current]);
+  const isLoading = !current;
+  const hasError = current?.error ?? false;
 
   useEffect(() => {
-    setIsLoading(true);
     const unsubscribe = watchAlerts(
       (nextAlerts) => {
-        setAlerts(nextAlerts);
-        setHasError(false);
-        setIsLoading(false);
+        setAlertState({ scope: user?.barangayId, alerts: nextAlerts, error: false });
       },
       () => {
-        setHasError(true);
-        setIsLoading(false);
+        setAlertState({ scope: user?.barangayId, alerts: [], error: true });
       },
+      user?.barangayId,
     );
 
     return unsubscribe;
-  }, []);
+  }, [user?.barangayId]);
 
   const filteredAlerts = useMemo(() => {
     const normalizedQuery = searchQuery.trim().toLowerCase();

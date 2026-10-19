@@ -31,7 +31,7 @@ test('outside shading uses an opaque gray world ring with the exact boundary as 
  vm.runInNewContext(startup.slice(0,startup.indexOf('const notice='))+'})();', {L});
  assert.ok(captured);
  assert.equal(captured.options.fillRule,'evenodd');
- assert.equal(captured.options.fillColor,'#6b7280');
+ assert.equal(captured.options.fillColor,'#d6dad6');
  assert.equal(captured.options.fillOpacity,1);
  assert.equal(captured.options.interactive,false);
  assert.deepEqual(JSON.parse(JSON.stringify(captured.rings)), [
@@ -50,7 +50,7 @@ function basemapHarness() {
  const paints: unknown[][]=[];
  const messages: {type:string;basemap?:string}[]=[];
  const notice={hidden:false,textContent:'',appendChild:()=>undefined};
- const gl={on:(name:string,callback:()=>void)=>{handlers[name]=callback;},once:(name:string,callback:()=>void)=>{handlers[name]=callback;},getLayer:()=>true,getStyle:()=>({layers:[]}),setPaintProperty:(...args:unknown[])=>paints.push(args)};
+ const gl={on:(name:string,callback:()=>void)=>{handlers[name]=callback;},once:(name:string,callback:()=>void)=>{handlers[name]=callback;},getLayer:()=>true,getStyle:()=>({layers:[{id:'background',type:'background',paint:{}},{id:'water',type:'fill',paint:{'fill-color':'#fff'}},{id:'road',type:'line',paint:{'line-color':'#fff'}},{id:'place_label',type:'symbol',paint:{'text-color':'#000'}}]}),setPaintProperty:(...args:unknown[])=>paints.push(args)};
  const vector={addTo:()=>vector,getMaplibreMap:()=>gl,onRemove:()=>{throw new Error('WebGL initialization was incomplete');}};
  const raster={addTo:()=>raster,on:(name:string,callback:()=>void)=>{tileHandlers[name]=callback;}};
  let style='';let rasterStarts=0;
@@ -65,13 +65,13 @@ function basemapHarness() {
  vm.runInNewContext(section,context);
  return {handlers,tileHandlers,notice,removed,paints,messages,context,vector,raster,style,rasterStarts:()=>rasterStarts};
 }
-test('modern streets are the default and use the lighter palette after style load',()=>{
+test('modern streets are the default and use the reference dark palette after style load',()=>{
  const state=basemapHarness();
  assert.equal(state.style,'https://tiles.openfreemap.org/styles/liberty');
  assert.equal(state.rasterStarts(),0);
  state.handlers['style.load']();
- assert.ok(state.paints.some(args=>args[0]==='background'&&args[2]==='#f8f9fa'));
- assert.ok(state.paints.some(args=>args[0]==='water'&&args[2]==='#aadaff'));
+ assert.ok(state.paints.some(args=>args[0]==='background'&&args[2]==='#18384a'));
+ assert.ok(state.paints.some(args=>args[0]==='water'&&args[2]==='#102939'));
  state.handlers.load();
  assert.equal(state.notice.hidden,true);
  assert.equal(state.messages.at(-1)?.basemap,'modern');

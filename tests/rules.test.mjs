@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { before, after, beforeEach, test } from 'node:test';
 import { strict as assert } from 'node:assert';
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
-import { doc, collection, collectionGroup, query, where, getDoc, getDocs, setDoc, updateDoc, deleteDoc, writeBatch } from 'firebase/firestore';
+import { doc, collection, collectionGroup, query, where, or, getDoc, getDocs, setDoc, updateDoc, deleteDoc, writeBatch } from 'firebase/firestore';
 
 let env;
 const db = (uid) => env.authenticatedContext(uid, { email: `${uid}@example.org` }).firestore();
@@ -244,4 +244,28 @@ test('SMS registration requires the authenticated phone claim and cannot create 
   await assertFails(setDoc(doc(unverified, 'users/no-phone-claim'), data));
   const email = db('email-registration');
   await assertSucceeds(setDoc(doc(email, 'users/email-registration'), { ...profile(), email: 'email-registration@example.org' }));
+});
+
+test('official public feed tracks web reviews across barangays without exposing private reports', async () => {
+  await env.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), 'reports/remote'), { ...report('other', 'wawa'), photoUrl: 'https://example.org/evidence.jpg' });
+  });
+  const officialStore = db('official');
+  const officialFeed = () => getDocs(query(collection(officialStore, 'reports'), or(where('barangayId', '==', 'borol_1st'), where('verification', '==', 'Verified'))));
+  const residentFeed = () => getDocs(query(collection(db('resident'), 'reports'), where('verification', '==', 'Verified')));
+  assert.equal((await assertSucceeds(officialFeed())).docs.some(item => item.id === 'remote'), false);
+  // The web API uses administrator transactions on this same collection.
+  await env.withSecurityRulesDisabled(async context => {
+    await updateDoc(doc(context.firestore(), 'reports/remote'), { status: 'Verified', verification: 'Verified', verifiedAt: new Date() });
+  });
+  for (const read of [officialFeed, residentFeed]) {
+    const item = (await assertSucceeds(read())).docs.find(item => item.id === 'remote');
+    assert.equal(item.data().photoUrl, 'https://example.org/evidence.jpg');
+    assert.equal(item.data().status, 'Verified');
+  }
+  await assertFails(updateDoc(doc(officialStore, 'reports/remote'), { status: 'Rejected', verification: 'Rejected', reviewedBy: 'official' }));
+  await env.withSecurityRulesDisabled(async context => {
+    await updateDoc(doc(context.firestore(), 'reports/remote'), { status: 'Rejected', verification: 'Rejected' });
+  });
+  for (const read of [officialFeed, residentFeed]) assert.equal((await assertSucceeds(read())).docs.some(item => item.id === 'remote'), false);
 });

@@ -1,4 +1,4 @@
-import { createContext, ReactNode, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, ReactNode, useContext, useCallback, useEffect, useMemo, useState } from 'react';
 
 import { useAuth } from '@/contexts/AuthContext';
 import { formatRelativeTime, updateReportStatus, watchReports } from '@/services/reports';
@@ -27,29 +27,34 @@ export type OfficialReport = {
 
 type OfficialReportsContextValue = {
   reports: OfficialReport[];
+  feedReports: OfficialReport[];
+  loading: boolean;
+  error: boolean;
+  retry: () => void;
   verifyReport: (id: string) => Promise<void>;
   rejectReport: (id: string) => Promise<void>;
   pendingCount: number;
   verifiedTodayCount: number;
 };
 
+const emptyReports: OfficialReport[] = [];
 const OfficialReportsContext = createContext<OfficialReportsContextValue | undefined>(undefined);
 
 export function OfficialReportsProvider({ children }: { children: ReactNode }) {
   const { initializing, user } = useAuth();
-  const [reports, setReports] = useState<OfficialReport[]>([]);
+  const [attempt, setAttempt] = useState(0);
+  const ownerKey = user ? [user.id, user.role, user.barangayId].join(':') : '';
+  const canRead = user?.role === 'BARANGAY_OFFICIAL' || user?.role === 'LGU_ADMIN';
+  const [snapshotState, setSnapshotState] = useState<{ ownerKey: string; attempt: number; reports: OfficialReport[]; error: boolean } | null>(null);
+  const current = canRead && snapshotState?.ownerKey === ownerKey && snapshotState?.attempt === attempt ? snapshotState : null;
+  const reports = current?.reports ?? emptyReports;
+  const loading = initializing || (canRead && !current);
+  const error = current?.error ?? false;
 
   useEffect(() => {
-    if (initializing) return undefined;
-
-    const canReadOfficialReports = user?.role === 'BARANGAY_OFFICIAL' || user?.role === 'LGU_ADMIN';
-    if (!canReadOfficialReports) {
-      setReports([]);
-      return undefined;
-    }
-
+    if (initializing || !canRead) return undefined;
     const unsubscribe = watchReports((items) => {
-      setReports(items.map((report) => ({
+      setSnapshotState({ ownerKey, attempt, error: false, reports: items.map((report) => ({
         id: report.id,
         type: report.type,
         location: report.location,
@@ -66,30 +71,26 @@ export function OfficialReportsProvider({ children }: { children: ReactNode }) {
         submittedByOfficial: report.submittedByOfficial,
         verifiedAt: formatRelativeTime(report.verifiedAt ?? report.updatedAt),
         verifiedDate: report.verifiedAt?.toDate?.() ?? null,
-      })));
+      })) });
     }, () => {
       console.error('Official reports sync failed: saved data rejected or failed the reports listener.');
-      setReports([]);
+      setSnapshotState({ ownerKey, attempt, error: true, reports: [] });
     }, user?.role === 'LGU_ADMIN' ? null : user?.barangayId ?? '__unassigned__');
     return unsubscribe;
-  }, [initializing, user?.id, user?.role, user?.barangayId]);
+  }, [initializing, canRead, ownerKey, user?.role, user?.barangayId, attempt]);
 
-  const verifyReport = async (id: string) => {
-    await updateReportStatus(id, 'Verified');
-    setReports((current) => current.map((report) => report.id === id ? { ...report, status: 'Verified', verifiedAt: 'Just now' } : report));
-  };
-  const rejectReport = async (id: string) => {
-    await updateReportStatus(id, 'Rejected');
-    setReports((current) => current.map((report) => report.id === id ? { ...report, status: 'Rejected' } : report));
-  };
+  const verifyReport = useCallback((id: string) => updateReportStatus(id, 'Verified'), []);
+  const rejectReport = useCallback((id: string) => updateReportStatus(id, 'Rejected'), []);
   const scopedReports = useMemo(() => scopeReportsForOfficial(reports, user), [reports, user]);
   const value = useMemo(() => ({
     reports: scopedReports,
+    loading, error, retry: () => setAttempt(value => value + 1),
+    feedReports: reports.filter(report => report.status === 'Verified'),
     verifyReport,
     rejectReport,
     pendingCount: scopedReports.filter((report) => report.status === 'Pending' && !report.submittedByOfficial).length,
     verifiedTodayCount: scopedReports.filter((report) => report.status === 'Verified' && report.verifiedDate?.toDateString() === new Date().toDateString()).length,
-  }), [scopedReports]);
+  }), [scopedReports, reports, loading, error, verifyReport, rejectReport]);
   return <OfficialReportsContext.Provider value={value}>{children}</OfficialReportsContext.Provider>;
 }
 

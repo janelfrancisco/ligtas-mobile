@@ -1,6 +1,6 @@
 import { collection, doc, getDoc, onSnapshot, where, query, type Unsubscribe } from 'firebase/firestore';
 
-import { isPublished } from '@/services/validation';
+import { isPublished, alertInArea } from '@/services/validation';
 import { db } from '@/services/firebase';
 import type { AlertCardData } from '@/components/alerts/AlertCard';
 import type { AlertStatus } from '@/components/alerts/AlertStatusBadge';
@@ -77,11 +77,14 @@ export async function getAlertDetails(id: string) {
   return alertDetailsFromDoc(snapshot.id, snapshot.data());
 }
 
-export function watchAlerts(onChange: (alerts: AlertCardData[]) => void, onError?: () => void): Unsubscribe {
+export function watchAlerts(onChange: (alerts: AlertCardData[]) => void, onError?: () => void, barangayId?: string | null): Unsubscribe {
   const alertsQuery = query(collection(db, 'alerts'), where('status', 'in', ['active', 'published', 'monitoring', 'Active', 'Published', 'Monitoring']));
   return onSnapshot(
     alertsQuery,
-    (snapshot) => onChange(snapshot.docs.filter((item) => isPublishedAlert(item.data())).map((item) => {
+    (snapshot) => onChange(snapshot.docs.filter((item) => isPublishedAlert(item.data()) && alertInArea(item.data(), barangayId)).sort((a, b) => {
+      const time = (data: any) => (data.publishedAt ?? data.createdAt)?.toMillis?.() ?? 0;
+      return time(b.data()) - time(a.data());
+    }).map((item) => {
       const data = item.data();
       return {
         id: item.id,

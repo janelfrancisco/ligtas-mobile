@@ -2,30 +2,19 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import { useEffect, useMemo, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import MapView, { Marker, Polygon, type LatLng, type Region } from 'react-native-maps';
+import type { LatLng } from 'react-native-maps';
+import { BalagtasStreetMap } from '@/components/map/BalagtasStreetMap';
 
 import { AppHeader } from '@/components/layout/AppHeader';
 import { MapBottomSheet } from '@/components/map/MapBottomSheet';
 import { MapLegend } from '@/components/map/MapLegend';
-import { BALAGTAS_BOUNDARY, MASK_OUTER } from '@/services/balagtasBoundary';
-import { BALAGTAS_LIMITS, BALAGTAS_REGION, clampToBalagtas } from '@/services/balagtasLocations';
 import { watchEvacuationCenters } from '@/services/mapData';
 import { colors, fontFamily, radius, shadows, spacing, typography } from '@/theme';
 import type { EvacuationCenter } from '@/components/map/EvacuationCenterCard';
 
-function clamp(value: number, min: number, max: number) {
-  return Math.min(Math.max(value, min), max);
-}
-
-function markerCoordinate(center: EvacuationCenter, index: number): LatLng {
-  if (typeof center.latitude === 'number' && typeof center.longitude === 'number') {
-    return clampToBalagtas({ latitude: center.latitude, longitude: center.longitude });
-  }
-
-  return clampToBalagtas({
-    latitude: BALAGTAS_REGION.latitude + ((index % 3) - 1) * 0.004,
-    longitude: BALAGTAS_REGION.longitude + (Math.floor(index / 3) - 1) * 0.004,
-  });
+function markerCoordinate(center: EvacuationCenter): LatLng | null {
+  if (typeof center.latitude !== 'number' || !Number.isFinite(center.latitude) || typeof center.longitude !== 'number' || !Number.isFinite(center.longitude)) return null;
+  return { latitude: center.latitude, longitude: center.longitude };
 }
 
 function distanceMeters(a: LatLng, b: LatLng) {
@@ -46,7 +35,6 @@ export default function EvacuationScreen() {
   const [centers, setCenters] = useState<EvacuationCenter[]>([]);
   const [selected, setSelected] = useState<EvacuationCenter | null>(null);
   const [currentLocation, setCurrentLocation] = useState<LatLng | null>(null);
-  const [region, setRegion] = useState<Region>(BALAGTAS_REGION);
 
   useEffect(() => watchEvacuationCenters(setCenters, () => setCenters([])), []);
 
@@ -73,11 +61,12 @@ export default function EvacuationScreen() {
     return () => subscription?.remove();
   }, []);
 
-  const centerMarkers = useMemo(() => centers.map((center, index) => ({
-    center,
-    coordinate: markerCoordinate(center, index),
-  })), [centers]);
+  const centerMarkers = useMemo(() => centers.flatMap(center => {
+    const coordinate = markerCoordinate(center);
+    return coordinate ? [{ center, coordinate }] : [];
+  }), [centers]);
 
+  const mapData = useMemo(() => ({centers, roads: [], currentLocation, tab:'evacuation-centers'}), [centers,currentLocation]);
   const nearestCenter = useMemo(() => {
     if (!centerMarkers.length) return null;
     if (!currentLocation) return centerMarkers[0].center;
@@ -90,8 +79,8 @@ export default function EvacuationScreen() {
   }, [centerMarkers, currentLocation]);
 
   const navigate = (center: EvacuationCenter) => {
-    const coordinate = markerCoordinate(center, centers.findIndex((item) => item.id === center.id));
-    const query = `${coordinate.latitude},${coordinate.longitude}`;
+    const coordinate = markerCoordinate(center);
+    const query = coordinate ? `${coordinate.latitude},${coordinate.longitude}` : `${center.name}, ${center.address}, Balagtas Bulacan`;
     Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`);
   };
 
@@ -99,56 +88,7 @@ export default function EvacuationScreen() {
     <View style={styles.screen}>
       <AppHeader />
       <View style={styles.map}>
-        <MapView
-          style={StyleSheet.absoluteFill}
-          region={region}
-          minZoomLevel={13}
-          maxZoomLevel={18}
-          rotateEnabled={false}
-          pitchEnabled={false}
-          toolbarEnabled={false}
-          onRegionChangeComplete={(nextRegion) => setRegion({
-            latitude: clamp(nextRegion.latitude, BALAGTAS_LIMITS.minLat, BALAGTAS_LIMITS.maxLat),
-            longitude: clamp(nextRegion.longitude, BALAGTAS_LIMITS.minLng, BALAGTAS_LIMITS.maxLng),
-            latitudeDelta: clamp(nextRegion.latitudeDelta, BALAGTAS_LIMITS.minDelta, BALAGTAS_LIMITS.maxDelta),
-            longitudeDelta: clamp(nextRegion.longitudeDelta, BALAGTAS_LIMITS.minDelta, BALAGTAS_LIMITS.maxDelta),
-          })}
-          showsUserLocation={false}
-          showsMyLocationButton
-        >
-          <Polygon
-            coordinates={MASK_OUTER}
-            holes={[BALAGTAS_BOUNDARY]}
-            fillColor="rgba(230, 232, 230, 0.86)"
-            strokeColor="rgba(37, 99, 235, 0.58)"
-            strokeWidth={2}
-          />
-
-          {currentLocation ? (
-            <Marker coordinate={currentLocation} title="You are here">
-              <View style={styles.currentMarker}>
-                <View style={styles.currentMarkerInner} />
-              </View>
-            </Marker>
-          ) : null}
-
-          {centerMarkers.map(({ center, coordinate }) => (
-            <Marker
-              key={center.id}
-              coordinate={coordinate}
-              title={center.name}
-              description={`${center.status} - ${center.occupancy}`}
-              onPress={() => setSelected(center)}
-            >
-              <View style={styles.pin}>
-                <View style={styles.pinIcon}>
-                  <Ionicons name="home" size={18} color="#FFF" />
-                </View>
-                <View style={styles.pinTip} />
-              </View>
-            </Marker>
-          ))}
-        </MapView>
+        <BalagtasStreetMap data={mapData} selectedCenterId={selected?.id} onCenter={id => setSelected(centers.find(center => center.id === id) ?? null)} onRoad={() => undefined} />
 
         <MapLegend />
         {nearestCenter ? (

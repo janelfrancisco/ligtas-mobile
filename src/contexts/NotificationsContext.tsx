@@ -29,6 +29,7 @@ type NotificationsContextValue = {
   preferences: Record<NotificationPreference, boolean>;
   setPreference: (preference: NotificationPreference, value: boolean) => void;
   markAsRead: (id: string) => void;
+  isRead: (id: string) => boolean;
   markAllAsRead: () => void;
 };
 
@@ -317,6 +318,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo(() => ({
     notifications,
+    isRead: (id: string) => readIds.includes(id),
     unreadCount: notifications.filter((notification) => !notification.read).length,
     preferences,
     setPreference: (preference: NotificationPreference, enabled: boolean) => {

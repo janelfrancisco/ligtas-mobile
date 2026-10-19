@@ -1,5 +1,7 @@
+import { reportBarangayLabel } from '@/services/reportPresentation';
+import { reportPhotoFile } from '@/services/reportPhotoFile';
 import {
-  query, where, runTransaction,
+  query, where, or, runTransaction,
   collection,
   doc,
   getDoc,
@@ -86,17 +88,13 @@ async function uploadReportPhoto(photoUri?: string | null) {
   if (!photoUri) return null;
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 30000);
   const extension = photoUri.split('?')[0].match(/\.([a-z0-9]+)$/i)?.[1]?.toLowerCase() ?? 'jpg';
-  const mime = extension === 'png' ? 'image/png' : extension === 'webp' ? 'image/webp' : extension === 'heic' ? 'image/heic' : 'image/jpeg';
   const formData = new FormData();
-  formData.append("file", {
-    uri: photoUri,
-    name: `ligtas-report-${Date.now()}.${extension}`,
-    type: mime,
-  } as any);
+  const file = await reportPhotoFile(photoUri);
+  formData.append("file", file, `ligtas-report-${Date.now()}.${extension}`);
   formData.append("upload_preset", CLOUDINARY_UPLOAD_PRESET);
 
+  const timer = setTimeout(() => controller.abort(), 30000);
   const response = await fetch(
     `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/image/upload`,
     {
@@ -314,8 +312,12 @@ export function watchReports(
   onError?: () => void,
   scope?: string | null,
 ): Unsubscribe {
+  const source = collection(db, "reports");
+  const reportsQuery = scope
+    ? query(source, or(where("barangayId", "==", scope), where("verification", "==", "Verified")))
+    : query(source);
   return onSnapshot(
-    query(collection(db, "reports"), ...(scope ? [where("barangayId", "==", scope)] : [])),
+    reportsQuery,
     (snapshot) =>
       onChange(
         snapshot.docs.sort(newestFirst).map((item) => {
@@ -337,12 +339,7 @@ export function watchReports(
             location: String(
               data.location ?? data.address ?? "No location provided.",
             ),
-            barangay: String(
-              data.barangay ??
-                data.barangayName ??
-                data.barangayId ??
-                "No barangay assigned.",
-            ),
+            barangay: reportBarangayLabel(data.barangayName ?? data.barangay ?? data.barangayId),
             barangayId: typeof data.barangayId === "string" ? data.barangayId : null,
             description: String(
               data.description ?? data.details ?? "No description provided.",

@@ -1,6 +1,8 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { collection, onSnapshot, orderBy, query } from 'firebase/firestore';
 
+import { alertInArea, isPublished } from '@/services/validation';
+import { useNotifications } from './NotificationsContext';
 import { db } from '@/services/firebase';
 import { timestampText } from '@/services/firestoreMappers';
 import type { OfficialAlertCategory, OfficialAlertPriority } from '@/services/officialAlerts';
@@ -39,7 +41,7 @@ export function OfficialAlertsProvider({ children }: { children: ReactNode }) {
   const { initializing, user } = useAuth();
   const [attempt, setAttempt] = useState(0);
   const [snapshotState, setSnapshotState] = useState<{ owner: typeof user; attempt: number; alerts: OfficialAlert[]; error: boolean } | null>(null);
-  const [readState, setReadState] = useState<{ owner: typeof user; ids: string[] } | null>(null);
+  const { isRead: isNotificationRead, markAsRead } = useNotifications();
   const canRead = user?.role === 'BARANGAY_OFFICIAL' || user?.role === 'LGU_ADMIN';
 
   useEffect(() => {
@@ -57,18 +59,18 @@ export function OfficialAlertsProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo(() => {
     const current = canRead && snapshotState?.owner === user && snapshotState?.attempt === attempt ? snapshotState : null;
-    const alerts = (current?.alerts ?? []).map(alert => ({ ...alert, isRead: readState?.owner === user && readState.ids.includes(alert.id) }));
+    const alerts = (current?.alerts ?? []).map(alert => ({ ...alert, isRead: isNotificationRead(`alert:${alert.id}`) }));
     return {
       alerts,
       loading: initializing || (canRead && !current),
       error: current?.error ?? false,
       retry: () => setAttempt(value => value + 1),
       canManageAlerts: user?.role === 'LGU_ADMIN',
-      unreadCount: alerts.filter(alert => !alert.isRead).length,
+      unreadCount: alerts.filter(alert => alert.status === 'Active' && !alert.isRead).length,
       getAlert: (id: string) => alerts.find(alert => alert.id === id),
-      markAsRead: (id: string) => setReadState(current => ({ owner: user, ids: Array.from(new Set([...(current?.owner === user ? current.ids : []), id])) })),
+      markAsRead: (id: string) => markAsRead(`alert:${id}`),
     };
-  }, [snapshotState, readState, user, initializing, canRead, attempt]);
+  }, [snapshotState, isNotificationRead, markAsRead, user, initializing, canRead, attempt]);
 
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
@@ -110,27 +112,14 @@ function statusFromData(data: any): OfficialAlertStatus {
   const raw = String(data.status ?? '').toLowerCase();
   if (raw.includes('draft')) return 'Draft';
   if (raw.includes('resolve')) return 'Resolved';
-  if (raw.includes('closed')) return 'Closed';
+  if (raw.includes('closed') || raw.includes('archive') || !isPublished(data)) return 'Closed';
   return 'Active';
-}
-
-function isPublishedStatus(data: any) {
-  const status = statusFromData(data);
-  return status === 'Active';
 }
 
 function officialCanSeeAlert(data: any, user: any) {
   if (user?.role === 'LGU_ADMIN') return true;
-  if (user?.role !== 'BARANGAY_OFFICIAL') return false;
-  if (!isPublishedStatus(data)) return false;
-
-  const barangayId = user.barangayId;
-  const scope = data.locationScope;
-  const scopeType = String(scope?.type ?? data.coverageArea ?? '').toLowerCase();
-  const scopedBarangays = Array.isArray(scope?.barangayIds) ? scope.barangayIds.map(String) : [];
-
-  if (scopeType === 'municipality' || scopedBarangays.length === 0) return true;
-  return typeof barangayId === 'string' && scopedBarangays.includes(barangayId);
+  return user?.role === 'BARANGAY_OFFICIAL'
+    && isPublished(data) && alertInArea(data, user.barangayId);
 }
 
 function priorityFromData(data: any): OfficialAlertPriority {
