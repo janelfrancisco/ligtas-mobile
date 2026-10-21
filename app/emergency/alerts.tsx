@@ -18,7 +18,6 @@ export default function EmergencyAlerts() {
     <ScreenContainer header={<AppHeader />} scrollable contentContainerStyle={styles.content} backgroundColor="#FFF">
       <View style={styles.inner}>
         <Text style={styles.title}>Critical Alerts</Text>
-        <Text style={styles.subtitle}>Important information requiring your attention.</Text>
         {alerts.length ? alerts.map((alert) => (
           <View key={alert.id} style={styles.card}>
             <View style={styles.icon}><Ionicons name="warning" size={22} color="#DC2626" /></View>
@@ -38,7 +37,7 @@ export default function EmergencyAlerts() {
 const styles = StyleSheet.create({
   content: { paddingHorizontal: 18, paddingTop: spacing.md, paddingBottom: spacing.xl },
   inner: { width: '100%', maxWidth: 560, alignSelf: 'center' },
-  title: { ...typography.styles.title, fontFamily: fontFamily.bold, color: colors.text.primary },
+  title: { ...typography.styles.screenTitle, color: colors.text.primary, marginBottom: spacing.lg },
   subtitle: { ...typography.styles.caption, color: colors.text.secondary, marginTop: 4, marginBottom: spacing.lg },
   card: { borderWidth: 1, borderColor: '#F4D4D4', backgroundColor: '#FFF9F9', borderRadius: radius.lg, padding: spacing.md, marginBottom: spacing.md },
   icon: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#FDEEEE', alignItems: 'center', justifyContent: 'center', marginBottom: spacing.sm },

@@ -111,7 +111,7 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: 18, paddingTop: spacing.md, paddingBottom: spacing.xl },
   backButton: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', marginBottom: spacing.md },
   backText: { ...typography.styles.button, fontFamily: fontFamily.medium, color: colors.primary, marginLeft: spacing.xs },
-  screenTitle: { ...typography.styles.title, fontFamily: fontFamily.bold, color: colors.text.primary, marginBottom: spacing.md },
+  screenTitle: { ...typography.styles.screenTitle, color: colors.text.primary, marginBottom: spacing.md },
   severityBadge: { alignSelf: 'flex-start', paddingHorizontal: spacing.sm, paddingVertical: 6, borderRadius: radius.full, marginBottom: spacing.sm },
   severityText: { ...typography.styles.caption, fontFamily: fontFamily.semibold },
   alertTitle: { ...typography.styles.heading, fontFamily: fontFamily.bold, fontSize: 27, lineHeight: 35, color: colors.text.primary, marginBottom: spacing.md },

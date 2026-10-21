@@ -5,11 +5,13 @@ import { doc, onSnapshot, updateDoc } from 'firebase/firestore';
 import { db } from '@/services/firebase';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { floodSafetyGuidance } from '@/constants/floodSafetyGuidance';
 import { watchSavedContacts } from '@/services/operationalCache';
 import type { EmergencyContact } from '@/services/emergency';
 import {
   Linking,
   Alert,
+  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -23,9 +25,16 @@ import { colors, fontFamily, radius, spacing, typography } from '@/theme';
 
 type PhaseId = 'before' | 'during' | 'after';
 
-type GuideItem = {
-  title: string;
-  description: string;
+const guideIcons = {
+  before: ['radio-outline', 'clipboard-outline', 'people-outline', 'home-outline', 'power-outline', 'paw-outline', 'walk-outline'],
+  during: ['home-outline', 'flash-off-outline', 'boat-outline', 'water-outline', 'car-outline'],
+  after: ['home-outline', 'call-outline', 'flash-outline', 'construct-outline', 'restaurant-outline', 'trash-bin-outline'],
+} as const;
+
+const manualImages = {
+  before: require('../../assets/images/flood-safety/before-flood.jpg'),
+  during: require('../../assets/images/flood-safety/during-flood.jpg'),
+  after: require('../../assets/images/flood-safety/after-flood.jpg'),
 };
 
 type ManualPhase = {
@@ -35,11 +44,6 @@ type ManualPhase = {
   cardTitle: string;
   previewItems: string[];
   title: string;
-  section: string;
-  items: GuideItem[];
-  tipLabel: string;
-  tip: string;
-  button: string;
 };
 
 const manualPhases: ManualPhase[] = [
@@ -48,54 +52,24 @@ const manualPhases: ManualPhase[] = [
     tab: 'BEFORE',
     label: 'BEFORE A FLOOD',
     cardTitle: 'Before a Flood',
-    previewItems: ['Protect electrical equipment', 'Know evacuation routes', 'Prepare an emergency go-bag'],
+    previewItems: ['Prepare your home', 'Plan where to go', 'Pack emergency supplies'],
     title: 'Before a Flood',
-    section: 'Preparation',
-    items: [
-      { title: 'Protect Equipment', description: 'Move appliances, outlets, and circuit breakers to higher ground to prevent damage.' },
-      { title: 'Know Evacuation Routes', description: 'Know the primary evacuation route and alternate roads to a safe location.' },
-      { title: 'Prepare an Emergency Go-Bag', description: 'Prepare enough food, water, a flashlight, a first aid kit, and other essentials.' },
-      { title: 'Protect Important Documents', description: 'Store IDs, certificates, and important documents in a waterproof container or digital storage.' },
-    ],
-    tipLabel: 'Tip',
-    tip: 'Early preparation reduces risk. Do not wait for the situation to worsen before preparing.',
-    button: 'Next: During a Flood →',
   },
   {
     id: 'during',
     tab: 'DURING',
     label: 'DURING A FLOOD',
     cardTitle: 'During a Flood',
-    previewItems: ['Move to higher ground', 'Avoid floodwater', 'Stay informed'],
+    previewItems: ['Move to higher ground', 'Avoid floodwater', 'Follow weather updates'],
     title: 'During a Flood',
-    section: 'Safety',
-    items: [
-      { title: 'Move to Higher Ground', description: 'Go to higher, safer ground immediately when floodwater may rise quickly.' },
-      { title: 'Avoid Floodwater', description: 'Do not walk, swim, or drive through floodwater. It may have strong currents or hidden hazards.' },
-      { title: 'Stay Informed', description: 'Listen to official advisories and regularly check flood and evacuation updates.' },
-      { title: 'Evacuate If Needed', description: 'If officials advise evacuation, leave immediately and follow the designated evacuation route.' },
-    ],
-    tipLabel: 'Pro Tip',
-    tip: 'Only six inches of fast-moving water can knock a person down. Never cross rushing water.',
-    button: 'Next: After a Flood →',
   },
   {
     id: 'after',
     tab: 'AFTER',
     label: 'AFTER A FLOOD',
     cardTitle: 'After a Flood',
-    previewItems: ['Wait for official clearance', 'Avoid floodwater', 'Check for damage'],
+    previewItems: ['Wait until it is safe to return', 'Check your home', 'Clean up safely'],
     title: 'After a Flood',
-    section: 'Recovery',
-    items: [
-      { title: 'Wait for Official Clearance', description: 'Do not return home until authorities say it is safe.' },
-      { title: 'Avoid Floodwater', description: 'Floodwater may be contaminated or hide hazards. Avoid touching or walking through it.' },
-      { title: 'Check for Damage', description: 'Check your home for structural, electrical, gas, and other possible hazards.' },
-      { title: 'Clean and Disinfect', description: 'Wear protective gear, then clean and disinfect areas affected by flooding.' },
-    ],
-    tipLabel: 'Pro Tip',
-    tip: 'Floodwater can contain harmful germs and chemicals. If you are unsure it is safe, do not touch it.',
-    button: '✓ Complete Guide',
   },
 ];
 
@@ -174,16 +148,13 @@ export default function PreparednessTabScreen() {
           <Ionicons name="book-outline" size={22} color="#0755A4" />
           <Text style={styles.sectionTitle}>Flood Safety Manual</Text>
         </View>
-        <View style={styles.phaseBadge}><Text style={styles.phaseBadgeText}>3 Phases</Text></View>
       </View>
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.manualCards}>
-        {manualPhases.map((phase, index) => (
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.manualCarousel} contentContainerStyle={styles.manualCards}>
+        {manualPhases.map((phase) => (
           <Pressable key={phase.id} style={styles.manualCard} onPress={() => { setActivePhase(phase.id); setIsManualOpen(true); }}>
-            <View style={styles.manualIllustration}>
-              <View style={styles.cardPhaseBadge}><Text style={styles.cardPhaseBadgeText}>PHASE {String(index + 1).padStart(2, '0')}</Text></View>
-              <Ionicons name={index === 0 ? 'shield-checkmark-outline' : index === 1 ? 'warning-outline' : 'home-outline'} size={72} color="#0755A4" />
-              <Text style={styles.illustrationLabel}>{phase.label}</Text>
+            <View style={[styles.manualIllustration, styles.manualImageContainer]}>
+              <Image source={manualImages[phase.id]} style={styles.manualImage} resizeMode="contain" accessibilityLabel={phase.label} />
             </View>
             <View style={styles.manualCardBody}>
               <Text style={styles.manualCardTitle}>{phase.cardTitle}</Text>
@@ -193,7 +164,7 @@ export default function PreparednessTabScreen() {
                   <Text style={styles.cardGuideText}>{item}</Text>
                 </View>
               ))}
-              <View style={styles.learnMoreButton}><Text style={styles.learnMoreText}>LEARN MORE</Text><Ionicons name="arrow-forward" size={15} color="#0755A4" /></View>
+              <View style={styles.learnMoreButton}><Text style={styles.learnMoreText}>Read</Text></View>
             </View>
           </Pressable>
         ))}
@@ -246,44 +217,60 @@ export default function PreparednessTabScreen() {
       </View>
 
       <View style={styles.safetyImage}>
-        <Ionicons name="umbrella-outline" size={50} color="#0755A4" />
-        <Text style={styles.safetyCaption}>Preparedness is the best protection.</Text>
+        <Image source={require('../../assets/images/flood-safety/preparedness-background.jpg')} style={styles.safetyFullImage} resizeMode="contain" accessible={false} />
+        <View style={styles.safetyCaptionBar}><Text style={styles.safetyCaption}>Preparedness is the best protection.</Text></View>
       </View>
     </ScreenContainer>
   );
 }
 
 function FloodSafetyManual({ activePhase, onBack, onSelectPhase }: { activePhase: PhaseId; onBack: () => void; onSelectPhase: (phase: PhaseId) => void }) {
+  const { language } = useLanguage();
+  const guidance = floodSafetyGuidance[activePhase];
   const phase = manualPhases.find((item) => item.id === activePhase) ?? manualPhases[0];
   const phaseIndex = manualPhases.findIndex((item) => item.id === activePhase);
   const nextPhase = manualPhases[phaseIndex + 1];
+  const previousPhase = manualPhases[phaseIndex - 1];
 
   return (
     <ScreenContainer header={<AppHeader />} scrollable contentContainerStyle={styles.manualContent} backgroundColor={colors.background.default}>
       <Pressable style={styles.backButton} onPress={onBack}><Ionicons name="arrow-back" size={22} color={colors.text.primary} /><Text style={styles.backText}>Flood Safety Manual</Text></Pressable>
       <View style={styles.tabs}>{manualPhases.map((item) => <Pressable key={item.id} style={[styles.tab, activePhase === item.id && styles.tabActive]} onPress={() => onSelectPhase(item.id)}><Text style={[styles.tabText, activePhase === item.id && styles.tabTextActive]}>{item.tab}</Text></Pressable>)}</View>
       <Text style={styles.manualTitle}>{phase.title}</Text>
-      <Text style={styles.manualSectionTitle}>{phase.section}</Text>
-      <View style={styles.guideList}>{phase.items.map((item, index) => <View key={item.title} style={styles.guideItem}><View style={styles.guideNumber}><Text style={styles.guideNumberText}>{index + 1}</Text></View><View style={styles.guideBody}><Text style={styles.guideTitle}>{item.title}</Text><Text style={styles.guideDescription}>{item.description}</Text></View></View>)}</View>
-      <View style={styles.tipCard}><Ionicons name="bulb-outline" size={22} color="#A16207" /><View style={styles.tipBody}><Text style={styles.tipLabel}>{phase.tipLabel}</Text><Text style={styles.tipText}>{phase.tip}</Text></View></View>
-      <Pressable style={styles.nextButton} onPress={() => nextPhase ? onSelectPhase(nextPhase.id) : onBack()}><Text style={styles.nextButtonText}>{phase.button}</Text></Pressable>
+      <Text translate={false} style={styles.manualSectionTitle}>{guidance.heading[language]}</Text>
+      <View style={styles.guideList}>{guidance.items.map((item, index) => <View key={item.English} style={styles.guideItem}><View style={styles.guideIcon} accessible={false}><Ionicons name={guideIcons[activePhase][index]} size={24} color="#0755A4" /></View><View style={styles.guideBody}><Text translate={false} style={styles.guideDescription}>{index + 1}. {item[language]}</Text></View></View>)}</View>
+      <View style={styles.manualNavigation}>
+        {previousPhase ? <Pressable accessibilityRole="button" style={[styles.manualNavButton, styles.manualPrevButton]} onPress={() => onSelectPhase(previousPhase.id)}><Ionicons name="chevron-back" size={16} color={colors.primary} /><Text style={styles.manualPrevText}>Prev</Text></Pressable> : null}
+        <Pressable accessibilityRole="button" style={styles.manualNavButton} onPress={() => nextPhase ? onSelectPhase(nextPhase.id) : onBack()}><Text style={styles.manualNavText}>{nextPhase ? 'Next' : 'Done'}</Text>{nextPhase ? <Ionicons name="chevron-forward" size={16} color={colors.text.inverse} /> : null}</Pressable>
+      </View>
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
+  safetyFullImage: { ...StyleSheet.absoluteFillObject, width: '100%', height: '100%', transform: [{ translateY: 24 }] },
+  safetyCaptionBar: { paddingHorizontal: 16, paddingVertical: 12, backgroundColor: 'rgba(7,55,100,0.88)' },
+  manualCarousel: { marginBottom: 32 },
+  manualNavigation: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 24 },
+  manualNavButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, minHeight: 44, paddingHorizontal: 14, borderRadius: radius.md, backgroundColor: colors.primary },
+  manualPrevButton: { backgroundColor: '#E7EEF7', marginRight: 'auto' },
+  manualNavText: { ...typography.styles.button, fontSize: 14, color: colors.text.inverse },
+  manualPrevText: { ...typography.styles.button, fontSize: 14, color: colors.primary },
+  guideIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: '#DBEAFE' },
+  manualImageContainer: { height: 176, backgroundColor: '#FFFFFF' },
+  manualImage: { width: '100%', height: '100%' },
   content: { paddingHorizontal: 18, paddingTop: 14, paddingBottom: spacing.xl, backgroundColor: '#F8FAFC' },
-  pageTitle: { ...typography.styles.title, fontFamily: fontFamily.bold, fontSize: 21, lineHeight: 28, color: colors.text.primary, marginTop: 2 },
-  introduction: { ...typography.styles.caption, fontSize: 15, lineHeight: 22, color: colors.text.secondary, marginTop: 5, marginBottom: 22 },
+  pageTitle: { ...typography.styles.screenTitle, color: colors.text.primary, marginTop: 2 },
+  introduction: { ...typography.styles.caption, fontSize: 15, lineHeight: 22, color: colors.text.secondary, marginTop: 5, marginBottom: 24 },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
   sectionTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   sectionTitle: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 18, lineHeight: 24, color: colors.text.primary },
   phaseBadge: { backgroundColor: '#DBEAFE', borderRadius: radius.full, paddingHorizontal: 10, paddingVertical: 5 }, phaseBadgeText: { ...typography.styles.caption, fontFamily: fontFamily.semibold, fontSize: 13, lineHeight: 17, color: '#2563EB' },
-  manualCards: { gap: 14, paddingRight: 18, marginBottom: 26 }, manualCard: { width: 264, borderWidth: 1, borderColor: '#CBD5E1', borderRadius: radius.lg, overflow: 'hidden', backgroundColor: '#FFFFFF' },
+  manualCards: { gap: 14, paddingRight: 18 }, manualCard: { width: 264, borderWidth: 1, borderColor: '#CBD5E1', borderRadius: radius.lg, overflow: 'hidden', backgroundColor: '#FFFFFF' },
   manualIllustration: { height: 125, alignItems: 'center', justifyContent: 'center', backgroundColor: '#DCEBF0' }, cardPhaseBadge: { position: 'absolute', top: 10, left: 12, paddingHorizontal: 9, paddingVertical: 4, borderRadius: radius.full, backgroundColor: '#0755A4' }, cardPhaseBadgeText: { ...typography.styles.caption, fontFamily: fontFamily.bold, fontSize: 11, lineHeight: 14, color: '#FFFFFF' }, illustrationLabel: { ...typography.styles.caption, fontFamily: fontFamily.semibold, fontSize: 12, lineHeight: 15, color: '#0755A4', marginTop: 1 },
   manualCardBody: { padding: 16 }, manualCardTitle: { ...typography.styles.body, fontFamily: fontFamily.medium, fontSize: 17, lineHeight: 23, color: colors.text.primary, marginBottom: 12 }, cardGuideRow: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', marginBottom: 10 }, cardGuideText: { ...typography.styles.caption, fontSize: 13, lineHeight: 18, color: colors.text.secondary, flex: 1 }, learnMoreButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 12, marginTop: 6, borderRadius: radius.md, backgroundColor: '#E5E7EB' }, learnMoreText: { ...typography.styles.caption, fontFamily: fontFamily.medium, fontSize: 14, lineHeight: 19, color: '#0755A4' },
-  checklistCard: { borderRadius: radius.lg, backgroundColor: '#FFFFFF', padding: 18, marginBottom: 24, shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 2 }, checklistHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 }, bagIcon: { width: 34, height: 34, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: '#E7F0FA' }, checklistHeading: { flex: 1 }, checklistTitle: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 17, lineHeight: 23, color: colors.text.primary }, checklistSubtitle: { ...typography.styles.caption, fontSize: 13, lineHeight: 18, color: colors.text.secondary }, counter: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: radius.full, backgroundColor: '#E6F0FF' }, counterText: { ...typography.styles.caption, fontFamily: fontFamily.semibold, fontSize: 13, lineHeight: 17, color: '#0755A4' }, checklistItems: { paddingTop: 18, gap: 10 }, categoryGroup: { borderTopWidth: 1, borderTopColor: '#E5E7EB', paddingTop: 10 }, categoryHeader: { minHeight: 34, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, categoryTitle: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 15, lineHeight: 21, color: '#0755A4' }, checklistItem: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 7, paddingLeft: 10 }, checkbox: { width: 19, height: 19, borderRadius: 5, borderWidth: 1.5, borderColor: '#9DBDE7', alignItems: 'center', justifyContent: 'center' }, checkboxChecked: { backgroundColor: colors.primary, borderColor: colors.primary }, checklistItemText: { ...typography.styles.caption, fontSize: 15, lineHeight: 21, color: colors.text.primary, flex: 1 },
-  hotlineHeader: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 11 }, hotlineList: { gap: 9 }, hotlineCard: { minHeight: 62, borderWidth: 1, borderRadius: radius.md, paddingLeft: 13, paddingRight: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, emergencyHotline: { backgroundColor: '#FEF0F0', borderColor: '#FECACA' }, redCrossHotline: { backgroundColor: '#F1F5F9', borderColor: '#CBD5E1' }, hotlineName: { ...typography.styles.caption, fontFamily: fontFamily.bold, fontSize: 13, lineHeight: 17 }, hotlineNumber: { ...typography.styles.body, fontFamily: fontFamily.medium, fontSize: 16, lineHeight: 21, marginTop: 1 }, emergencyText: { color: '#C81E1E' }, redCrossText: { color: '#334155' }, callButton: { width: 34, height: 34, borderRadius: 17, justifyContent: 'center', alignItems: 'center' }, emergencyCall: { backgroundColor: '#C81E1E' }, redCrossCall: { backgroundColor: '#0755A4' },
-  safetyImage: { minHeight: 125, marginTop: 27, borderRadius: radius.lg, backgroundColor: '#DCEBF0', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 }, safetyCaption: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 15, lineHeight: 21, color: '#0755A4', textAlign: 'center', marginTop: 10 },
-  manualContent: { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 34, backgroundColor: '#F8FAFC' }, backButton: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 20 }, backText: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 17, lineHeight: 23, color: colors.text.primary }, tabs: { flexDirection: 'row', borderRadius: radius.md, backgroundColor: '#E7EEF7', padding: 4, marginBottom: 26 }, tab: { flex: 1, alignItems: 'center', paddingVertical: 11, borderRadius: 6 }, tabActive: { backgroundColor: colors.primary }, tabText: { ...typography.styles.caption, fontFamily: fontFamily.semibold, fontSize: 12, lineHeight: 16, color: '#4B5563', includeFontPadding: false }, tabTextActive: { color: '#FFFFFF' }, manualTitle: { ...typography.styles.title, fontFamily: fontFamily.bold, fontSize: 26, lineHeight: 33, color: colors.text.primary, marginBottom: 9 }, manualSectionTitle: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 18, lineHeight: 24, color: '#0755A4', marginBottom: 18 }, guideList: { gap: 16 }, guideItem: { flexDirection: 'row', gap: 12, borderRadius: radius.md, padding: 16, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E2E8F0' }, guideNumber: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: '#DBEAFE' }, guideNumberText: { ...typography.styles.caption, fontFamily: fontFamily.bold, fontSize: 13, lineHeight: 17, color: '#0755A4' }, guideBody: { flex: 1 }, guideTitle: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 16, lineHeight: 22, color: colors.text.primary, marginBottom: 5 }, guideDescription: { ...typography.styles.caption, fontSize: 14, lineHeight: 21, color: colors.text.secondary }, tipCard: { flexDirection: 'row', gap: 10, padding: 16, marginTop: 22, borderRadius: radius.md, backgroundColor: '#FEF3C7' }, tipBody: { flex: 1 }, tipLabel: { ...typography.styles.caption, fontFamily: fontFamily.bold, fontSize: 14, lineHeight: 19, color: '#92400E', marginBottom: 5 }, tipText: { ...typography.styles.caption, fontSize: 14, lineHeight: 21, color: '#78350F' }, nextButton: { alignItems: 'center', backgroundColor: colors.primary, borderRadius: radius.md, paddingVertical: 16, marginTop: 24 }, nextButtonText: { ...typography.styles.button, fontSize: 15, lineHeight: 21, color: '#FFFFFF' },
+  checklistCard: { borderRadius: radius.lg, backgroundColor: '#FFFFFF', padding: 18, marginBottom: 32, shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 2 }, checklistHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 }, bagIcon: { width: 34, height: 34, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: '#E7F0FA' }, checklistHeading: { flex: 1 }, checklistTitle: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 17, lineHeight: 23, color: colors.text.primary }, checklistSubtitle: { ...typography.styles.caption, fontSize: 13, lineHeight: 18, color: colors.text.secondary }, counter: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: radius.full, backgroundColor: '#E6F0FF' }, counterText: { ...typography.styles.caption, fontFamily: fontFamily.semibold, fontSize: 13, lineHeight: 17, color: '#0755A4' }, checklistItems: { paddingTop: 18, gap: 10 }, categoryGroup: { borderTopWidth: 1, borderTopColor: '#E5E7EB', paddingTop: 10 }, categoryHeader: { minHeight: 34, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, categoryTitle: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 15, lineHeight: 21, color: '#0755A4' }, checklistItem: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 7, paddingLeft: 10 }, checkbox: { width: 19, height: 19, borderRadius: 5, borderWidth: 1.5, borderColor: '#9DBDE7', alignItems: 'center', justifyContent: 'center' }, checkboxChecked: { backgroundColor: colors.primary, borderColor: colors.primary }, checklistItemText: { ...typography.styles.caption, fontSize: 15, lineHeight: 21, color: colors.text.primary, flex: 1 },
+  hotlineHeader: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 12 }, hotlineList: { gap: 10 }, hotlineCard: { minHeight: 62, borderWidth: 1, borderRadius: radius.md, paddingLeft: 13, paddingRight: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, emergencyHotline: { backgroundColor: '#FEF0F0', borderColor: '#FECACA' }, redCrossHotline: { backgroundColor: '#F1F5F9', borderColor: '#CBD5E1' }, hotlineName: { ...typography.styles.caption, fontFamily: fontFamily.bold, fontSize: 13, lineHeight: 17 }, hotlineNumber: { ...typography.styles.body, fontFamily: fontFamily.medium, fontSize: 16, lineHeight: 21, marginTop: 1 }, emergencyText: { color: '#C81E1E' }, redCrossText: { color: '#334155' }, callButton: { width: 34, height: 34, borderRadius: 17, justifyContent: 'center', alignItems: 'center' }, emergencyCall: { backgroundColor: '#C81E1E' }, redCrossCall: { backgroundColor: '#0755A4' },
+  safetyImage: { height: 240, marginTop: 32, borderRadius: radius.lg, backgroundColor: '#DCEBF0', justifyContent: 'flex-end', overflow: 'hidden' }, safetyCaption: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 15, lineHeight: 21, color: colors.text.inverse, textAlign: 'center' },
+  manualContent: { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 34, backgroundColor: '#F8FAFC' }, backButton: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 20 }, backText: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 17, lineHeight: 23, color: colors.text.primary }, tabs: { flexDirection: 'row', borderRadius: radius.md, backgroundColor: '#E7EEF7', padding: 4, marginBottom: 26 }, tab: { flex: 1, alignItems: 'center', paddingVertical: 11, borderRadius: 6 }, tabActive: { backgroundColor: colors.primary }, tabText: { ...typography.styles.caption, fontFamily: fontFamily.semibold, fontSize: 12, lineHeight: 16, color: '#4B5563', includeFontPadding: false }, tabTextActive: { color: '#FFFFFF' }, manualTitle: { ...typography.styles.screenTitle, color: colors.text.primary, marginBottom: 9 }, manualSectionTitle: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 18, lineHeight: 24, color: '#0755A4', marginBottom: 18 }, guideList: { gap: 16 }, guideItem: { flexDirection: 'row', gap: 12, borderRadius: radius.md, padding: 16, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E2E8F0' }, guideNumber: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: '#DBEAFE' }, guideNumberText: { ...typography.styles.caption, fontFamily: fontFamily.bold, fontSize: 13, lineHeight: 17, color: '#0755A4' }, guideBody: { flex: 1 }, guideTitle: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 16, lineHeight: 22, color: colors.text.primary, marginBottom: 5 }, guideDescription: { ...typography.styles.caption, fontSize: 14, lineHeight: 21, color: colors.text.secondary }, tipCard: { flexDirection: 'row', gap: 10, padding: 16, marginTop: 22, borderRadius: radius.md, backgroundColor: '#FEF3C7' }, tipBody: { flex: 1 }, tipLabel: { ...typography.styles.caption, fontFamily: fontFamily.bold, fontSize: 14, lineHeight: 19, color: '#92400E', marginBottom: 5 }, tipText: { ...typography.styles.caption, fontSize: 14, lineHeight: 21, color: '#78350F' }, nextButton: { alignItems: 'center', backgroundColor: colors.primary, borderRadius: radius.md, paddingVertical: 16, marginTop: 24 }, nextButtonText: { ...typography.styles.button, fontSize: 15, lineHeight: 21, color: '#FFFFFF' },
 });

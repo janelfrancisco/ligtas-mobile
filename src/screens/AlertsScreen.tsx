@@ -11,7 +11,7 @@ import { ScreenContainer } from '@/components/layout/ScreenContainer';
 import { SearchBar } from '@/components/search/SearchBar';
 import { useAuth } from '@/contexts/AuthContext';
 import { watchAlerts } from '@/services/alerts';
-import { colors, fontFamily, spacing, typography } from '@/theme';
+import { colors, spacing, typography } from '@/theme';
 
 const filters: AlertFilter[] = ['All', 'Critical', 'Weather', 'Community'];
 
@@ -105,8 +105,7 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xl,
   },
   title: {
-    ...typography.styles.title,
-    fontFamily: fontFamily.bold,
+    ...typography.styles.screenTitle,
     color: colors.text.primary,
     marginHorizontal: 18,
     marginBottom: spacing.md,

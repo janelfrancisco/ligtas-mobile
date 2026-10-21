@@ -111,7 +111,7 @@ function Field({ label, value, onChangeText, keyboardType }: { label: string; va
 
 const styles = StyleSheet.create({
   content: { paddingHorizontal: 24, paddingTop: spacing.md, paddingBottom: spacing.xl },
-  title: { ...typography.styles.title, fontFamily: fontFamily.bold, fontSize: 22, lineHeight: 29, color: colors.text.primary, marginBottom: spacing.md },
+  title: { ...typography.styles.screenTitle, color: colors.text.primary, marginBottom: spacing.md },
   profileCard: { alignItems: 'center', paddingVertical: 24 },
   avatar: { width: 88, height: 88, borderRadius: 44, backgroundColor: '#EAF3FF', alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
   name: { ...typography.styles.body, fontFamily: fontFamily.bold, fontSize: 20, lineHeight: 27, color: colors.text.primary, textAlign: 'center' },

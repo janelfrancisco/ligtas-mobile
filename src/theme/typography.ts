@@ -35,6 +35,12 @@ export const typography = {
   },
 
   styles: {
+    screenTitle: {
+      fontSize: 20,
+      lineHeight: 28,
+      fontWeight: '600' as const,
+      fontFamily: fontFamily.bold,
+    },
     display: {
       fontSize: 48,
       lineHeight: 56,

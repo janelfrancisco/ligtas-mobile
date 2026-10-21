@@ -15,6 +15,6 @@ const styles = StyleSheet.create({
   wrap: { flexDirection: 'row', backgroundColor: colors.surface.elevated, borderRadius: radius.md, padding: spacing.xs },
   tab: { flex: 1, alignItems: 'center', borderRadius: radius.sm, paddingVertical: 8 },
   active: { backgroundColor: colors.background.default },
-  text: { ...typography.styles.caption, fontFamily: fontFamily.medium, fontSize: 13, lineHeight: 18, color: colors.text.secondary },
+  text: { ...typography.styles.caption, fontFamily: fontFamily.medium, fontSize: 14, lineHeight: 20, color: colors.text.secondary },
   activeText: { fontFamily: fontFamily.semibold, color: colors.text.primary },
 });

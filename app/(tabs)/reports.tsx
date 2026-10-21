@@ -187,10 +187,8 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xl,
   },
   title: {
-    ...typography.styles.body,
+    ...typography.styles.screenTitle,
     fontFamily: fontFamily.semibold,
-    fontSize: 18,
-    lineHeight: 24,
     color: colors.text.primary,
     marginBottom: spacing.sm,
   },

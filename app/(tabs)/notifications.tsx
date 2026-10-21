@@ -44,7 +44,7 @@ const styles = StyleSheet.create({
   content: { paddingTop: spacing.md, paddingBottom: spacing.xl, paddingHorizontal: 18 },
   inner: { width: '100%', maxWidth: 560, alignSelf: 'center' },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, marginBottom: spacing.lg },
-  title: { ...typography.styles.title, fontFamily: fontFamily.bold, color: colors.text.primary, fontSize: 23, lineHeight: 30 },
+  title: { ...typography.styles.screenTitle, color: colors.text.primary, },
   markRead: { ...typography.styles.button, color: colors.primary, textAlign: 'right' },
   group: { marginBottom: spacing.lg },
   groupTitle: { ...typography.styles.caption, fontFamily: fontFamily.semibold, color: colors.text.secondary, textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: spacing.sm },

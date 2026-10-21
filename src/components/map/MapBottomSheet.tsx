@@ -5,13 +5,16 @@ import { colors, radius, shadows } from '@/theme';
 
 type MapBottomSheetProps = {
   children: ReactNode;
-  /** Used by detail content: a downward swipe returns to the preserved list state. */
+  /** Used by detail content: a downward swipe also returns to the list. */
   onSwipeDown?: () => void;
   isDetail?: boolean;
+  collapsedHeight?: number;
+  handleContent?: ReactNode;
+  floatingAction?: ReactNode;
 };
 
 /** A map-attached sheet with collapsed, half, and full-height snap points. */
-export function MapBottomSheet({ children, onSwipeDown, isDetail = false }: MapBottomSheetProps) {
+export function MapBottomSheet({ children, onSwipeDown, isDetail = false, collapsedHeight = 94, handleContent, floatingAction }: MapBottomSheetProps) {
   const [availableHeight, setAvailableHeight] = useState(0);
   const [translateY] = useState(() => new Animated.Value(0));
   const currentTranslate = useRef(0);
@@ -22,11 +25,11 @@ export function MapBottomSheet({ children, onSwipeDown, isDetail = false }: MapB
   const snaps = useMemo(() => {
     // Keep roughly one quarter of the map visible, even at the largest snap point.
     const full = Math.max(300, Math.round(availableHeight * 0.78));
-    const collapsed = 94;
+    const collapsed = collapsedHeight;
     // The tab control plus four to five compact rows fit comfortably at this point.
     const half = Math.min(full - 1, Math.max(360, Math.round(full * 0.7)));
     return { collapsed: full - collapsed, half: full - half, full: 0, sheetHeight: full };
-  }, [availableHeight]);
+  }, [availableHeight, collapsedHeight]);
 
   const animateTo = useCallback((target: number) => {
     currentTranslate.current = target;
@@ -51,24 +54,23 @@ export function MapBottomSheet({ children, onSwipeDown, isDetail = false }: MapB
       translateY.setValue(next);
     },
     onPanResponderRelease: (_, gesture) => {
-      if (onSwipeDown && gesture.dy > 72) {
-        animateTo(dragStart.current);
+      if (isDetail && onSwipeDown && gesture.dy > 72) {
         onSwipeDown();
-        return;
       }
-      const next = dragStart.current + gesture.dy;
+      const next = dragStart.current + gesture.dy + gesture.vy * 140;
       const target = [snaps.full, snaps.half, snaps.collapsed].reduce((closest, point) => (
         Math.abs(point - next) < Math.abs(closest - next) ? point : closest
       ));
       animateTo(target);
     },
-  }), [animateTo, onSwipeDown, snaps, translateY]);
+    onPanResponderTerminate: () => animateTo(dragStart.current),
+  }), [animateTo, isDetail, onSwipeDown, snaps, translateY]);
 
   const handleLayout = (height: number) => {
     if (height <= 0) return;
     setAvailableHeight(height);
     const nextFull = Math.max(300, Math.round(height * 0.78));
-    const nextCollapsed = nextFull - 94;
+    const nextCollapsed = nextFull - collapsedHeight;
     if (!hasMeasured.current) {
       hasMeasured.current = true;
       currentTranslate.current = nextCollapsed;
@@ -80,18 +82,20 @@ export function MapBottomSheet({ children, onSwipeDown, isDetail = false }: MapB
     <View style={styles.root} pointerEvents="box-none" onLayout={(event) => handleLayout(event.nativeEvent.layout.height)}>
       {availableHeight > 0 ? (
         <Animated.View style={[styles.sheet, { height: snaps.sheetHeight, transform: [{ translateY }] }]}>
-          <View style={styles.handleArea} {...panResponder.panHandlers}>
+          <View style={[styles.handleArea, handleContent ? { height: collapsedHeight } : null]} {...panResponder.panHandlers}>
             <View style={styles.handle} />
+            {handleContent}
           </View>
           <View style={styles.content}>{children}</View>
         </Animated.View>
       ) : null}
+      {availableHeight > 0 && floatingAction ? <Animated.View pointerEvents="box-none" style={[styles.floatingAction, { bottom: snaps.sheetHeight + 12, transform: [{ translateY }] }]}>{floatingAction}</Animated.View> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { ...StyleSheet.absoluteFill, justifyContent: 'flex-end' },
+  root: { ...StyleSheet.absoluteFill, justifyContent: 'flex-end', overflow: 'hidden' },
   sheet: {
     backgroundColor: colors.background.elevated,
     borderTopLeftRadius: radius.xl,
@@ -99,7 +103,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     ...shadows.lg,
   },
-  handleArea: { alignItems: 'center', paddingTop: 9, paddingBottom: 7 },
+  handleArea: { height: 44, alignItems: 'center', justifyContent: 'center', gap: 8 },
+  floatingAction: { position: 'absolute', right: 16, maxWidth: '90%' },
   handle: { width: 42, height: 4, borderRadius: radius.full, backgroundColor: colors.border.strong },
   content: { flex: 1, minHeight: 0 },
 });

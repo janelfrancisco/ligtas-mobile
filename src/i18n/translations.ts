@@ -3,6 +3,17 @@ export type AppLanguage = 'English' | 'Filipino';
 export const LANGUAGE_STORAGE_KEY = 'ligtas:language';
 
 const filipino: Record<string, string> = {
+  'Read': 'Basahin',
+  'Read guide': 'Basahin ang gabay',
+  'Prepare your home': 'Ihanda ang bahay',
+  'Plan where to go': 'Planuhin kung saan lilikas',
+  'Pack emergency supplies': 'Mag-empake ng gamit pang-emergency',
+  'Follow weather updates': 'Subaybayan ang balita sa panahon',
+  'Wait until it is safe to return': 'Maghintay hanggang ligtas nang bumalik',
+  'Check your home': 'Suriin ang bahay',
+  'Clean up safely': 'Maglinis nang ligtas',
+  'Next': 'Susunod',
+  'Prev': 'Nakaraan',
   "This account uses SMS codes instead of a password.": "Gumagamit ang account na ito ng SMS code sa halip na password.",
   "Email registration": "Pagrehistro gamit ang email",
   "Phone registration": "Pagrehistro gamit ang numero",

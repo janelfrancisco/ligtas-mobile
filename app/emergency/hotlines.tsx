@@ -21,13 +21,7 @@ export default function HotlinesScreen() {
   return (
     <ScreenContainer header={<AppHeader />} scrollable contentContainerStyle={styles.content} backgroundColor="#FFF">
       <View style={styles.inner}>
-        <View style={styles.heading}>
-          <View style={styles.headingIcon}><Ionicons name="call" size={25} color="#DC2626" /></View>
-          <View>
-            <Text style={styles.title}>Emergency Contacts</Text>
-            <Text style={styles.subtitle}>Tap a number to call for immediate help.</Text>
-          </View>
-        </View>
+        <Text style={styles.title}>Emergency Hotlines</Text>
 
         <View style={styles.card}>
           {contacts.length ? contacts.map((contact, index) => (
@@ -56,12 +50,9 @@ export default function HotlinesScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 18, paddingTop: spacing.lg, paddingBottom: spacing.xl },
+  content: { paddingHorizontal: 18, paddingTop: spacing.md, paddingBottom: spacing.xl },
   inner: { width: '100%', maxWidth: 560, alignSelf: 'center' },
-  heading: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginBottom: spacing.lg },
-  headingIcon: { width: 48, height: 48, borderRadius: 24, backgroundColor: '#FDEEEE', alignItems: 'center', justifyContent: 'center' },
-  title: { ...typography.styles.title, fontFamily: fontFamily.bold, fontSize: 23, lineHeight: 30, color: colors.text.primary },
-  subtitle: { ...typography.styles.caption, color: colors.text.secondary, marginTop: 2 },
+  title: { ...typography.styles.screenTitle, color: colors.text.primary, marginBottom: spacing.lg },
   card: { borderWidth: 1, borderColor: colors.border.default, borderRadius: radius.lg, paddingHorizontal: spacing.md },
   row: { minHeight: 76, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.md },
   divider: { borderBottomWidth: 1, borderBottomColor: colors.border.default },

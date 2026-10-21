@@ -91,15 +91,18 @@ export default function EvacuationScreen() {
         <BalagtasStreetMap data={mapData} selectedCenterId={selected?.id} onCenter={id => setSelected(centers.find(center => center.id === id) ?? null)} onRoad={() => undefined} />
 
         <MapLegend />
-        {nearestCenter ? (
-          <Pressable onPress={() => setSelected(nearestCenter)} style={styles.nearest}>
+      </View>
+
+      <MapBottomSheet
+        collapsedHeight={72}
+        handleContent={<Text style={styles.hint}>SWIPE UP FOR EVACUATION CENTERS</Text>}
+        floatingAction={nearestCenter ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="Nearest Evacuation" onPress={() => setSelected(nearestCenter)} style={styles.nearest}>
             <Ionicons name="navigate" size={18} color="#FFF" />
             <Text style={styles.nearestText}>Nearest Evacuation</Text>
           </Pressable>
         ) : null}
-      </View>
-
-      <MapBottomSheet isDetail={Boolean(selected)} onSwipeDown={() => setSelected(null)}>
+        isDetail={Boolean(selected)} onSwipeDown={() => setSelected(null)}>
         {selected ? (
           <View style={styles.detail}>
             <Pressable onPress={() => setSelected(null)}>
@@ -123,7 +126,6 @@ export default function EvacuationScreen() {
           </View>
         ) : (
           <View style={styles.listContent}>
-            <Text style={styles.hint}>SWIPE UP FOR EVACUATION CENTERS</Text>
             <ScrollView showsVerticalScrollIndicator={false}>
               {centers.length ? centers.map((center) => (
                 <Pressable key={center.id} onPress={() => setSelected(center)} style={styles.row}>
@@ -150,10 +152,10 @@ const styles = StyleSheet.create({
   pin: { width: 40, height: 48, alignItems: 'center' },
   pinIcon: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: colors.background.default, ...shadows.md },
   pinTip: { width: 15, height: 15, marginTop: -10, backgroundColor: colors.primary, transform: [{ rotate: '45deg' }], borderRightWidth: 3, borderBottomWidth: 3, borderColor: colors.background.default },
-  nearest: { position: 'absolute', bottom: 22, alignSelf: 'center', flexDirection: 'row', gap: 8, alignItems: 'center', backgroundColor: '#DC2626', paddingHorizontal: 18, paddingVertical: 13, borderRadius: radius.full, ...shadows.md },
-  nearestText: { ...typography.styles.button, color: '#FFF' },
+  nearest: { flexDirection: 'row', gap: 8, alignItems: 'center', backgroundColor: '#DC2626', paddingHorizontal: 18, paddingVertical: 13, borderRadius: radius.full, ...shadows.md },
+  nearestText: { ...typography.styles.button, color: '#FFF', flexShrink: 1 },
   listContent: { flex: 1 },
-  hint: { ...typography.styles.caption, fontFamily: fontFamily.medium, textAlign: 'center', color: colors.text.secondary, marginBottom: spacing.sm },
+  hint: { ...typography.styles.caption, fontFamily: fontFamily.medium, textAlign: 'center', color: colors.text.secondary },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.md, paddingVertical: 15, borderBottomWidth: 1, borderBottomColor: colors.border.default },
   rowCopy: { flex: 1 },
   rowName: { ...typography.styles.body, fontFamily: fontFamily.semibold, color: colors.text.primary },

@@ -128,6 +128,8 @@ export default function MapTabScreen() {
         <MapLegend />
       </View>
       <MapBottomSheet
+        collapsedHeight={64}
+        handleContent={<Text style={styles.swipeHint}>SWIPE UP FOR UPDATES</Text>}
         isDetail={Boolean(selectedCenter || selectedRoad)}
         onSwipeDown={
           selectedCenter || selectedRoad ? clearSelection : undefined
@@ -142,7 +144,6 @@ export default function MapTabScreen() {
           </MapDetailBottomSheet>
         ) : (
           <View style={styles.listContent}>
-            <Text style={styles.swipeHint}>SWIPE UP FOR UPDATES</Text>
             <MapSegmentControl value={selectedTab} onChange={setSelectedTab} />
             <ScrollView
               style={styles.scrollList}
@@ -177,7 +178,6 @@ const styles = StyleSheet.create({
     textAlign: "center",
     fontSize: 13,
     lineHeight: 18,
-    marginBottom: spacing.xs,
   },
   emptyText: {
     ...typography.styles.body,

@@ -164,7 +164,7 @@ export default function SettingsScreen() {
 const styles = StyleSheet.create({
   content: { paddingHorizontal: 18, paddingTop: spacing.md, paddingBottom: spacing.xl },
   inner: { width: '100%', maxWidth: 560, alignSelf: 'center' },
-  title: { ...typography.styles.title, fontFamily: fontFamily.bold, fontSize: 23, lineHeight: 30, color: colors.text.primary, marginBottom: spacing.lg },
+  title: { ...typography.styles.screenTitle, color: colors.text.primary, marginBottom: spacing.lg },
   accountSummary: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
   accountName: { ...typography.styles.body, fontFamily: fontFamily.bold, color: colors.text.primary },
   accountMeta: { ...typography.styles.caption, color: colors.text.secondary, marginTop: 2 },
