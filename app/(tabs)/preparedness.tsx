@@ -248,7 +248,7 @@ function FloodSafetyManual({ activePhase, onBack, onSelectPhase }: { activePhase
 }
 
 const styles = StyleSheet.create({
-  safetyFullImage: { ...StyleSheet.absoluteFillObject, width: '100%', height: '100%', transform: [{ translateY: 24 }] },
+  safetyFullImage: { ...StyleSheet.absoluteFill, width: '100%', height: '100%', transform: [{ translateY: 24 }] },
   safetyCaptionBar: { paddingHorizontal: 16, paddingVertical: 12, backgroundColor: 'rgba(7,55,100,0.88)' },
   manualCarousel: { marginBottom: 32 },
   manualNavigation: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 24 },

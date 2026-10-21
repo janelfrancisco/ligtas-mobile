@@ -57,13 +57,13 @@ const styles = StyleSheet.create({
     marginBottom: spacing.lg,
   },
   title: {
-    ...typography.styles.title,
+    ...typography.styles.title, fontSize: 22, lineHeight: 30,
     color: colors.text.primary,
     marginBottom: spacing.sm,
     fontFamily: fontFamily.extraBold,
   },
   subtitle: {
-    ...typography.styles.body,
+    ...typography.styles.body, fontSize: 14, lineHeight: 21,
     color: colors.text.secondary,
     textAlign: 'center',
     marginBottom: spacing.xl,

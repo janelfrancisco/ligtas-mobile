@@ -74,8 +74,8 @@ export default function VerifyEmailScreen() {
 const styles = StyleSheet.create({
   container: { flexGrow: 1, justifyContent: 'center', padding: spacing.lg },
   card: { width: '100%', maxWidth: 500, alignSelf: 'center', gap: spacing.md, borderRadius: 24, backgroundColor: colors.surface.default, padding: spacing.xl },
-  title: { ...typography.styles.heading, color: colors.text.primary },
-  email: { ...typography.styles.body, color: colors.primary },
-  body: { ...typography.styles.body, color: colors.text.secondary },
-  error: { ...typography.styles.body, color: '#B42318' },
+  title: { ...typography.styles.heading, fontSize: 26, lineHeight: 34, color: colors.text.primary },
+  email: { ...typography.styles.body, fontSize: 14, lineHeight: 21, color: colors.primary },
+  body: { ...typography.styles.body, fontSize: 14, lineHeight: 21, color: colors.text.secondary },
+  error: { ...typography.styles.body, fontSize: 14, lineHeight: 21, color: '#B42318' },
 });

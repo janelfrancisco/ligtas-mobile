@@ -15,11 +15,14 @@ import { validatePhoneResident, type PhoneResidentInput } from '@/services/phone
 import { validateResidentRegistration } from '@/services/residentRegistration';
 import { watchBarangays, type Barangay } from '@/services/barangays';
 
+const registrationBarangays = ['Borol 1st', 'Borol 2nd', 'Dalig', 'Longos', 'Panginay', 'Pulong Gubat', 'San Juan', 'Santol', 'Wawa'];
+
 export default function RegisterScreen() {
   const router = useRouter();
   const { signUpResident, confirmSms } = useAuth();
   const [isTermsAccepted, setIsTermsAccepted] = useState(false);
   const [barangays, setBarangays] = useState<Barangay[]>([]);
+  const [barangayOpen, setBarangayOpen] = useState(false);
   const [name, setName] = useState('');
   const [barangay, setBarangay] = useState('');
   const [barangayId, setBarangayId] = useState('');
@@ -29,7 +32,7 @@ export default function RegisterScreen() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const [method, setMethod] = useState<'email' | 'phone'>('email');
+  const [method] = useState<'email' | 'phone'>('email');
   const [challenge, setChallenge] = useState<{ verificationId: string; registration: PhoneResidentInput } | null>(null);
   const [code, setCode] = useState('');
   const [cooldown, setCooldown] = useState(0);
@@ -39,10 +42,6 @@ export default function RegisterScreen() {
     const timer = setTimeout(() => setCooldown(value => Math.max(0, value - 1)), 1000);
     return () => clearTimeout(timer);
   }, [cooldown]);
-  const selectMethod = (value: 'email' | 'phone') => {
-    if (busy.current) return;
-    setMethod(value); setChallenge(null); setCode(''); setError('');
-  };
   const sendSms = async (resend = false) => {
     if (busy.current || (resend && cooldown)) return;
     if (!isTermsAccepted) { setError('Please accept the Terms of Service and Privacy Policy.'); return; }
@@ -56,7 +55,7 @@ export default function RegisterScreen() {
     finally { busy.current = false; setLoading(false); }
   };
 
-  useEffect(() => watchBarangays(setBarangays, () => setError('Unable to load barangays.')), []);
+  useEffect(() => watchBarangays(setBarangays), []);
 
   const createAccount = async () => {
     if (busy.current) return;
@@ -104,42 +103,26 @@ export default function RegisterScreen() {
 
         <View style={styles.card}>
           <Text style={styles.profileLabel}>CREATE ACCOUNT</Text>
-          <View style={styles.barangayOptions}>
-            {(['email', 'phone'] as const).map(value => <Pressable key={value} accessibilityRole="radio" accessibilityState={{ checked: method === value }} disabled={loading} style={[styles.barangayOption, method === value && styles.barangayOptionActive]} onPress={() => selectMethod(value)}><Text>{value === 'email' ? 'Email registration' : 'Phone registration'}</Text></Pressable>)}
-          </View>
           {method === 'phone' ? <Text style={styles.termsText}>Register with your mobile number and an SMS code. No email or password is required. Google processes this number for verification and abuse prevention. SMS charges may apply.</Text> : null}
 
           <View style={styles.fieldGroup}>
-            <InputField editable={!challenge && !loading} label="Full Name" placeholder="e.g. Juan Dela Cruz" autoCapitalize="words" value={name} onChangeText={setName} />
-            <InputField
-              editable={!challenge && !loading}
-              label="Barangay"
-              placeholder="Choose barangay"
-              value={barangay}
-              onChangeText={(value) => { setBarangay(value); setBarangayId(''); }}
-              containerStyle={styles.inputFieldSpacing}
-              rightElement={
-                <Ionicons name="chevron-down" size={18} color={colors.text.secondary} />
-              }
-            />
-            {barangays.length > 0 ? (
-              <View style={styles.barangayOptions}>
-                {barangays.map((item) => (
-                  <Pressable
-                    key={item.id}
-                    disabled={!!challenge || loading}
-                    style={[styles.barangayOption, barangayId === item.id && styles.barangayOptionActive]}
-                    onPress={() => {
-                      setBarangay(item.name);
-                      setBarangayId(item.id);
-                    }}
-                  >
-                    <Text style={[styles.barangayOptionText, barangayId === item.id && styles.barangayOptionTextActive]}>{item.name}</Text>
-                  </Pressable>
-                ))}
-              </View>
-            ) : null}
-            <InputField
+            <InputField style={{ fontSize: 14, lineHeight: 21 }} editable={!challenge && !loading} label="Full Name" placeholder="e.g. Juan Dela Cruz" autoCapitalize="words" value={name} onChangeText={setName} />
+            <View style={styles.inputFieldSpacing}>
+              <Text style={styles.dropdownLabel}>Barangay</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel="Choose barangay" accessibilityState={{ expanded: barangayOpen, disabled: !!challenge || loading }} disabled={!!challenge || loading} style={styles.dropdownField} onPress={() => setBarangayOpen(open => !open)}>
+                <Text style={styles.dropdownText}>{barangay || 'Choose barangay'}</Text>
+                <Ionicons name={barangayOpen ? 'chevron-up' : 'chevron-down'} size={18} color={colors.text.secondary} />
+              </Pressable>
+              {barangayOpen && !challenge && !loading ? <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled" style={styles.dropdownList}>
+                {registrationBarangays.map(name => <Pressable key={name} accessibilityRole="radio" accessibilityState={{ checked: barangay === name }} style={[styles.dropdownOption, barangay === name && styles.barangayOptionActive]} onPress={() => {
+                  const existing = barangays.find(item => item.name.trim().toLowerCase() === name.toLowerCase());
+                  setBarangay(name);
+                  setBarangayId(existing?.id ?? `barangay_${name.toLowerCase().replace(/ /g, '_')}`);
+                  setBarangayOpen(false);
+                }}><Text translate={false} style={styles.dropdownText}>{name}</Text>{barangay === name ? <Ionicons name="checkmark" size={18} color={colors.primary} /> : null}</Pressable>)}
+              </ScrollView> : null}
+            </View>
+            <InputField style={{ fontSize: 14, lineHeight: 21 }}
               editable={!challenge && !loading}
               label="Mobile Number"
               placeholder="912 345 6789"
@@ -154,13 +137,13 @@ export default function RegisterScreen() {
               containerStyle={styles.inputFieldSpacing}
             />
             {method === 'email' ? <>
-            <InputField label="Email" placeholder="you@example.com" keyboardType="email-address" autoCapitalize="none" autoCorrect={false} value={email} onChangeText={setEmail} containerStyle={styles.inputFieldSpacing} />
+            <InputField style={{ fontSize: 14, lineHeight: 21 }} label="Email" placeholder="you@example.com" keyboardType="email-address" autoCapitalize="none" autoCorrect={false} value={email} onChangeText={setEmail} containerStyle={styles.inputFieldSpacing} />
             <Text style={styles.termsText}>Use this email to log in, verify your account, and reset your password.</Text>
-            <PasswordInput label="Password" placeholder="••••••••" value={password} onChangeText={setPassword} containerStyle={styles.inputFieldSpacing} />
-            <PasswordInput label="Confirm Password" placeholder="••••••••" value={confirmPassword} onChangeText={setConfirmPassword} containerStyle={styles.inputFieldSpacing} errorMessage={error} />
+            <PasswordInput style={{ fontSize: 14, lineHeight: 21 }} label="Password" placeholder="••••••••" value={password} onChangeText={setPassword} containerStyle={styles.inputFieldSpacing} />
+            <PasswordInput style={{ fontSize: 14, lineHeight: 21 }} label="Confirm Password" placeholder="••••••••" value={confirmPassword} onChangeText={setConfirmPassword} containerStyle={styles.inputFieldSpacing} errorMessage={error} />
             </> : challenge ? <>
               <Text style={styles.termsText}>SMS sent. Enter the 6-digit code from your latest message.</Text>
-              <InputField label="SMS verification code" value={code} onChangeText={setCode} keyboardType="number-pad" autoComplete="sms-otp" textContentType="oneTimeCode" maxLength={6} editable={!loading} />
+              <InputField style={{ fontSize: 14, lineHeight: 21 }} label="SMS verification code" value={code} onChangeText={setCode} keyboardType="number-pad" autoComplete="sms-otp" textContentType="oneTimeCode" maxLength={6} editable={!loading} />
               <TextButton title={cooldown ? 'Resend SMS (' + cooldown + 's)' : 'Resend SMS'} disabled={loading || cooldown > 0} onPress={() => void sendSms(true)} />
               <TextButton title="Change phone number" disabled={loading} onPress={() => { setChallenge(null); setCode(''); setError(''); }} />
             </> : null}
@@ -200,6 +183,11 @@ export default function RegisterScreen() {
 }
 
 const styles = StyleSheet.create({
+  dropdownLabel: { ...typography.styles.body, color: colors.text.primary, marginBottom: spacing.xs },
+  dropdownField: { minHeight: 48, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, borderWidth: 1, borderColor: colors.border.default, borderRadius: radius.md, backgroundColor: colors.surface.default },
+  dropdownText: { ...typography.styles.body, fontSize: 14, lineHeight: 21, color: colors.text.primary, flexShrink: 1 },
+  dropdownList: { maxHeight: 220, marginTop: 4, borderWidth: 1, borderColor: colors.border.default, borderRadius: radius.md, backgroundColor: colors.surface.default },
+  dropdownOption: { minHeight: 44, paddingVertical: 12, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   safeArea: {
     flex: 1,
     backgroundColor: '#E7F1FB',
@@ -234,7 +222,7 @@ const styles = StyleSheet.create({
     ...typography.styles.title,
     color: colors.text.primary,
     fontFamily: fontFamily.extraBold,
-    fontSize: 45,
+    fontSize: 40,
     lineHeight: 38,
     letterSpacing: 1.5,
     marginBottom: spacing.sm,
@@ -265,7 +253,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xs,
   },
   heading: {
-    ...typography.styles.heading,
+    ...typography.styles.heading, fontSize: 26, lineHeight: 34,
     color: colors.text.primary,
     marginBottom: spacing.lg,
   },
@@ -308,7 +296,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
   },
   prefixText: {
-    ...typography.styles.body,
+    ...typography.styles.body, fontSize: 14, lineHeight: 21,
     color: colors.text.primary,
   },
   actionButton: {
@@ -316,7 +304,7 @@ const styles = StyleSheet.create({
   },
   createButtonText: {
     ...typography.styles.button,
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: '700',
   },
   termsRow: {

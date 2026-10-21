@@ -50,12 +50,12 @@ export default function ResetPasswordScreen() {
         <View style={styles.card}>
           <Text style={styles.title}>Change Password</Text>
           {!user ? <TextButton title="Return to Login" onPress={() => router.replace('/')} /> : <>
-            <PasswordInput label="Current Password" value={current} onChangeText={setCurrent} />
-            <PasswordInput label="New Password" value={password} onChangeText={setPassword} containerStyle={styles.inputSpacing} />
-            <PasswordInput label="Confirm Password" value={confirm} onChangeText={setConfirm} containerStyle={styles.inputSpacing} />
+            <PasswordInput style={{ fontSize: 14, lineHeight: 21 }} label="Current Password" value={current} onChangeText={setCurrent} />
+            <PasswordInput style={{ fontSize: 14, lineHeight: 21 }} label="New Password" value={password} onChangeText={setPassword} containerStyle={styles.inputSpacing} />
+            <PasswordInput style={{ fontSize: 14, lineHeight: 21 }} label="Confirm Password" value={confirm} onChangeText={setConfirm} containerStyle={styles.inputSpacing} />
             <PrimaryButton title={busy ? 'Saving...' : 'Change Password'} disabled={busy} onPress={() => save()} style={styles.inputSpacing} />
             <Text style={[styles.subtitle, styles.inputSpacing]}>Account email: {user.email.endsWith('@ligtas.local') ? 'Not connected' : user.email}</Text>
-            <InputField label="New Account Email" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
+            <InputField style={{ fontSize: 14, lineHeight: 21 }} label="New Account Email" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
             <TextButton title="Verify New Email" onPress={() => save(true)} disabled={busy} />
           </>}
           {error ? <Text accessibilityRole="alert" style={{ color: colors.danger }}>{error}</Text> : null}
@@ -122,7 +122,7 @@ const styles = StyleSheet.create({
     ...typography.styles.title,
     color: colors.text.primary,
     fontFamily: fontFamily.extraBold,
-    fontSize: 45,
+    fontSize: 40,
     lineHeight: 38,
     letterSpacing: 1.5,
     marginBottom: spacing.sm,
@@ -146,12 +146,12 @@ const styles = StyleSheet.create({
     elevation: 16,
   },
   title: {
-    ...typography.styles.title,
+    ...typography.styles.title, fontSize: 22, lineHeight: 30,
     color: colors.text.primary,
     marginBottom: spacing.xs,
   },
   subtitle: {
-    ...typography.styles.body,
+    ...typography.styles.body, fontSize: 14, lineHeight: 21,
     color: colors.text.secondary,
     marginBottom: spacing.lg,
   },

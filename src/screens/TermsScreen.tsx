@@ -1,8 +1,10 @@
-import { StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { router } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BaseCard } from '@/components/cards/BaseCard';
 import { LocalizedText as Text } from '@/components/common/LocalizedText';
-import { AppHeader } from '@/components/layout/AppHeader';
 import { ScreenContainer } from '@/components/layout/ScreenContainer';
 import { colors, fontFamily, spacing, typography } from '@/theme';
 
@@ -16,7 +18,9 @@ const sections = [
 ] as const;
 
 export default function TermsScreen() {
-  return <ScreenContainer header={<AppHeader />} scrollable contentContainerStyle={styles.content} backgroundColor={colors.background.default}><View style={styles.inner}>
+  const insets = useSafeAreaInsets();
+  return <ScreenContainer scrollable contentContainerStyle={[styles.content, { paddingTop: spacing.md + (Platform.OS === 'android' ? insets.top : 0) }]} backgroundColor={colors.background.default}><View style={styles.inner}>
+    <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.canGoBack() ? router.back() : router.replace('/register')} style={{ minHeight: 44, alignSelf: 'flex-start', justifyContent: 'center', marginBottom: spacing.sm }}><Ionicons name="arrow-back" size={24} color={colors.text.primary} /></Pressable>
     <Text style={styles.title}>Terms & Conditions</Text><Text style={styles.subtitle}>Guidelines for using the LigTAS application.</Text>
     <BaseCard>{sections.map(([title, body], index) => <View key={title} style={[styles.section, index < sections.length - 1 && styles.sectionDivider]}><Text style={styles.sectionTitle}>{title}</Text><Text style={styles.body}>{body}</Text></View>)}</BaseCard>
   </View></ScreenContainer>;

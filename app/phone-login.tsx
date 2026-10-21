@@ -47,8 +47,8 @@ export default function PhoneLoginScreen() {
   return <ScreenContainer scrollable contentContainerStyle={styles.container}><View style={styles.card}>
     <Text style={styles.title}>Sign in with SMS</Text>
     <Text>Use the mobile number you registered with. Google processes this number for verification and abuse prevention. SMS charges may apply.</Text>
-    <InputField label="Mobile number" placeholder="0912 345 6789" value={phone} onChangeText={setPhone} keyboardType="phone-pad" editable={!challenge && !loading} />
-    {challenge ? <><Text>SMS sent. Enter the 6-digit code from your latest message.</Text><InputField label="SMS verification code" value={code} onChangeText={setCode} keyboardType="number-pad" autoComplete="sms-otp" textContentType="oneTimeCode" maxLength={6} editable={!loading} /></> : null}
+    <InputField style={{ fontSize: 14, lineHeight: 21 }} label="Mobile number" placeholder="0912 345 6789" value={phone} onChangeText={setPhone} keyboardType="phone-pad" editable={!challenge && !loading} />
+    {challenge ? <><Text>SMS sent. Enter the 6-digit code from your latest message.</Text><InputField style={{ fontSize: 14, lineHeight: 21 }} label="SMS verification code" value={code} onChangeText={setCode} keyboardType="number-pad" autoComplete="sms-otp" textContentType="oneTimeCode" maxLength={6} editable={!loading} /></> : null}
     {error ? <Text accessibilityRole="alert" style={{ color: colors.danger }}>{error}</Text> : null}
     <PrimaryButton title={loading ? 'Please wait...' : challenge ? 'Verify and sign in' : 'Send SMS code'} onPress={challenge ? confirm : () => void send()} disabled={loading} fullWidth />
     {challenge ? <><TextButton title={cooldown ? 'Resend SMS (' + cooldown + 's)' : 'Resend SMS'} onPress={() => void send(true)} disabled={loading || cooldown > 0} /><TextButton title="Change phone number" onPress={() => { setChallenge(null); setCode(''); setError(''); }} disabled={loading} /></> : null}
@@ -56,4 +56,4 @@ export default function PhoneLoginScreen() {
     <TextButton title="Back to login" onPress={() => router.replace('/')} disabled={loading} />
   </View></ScreenContainer>;
 }
-const styles = StyleSheet.create({ container: { flexGrow: 1, justifyContent: 'center', padding: spacing.lg }, card: { gap: spacing.md, padding: spacing.xl, borderRadius: 24, backgroundColor: colors.surface.default, maxWidth: 500, width: '100%', alignSelf: 'center' }, title: { ...typography.styles.heading, color: colors.text.primary } });
+const styles = StyleSheet.create({ container: { flexGrow: 1, justifyContent: 'center', padding: spacing.lg }, card: { gap: spacing.md, padding: spacing.xl, borderRadius: 24, backgroundColor: colors.surface.default, maxWidth: 500, width: '100%', alignSelf: 'center' }, title: { ...typography.styles.heading, fontSize: 26, lineHeight: 34, color: colors.text.primary } });

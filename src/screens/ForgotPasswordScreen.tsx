@@ -64,7 +64,7 @@ export default function ForgotPasswordScreen() {
           <Text style={styles.subtitle}>Enter your registered email address to receive a reset link.</Text>
 
           <View style={styles.fieldGroup}>
-            <InputField
+            <InputField style={{ fontSize: 14, lineHeight: 21 }}
               label="Email"
               placeholder="you@example.com"
               keyboardType="email-address"
@@ -145,7 +145,7 @@ const styles = StyleSheet.create({
     ...typography.styles.title,
     color: colors.text.primary,
     fontFamily: fontFamily.extraBold,
-    fontSize: 45,
+    fontSize: 40,
     lineHeight: 38,
     letterSpacing: 1.5,
     marginBottom: spacing.sm,
@@ -170,12 +170,12 @@ const styles = StyleSheet.create({
     marginTop: 0,
   },
   title: {
-    ...typography.styles.title,
+    ...typography.styles.title, fontSize: 22, lineHeight: 30,
     color: colors.text.primary,
     marginBottom: spacing.xs,
   },
   subtitle: {
-    ...typography.styles.body,
+    ...typography.styles.body, fontSize: 14, lineHeight: 21,
     color: colors.text.secondary,
     marginBottom: spacing.lg,
   },
@@ -189,7 +189,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
   },
   prefixText: {
-    ...typography.styles.body,
+    ...typography.styles.body, fontSize: 14, lineHeight: 21,
     color: colors.text.primary,
   },
   actionButton: {
