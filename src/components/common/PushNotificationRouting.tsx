@@ -5,11 +5,11 @@ import { notificationModule } from '@/services/pushNotifications';
 
 const handled = new Set<string>();
 export function PushNotificationRouting() {
-  const { user, initializing } = useAuth();
+  const { user, initializing, hasSessionLogin } = useAuth();
   const uid = user?.id;
   const navigation = useRootNavigationState();
   useEffect(() => {
-    if (!uid || initializing || !navigation?.key) return;
+    if (!uid || initializing || !hasSessionLogin || !navigation?.key) return;
     let active = true;
     let stop: (() => void) | undefined;
     void notificationModule().then(async (notifications) => {
@@ -32,6 +32,6 @@ export function PushNotificationRouting() {
       open(await notifications.getLastNotificationResponseAsync());
     }).catch(() => console.warn('Unable to open notification. You can still use the notification inbox.'));
     return () => { active = false; stop?.(); };
-  }, [uid, initializing, navigation?.key]);
+  }, [uid, initializing, hasSessionLogin, navigation?.key]);
   return null;
 }

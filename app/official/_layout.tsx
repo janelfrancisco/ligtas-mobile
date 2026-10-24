@@ -20,6 +20,8 @@ export default function OfficialLayout() {
     <Tabs.Screen name="alert-details" options={{ href: null }} />
     <Tabs.Screen name="submit-report" options={{ href: null }} />
     <Tabs.Screen name="profile" options={{ href: null }} />
+    <Tabs.Screen name="settings" options={{ href: null }} />
+    <Tabs.Screen name="about" options={{ href: null }} />
   </Tabs>;
 }
 

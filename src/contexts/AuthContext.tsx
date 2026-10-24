@@ -11,6 +11,7 @@ type AuthContextValue = {
   token: string | null;
   initializing: boolean;
   isSignedIn: boolean;
+  hasSessionLogin: boolean;
   signInResident: (phone: string, password: string, remember?: boolean) => Promise<boolean>;
   signInOfficial: (email: string, password: string, remember?: boolean) => Promise<void>;
   signUpResident: (input: { name: string; phone: string; email: string; password: string; barangayId?: string }) => Promise<VerificationDelivery>;
@@ -26,6 +27,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [initializing, setInitializing] = useState(true);
+  const [hasSessionLogin, setHasSessionLogin] = useState(false);
 
   const applyAuth = (nextUser: User, nextToken: string) => {
     setUser(nextUser);
@@ -37,6 +39,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (response) {
       applyAuth(response.user, response.token);
     } else {
+      setHasSessionLogin(false);
       setUser(null);
       setToken(null);
       setAuthToken(null);
@@ -49,22 +52,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     token,
     initializing,
     isSignedIn: Boolean(user && token),
+    hasSessionLogin,
     signInResident: async (phone, password, remember) => {
       const result = await loginResident(phone, password, remember);
+      setHasSessionLogin(true);
       applyAuth(result.user, result.token);
       return result.user.emailVerified === true;
     },
     signInOfficial: async (email, password, remember) => {
       const result = await loginOfficial(email, password, remember);
+      setHasSessionLogin(true);
       applyAuth(result.user, result.token);
     },
     signUpResident: async (input) => {
       const result = await registerResident(input);
+      setHasSessionLogin(true);
       applyAuth(result.user, result.token);
       return { verificationSent: result.verificationSent, verificationError: result.verificationError };
     },
     confirmSms: async (input) => {
       const result = await confirmResidentSms(input);
+      setHasSessionLogin(true);
       applyAuth(result.user, result.token);
     },
     refreshVerification: async () => {
@@ -78,11 +86,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     signOut: async () => {
       await logout();
+      setHasSessionLogin(false);
       setUser(null);
       setToken(null);
       setAuthToken(null);
     },
-  }), [user, token, initializing]);
+  }), [user, token, initializing, hasSessionLogin]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

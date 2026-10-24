@@ -4,8 +4,8 @@ import { useState } from 'react';
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { NotificationBadge } from '@/components/notifications/NotificationBadge';
 import { LocalizedText as DrawerText } from '@/components/common/LocalizedText';
+import { NotificationBadge } from '@/components/notifications/NotificationBadge';
 import { useAuth } from '@/contexts/AuthContext';
 import { useEmergencyMode } from '@/contexts/EmergencyModeContext';
 import { useNotifications } from '@/contexts/NotificationsContext';

@@ -3,6 +3,12 @@ export type AppLanguage = 'English' | 'Filipino';
 export const LANGUAGE_STORAGE_KEY = 'ligtas:language';
 
 const filipino: Record<string, string> = {
+  'View account details and personal information': 'Tingnan ang account at personal na impormasyon',
+  'Manage available app preferences': 'Pamahalaan ang mga kagustuhan sa app',
+  'View system information': 'Tingnan ang impormasyon ng sistema',
+  'Sign out of the account': 'Mag-sign out sa account',
+  'Open menu': 'Buksan ang menu',
+  'Close menu': 'Isara ang menu',
   'Read': 'Basahin',
   'Read guide': 'Basahin ang gabay',
   'Prepare your home': 'Ihanda ang bahay',

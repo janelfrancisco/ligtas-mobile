@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 
 import { PrimaryButton } from '@/components/buttons/PrimaryButton';
@@ -12,7 +12,7 @@ import { ScreenContainer } from '@/components/layout/ScreenContainer';
 import { useAuth } from '@/contexts/AuthContext';
 import { colors, fontFamily, radius, spacing, typography } from '@/theme';
 
-export function ProfileScreen() {
+export function ProfileScreen({ header }: { header?: ReactNode } = {}) {
   const { user, updateProfile } = useAuth();
   const router = useRouter();
   const [editing, setEditing] = useState(false);
@@ -58,7 +58,7 @@ export function ProfileScreen() {
   ];
 
   return (
-    <ScreenContainer header={<AppHeader />} scrollable contentContainerStyle={styles.content} backgroundColor="#F8FAFC">
+    <ScreenContainer header={header ?? <AppHeader />} scrollable contentContainerStyle={styles.content} backgroundColor="#F8FAFC">
       <Text style={styles.title}>Profile</Text>
       <BaseCard style={styles.profileCard} backgroundColor={colors.background.elevated}>
         <View style={styles.avatar}><Ionicons name="person" size={40} color={colors.primary} /></View>

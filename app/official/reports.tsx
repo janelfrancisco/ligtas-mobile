@@ -1,5 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
+import { router } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Alert,
   Image,
@@ -83,7 +85,12 @@ export default function OfficialReports() {
       backgroundColor={colors.background.default}
     >
       <View style={styles.inner}>
-        <Text style={styles.title}>Reports</Text>
+        <View style={styles.headingRow}>
+          <Text style={styles.title}>Reports</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Submit report" onPress={() => router.push('/official/submit-report')} style={({ pressed }) => [styles.submitButton, pressed && styles.pressed]}>
+            <Text translate={false} style={styles.submitButtonText}>+ {t('Submit')}</Text>
+          </Pressable>
+        </View>
         <View style={styles.tabs}>
           {(
             [
@@ -189,6 +196,7 @@ export default function OfficialReports() {
         ) : null}
       </View>
       <ReportDetails
+        key={selectedId ?? 'closed'}
         report={selected}
         onClose={() => setSelected(null)}
         onVerify={() => selected && confirm(selected, "verify")}
@@ -373,10 +381,14 @@ function ReportDetails({
   onReject: () => void;
   busy: boolean;
 }) {
+  const [photoOpen, setPhotoOpen] = useState(false);
+  const [photoError, setPhotoError] = useState(false);
+  const insets = useSafeAreaInsets();
   if (!report) return null;
   return (
-    <Modal transparent visible animationType="slide" onRequestClose={onClose}>
+    <Modal transparent visible animationType="slide" onRequestClose={() => photoOpen ? setPhotoOpen(false) : onClose()}>
       <View style={styles.modalOverlay}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Close report details" onPress={onClose} style={StyleSheet.absoluteFill} />
         <View style={styles.modal}>
           <View style={styles.modalHeader}>
             <Text style={styles.modalTitle}>Report Details</Text>
@@ -385,7 +397,11 @@ function ReportDetails({
             </Pressable>
           </View>
           <ScrollView showsVerticalScrollIndicator={false}>
-            <View
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="View report photo full screen"
+              disabled={!report.photoUrl}
+              onPress={() => { setPhotoError(false); setPhotoOpen(true); }}
               style={[
                 styles.detailImage,
                 { backgroundColor: report.photoColor ?? "#CBD5E1" },
@@ -400,7 +416,8 @@ function ReportDetails({
                   color="rgba(255,255,255,0.9)"
                 />
               )}
-            </View>
+              {report.photoUrl ? <View pointerEvents="none" style={styles.expandPhoto}><Ionicons name="expand-outline" size={20} color={colors.text.inverse} /></View> : null}
+            </Pressable>
             <ReportHeader report={report} />
             <Text style={styles.detailLocation}>{report.location}</Text>
             <Text style={styles.detailBarangay}>{report.barangay}</Text>
@@ -427,6 +444,10 @@ function ReportDetails({
             </View>
           ) : null}
         </View>
+        {photoOpen && report.photoUrl ? <View accessibilityViewIsModal style={[styles.photoViewer, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 8 }]}>
+          <View style={styles.photoViewerHeader}><Text style={styles.photoViewerText}>Report photo</Text><Pressable accessibilityRole="button" accessibilityLabel="Close photo" onPress={() => setPhotoOpen(false)} style={styles.photoClose}><Ionicons name="close" size={28} color={colors.text.inverse} /></Pressable></View>
+          {photoError ? <Text accessibilityRole="alert" style={styles.photoViewerText}>Photo could not be loaded. Check your connection.</Text> : <Image source={{ uri: report.photoUrl }} resizeMode="contain" style={styles.fullPhoto} accessibilityLabel="Full-size report photo" onError={() => setPhotoError(true)} />}
+        </View> : null}
       </View>
     </Modal>
   );
@@ -441,6 +462,15 @@ function DetailRow({ label, value }: { label: string; value: string }) {
 }
 
 const styles = StyleSheet.create({
+  headingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: spacing.md },
+  submitButton: { minHeight: 44, paddingHorizontal: 14, paddingVertical: 10, borderRadius: radius.md, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  submitButtonText: { ...typography.styles.button, fontFamily: fontFamily.semibold, color: colors.text.inverse },
+  expandPhoto: { position: 'absolute', right: 10, bottom: 10, padding: 8, borderRadius: radius.full, backgroundColor: 'rgba(0,0,0,0.55)' },
+  photoViewer: { ...StyleSheet.absoluteFill, backgroundColor: '#000000', paddingHorizontal: spacing.md },
+  photoViewerHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  photoViewerText: { ...typography.styles.body, color: colors.text.inverse },
+  photoClose: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  fullPhoto: { flex: 1, width: '100%' },
   content: { paddingHorizontal: 18, paddingTop: spacing.md, paddingBottom: 30 },
   inner: { width: "100%", maxWidth: 560, alignSelf: "center" },
   title: {
@@ -449,7 +479,7 @@ const styles = StyleSheet.create({
     fontSize: 23,
     lineHeight: 30,
     color: colors.text.primary,
-    marginBottom: spacing.md,
+    flex: 1,
   },
   tabs: {
     flexDirection: "row",
@@ -476,8 +506,8 @@ const styles = StyleSheet.create({
   tabText: {
     ...typography.styles.caption,
     fontFamily: fontFamily.medium,
-    fontSize: 12,
-    lineHeight: 17,
+    fontSize: 14,
+    lineHeight: 20,
     color: colors.text.secondary,
     textAlign: "center",
   },

@@ -77,10 +77,6 @@ export default function OfficialSubmitReport() {
       <View style={styles.inner}>
         <Text style={styles.title}>Submit Official Report</Text>
         <SyncStatus />
-        <Text style={styles.subtitle}>
-          Create verified flood reports or road passability updates for LGU
-          monitoring.
-        </Text>
 
         <View style={styles.segment}>
           <ModeButton

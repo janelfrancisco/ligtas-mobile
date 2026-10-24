@@ -463,6 +463,7 @@ function ActiveCenter({
       </View>
       <ButtonBase
         title="Change"
+        leftIcon={<Ionicons name="sync-outline" size={18} color={colors.primary} />}
         variant="text"
         onPress={onChange}
         style={styles.change}

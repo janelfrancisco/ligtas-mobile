@@ -12,9 +12,26 @@ import { EvacuationCheckinsProvider } from '@/contexts/EvacuationCheckinsContext
 import { OfficialAlertsProvider } from '@/contexts/OfficialAlertsContext';
 import { OutboxSync } from '@/components/common/SyncStatus';
 import { PushNotificationRouting } from '@/components/common/PushNotificationRouting';
-import { AuthProvider } from '@/contexts/AuthContext';
+import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 import { LanguageProvider } from '@/contexts/LanguageContext';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+
+export const unstable_settings = { initialRouteName: 'index' };
+
+function AppNavigation() {
+  const { hasSessionLogin, user } = useAuth();
+  return <Stack initialRouteName="index" screenOptions={{ headerShown: false }}>
+    <Stack.Screen name="index" />
+    <Stack.Protected guard={hasSessionLogin && Boolean(user)}>
+      <Stack.Screen name="(tabs)" />
+      <Stack.Screen name="official" />
+      <Stack.Screen name="emergency" />
+      <Stack.Screen name="alert-details" />
+      <Stack.Screen name="reset-password" />
+      <Stack.Screen name="report-details" options={{ presentation: 'transparentModal', animation: 'fade', contentStyle: { backgroundColor: 'transparent' } }} />
+    </Stack.Protected>
+  </Stack>;
+}
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();
@@ -41,7 +58,7 @@ export default function RootLayout() {
                 <OfficialAlertsProvider>
                   <EvacuationCheckinsProvider>
                     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-                      <Stack screenOptions={{ headerShown: false }} />
+                      <AppNavigation />
                       <PushNotificationRouting />
                       <StatusBar style="auto" />
                     </ThemeProvider>
