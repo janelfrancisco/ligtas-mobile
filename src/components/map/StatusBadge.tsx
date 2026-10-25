@@ -11,6 +11,7 @@ const appearance: Record<EvacuationCenterStatus | RoadStatus, { background: stri
   OPEN: { background: '#EAF9EF', text: colors.success },
   FULL: { background: '#FDEEEE', text: colors.danger },
   CLOSED: { background: '#F3F4F6', text: colors.text.secondary },
+  FLOODED: { background: '#E0F2FE', text: '#0284c7' },
   PASSABLE: { background: '#EAF9EF', text: roadStatusColors.PASSABLE },
   LIMITED: { background: '#FFF4E5', text: roadStatusColors.LIMITED },
   'NOT PASSABLE': { background: '#FDEEEE', text: roadStatusColors['NOT PASSABLE'] },

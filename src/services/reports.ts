@@ -1,3 +1,4 @@
+import { incidentRoadPath } from './approvedRoadIssues';
 import { reportBarangayLabel } from '@/services/reportPresentation';
 import { reportPhotoFile } from '@/services/reportPhotoFile';
 import {
@@ -29,6 +30,8 @@ import {
 } from "@/services/nearestRoad";
 
 export type FloodReportInput = {
+  latitude?: number;
+  longitude?: number;
   waterLevel: string;
   location: string;
   description: string;
@@ -167,6 +170,7 @@ function matchRoadForReport(options: {
   location?: string;
   description?: string;
   selectedRoadId?: string;
+  preferPin?: boolean;
 }) {
   if (options.selectedRoadId) {
     const picked = getRoadById(options.selectedRoadId);
@@ -181,7 +185,7 @@ function matchRoadForReport(options: {
   }
 
   const textMatch = matchNamedRoadByText(options.location, options.description);
-  if (textMatch) return textMatch;
+  if (textMatch && !options.preferPin) return textMatch;
 
   const barangayHint = extractBarangayHint(
     options.location,
@@ -190,7 +194,7 @@ function matchRoadForReport(options: {
   const nearest = findNearestRoad(
     { latitude: options.latitude, longitude: options.longitude },
     0.3,
-    barangayHint,
+    options.preferPin ? null : barangayHint,
   );
   if (nearest) {
     return {
@@ -405,8 +409,8 @@ async function uploadQueuedReport(job: OutboxJob) {
     job.payload.photoUrl = await uploadReportPhoto(input.photoUri);
     await saveOutboxJob(job);
   }
-  const mapPoint = type === 'road' ? reportCoordinates(input.location, input.description, input.latitude, input.longitude) : reportCoordinates(input.location, input.description);
-  const matched = type === 'road' ? matchRoadForReport({ ...mapPoint, location: input.location, description: input.description, selectedRoadId: input.selectedRoadId }) : null;
+  const mapPoint = reportCoordinates(input.location, input.description, input.latitude, input.longitude);
+  const matched = type === 'road' ? matchRoadForReport({ ...mapPoint, location: input.location, description: input.description, selectedRoadId: input.selectedRoadId, preferPin: Number.isFinite(input.latitude) && Number.isFinite(input.longitude) }) : null;
   const verified = job.payload.official === true;
   const common = {
     location: input.location.trim(), description: input.description.trim(), reporterId: job.ownerId,
@@ -419,7 +423,7 @@ async function uploadQueuedReport(job: OutboxJob) {
   };
   const roadValues = type === 'road' ? { roadStatus: input.roadStatus, floodingLevel: input.floodingLevel, cause: input.cause,
     roadName: matched?.name ?? input.location, matchedRoadId: matched?.id ?? null,
-    matchSource: matched?.matchSource ?? 'unmatched', path: matched?.path ?? null, roadConditionId: job.id } : {};
+    matchSource: matched?.matchSource ?? 'unmatched', path: incidentRoadPath({ ...mapPoint, path: matched?.path, matchedRoadId: matched?.id }) ?? null, roadConditionId: job.id } : {};
   await runTransaction(db, async (transaction) => {
     if ((await transaction.get(reportRef)).exists()) return;
     transaction.set(reportRef, { ...common, type, reportType: type,

@@ -1,16 +1,13 @@
 import * as ImagePicker from "expo-image-picker";
-import * as Location from "expo-location";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import { PrimaryButton } from "@/components/buttons/PrimaryButton";
 import { LocalizedText as Text } from "@/components/common/LocalizedText";
 import { LocalizedTextInput as TextInput } from "@/components/common/LocalizedTextInput";
 import { UploadPhotoCard } from "@/components/reports/UploadPhotoCard";
-import {
-  searchRoadsByQuery,
-  type RoadSuggestion,
-} from "@/services/nearestRoad";
+import { ReportLocationPicker } from './ReportLocationPicker';
+import { hasReportPoint, reportLocationInput, type ReportLocation } from '@/services/reportLocations';
 import type { RoadReportInput } from "@/services/reports";
 import { colors, fontFamily, radius, spacing, typography } from "@/theme";
 
@@ -36,48 +33,10 @@ export function RoadReportForm({
   const [status, setStatus] = useState("");
   const [cause, setCause] = useState("");
   const [floodingLevel, setFloodingLevel] = useState("");
-  const [location, setLocation] = useState("");
+  const [location, setLocation] = useState<ReportLocation>({ address: '' });
   const [description, setDescription] = useState("");
   const [photoUri, setPhotoUri] = useState<string | null>(null);
-  const [reportPoint, setReportPoint] = useState<{
-    latitude: number;
-    longitude: number;
-  } | null>(null);
-  const [selectedRoadId, setSelectedRoadId] = useState<string | null>(null);
-
-  const canSubmit = Boolean(
-    status && floodingLevel && cause && location.trim() && description.trim(),
-  );
-
-  const suggestions: RoadSuggestion[] = useMemo(() => {
-    if (selectedRoadId) return [];
-    return searchRoadsByQuery(location);
-  }, [location, selectedRoadId]);
-
-  const onLocationChange = (value: string) => {
-    setLocation(value);
-    setSelectedRoadId(null);
-  };
-
-  const pickSuggestion = (suggestion: RoadSuggestion) => {
-    setLocation(suggestion.name);
-    setSelectedRoadId(suggestion.id);
-  };
-
-  const captureLocation = async () => {
-    const permission = await Location.requestForegroundPermissionsAsync();
-    if (permission.status !== "granted") return null;
-
-    const current = await Location.getCurrentPositionAsync({
-      accuracy: Location.Accuracy.Balanced,
-    });
-    const point = {
-      latitude: current.coords.latitude,
-      longitude: current.coords.longitude,
-    };
-    setReportPoint(point);
-    return point;
-  };
+  const canSubmit = Boolean(status && floodingLevel && cause && hasReportPoint(location) && description.trim());
 
   const pickPhoto = async () => {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -92,18 +51,15 @@ export function RoadReportForm({
     if (!result.canceled) setPhotoUri(result.assets[0]?.uri ?? null);
   };
 
-  const submit = async () => {
-    const point = reportPoint ?? (await captureLocation());
+  const submit = () => {
+    if (!hasReportPoint(location) || submitting) return;
     onSubmit({
       roadStatus: status,
       floodingLevel,
       cause,
-      location: location.trim(),
+      ...reportLocationInput(location),
       description: description.trim(),
-      latitude: point?.latitude,
-      longitude: point?.longitude,
       photoUri,
-      selectedRoadId: selectedRoadId ?? undefined,
     } as RoadReportInput);
   };
 
@@ -135,33 +91,7 @@ export function RoadReportForm({
         value={cause}
         onChange={setCause}
       />
-      <View>
-        <Text style={styles.label}>Location</Text>
-        <TextInput
-          placeholder="i-type ang barangay (hal. Wawa) o pangalan ng kalsada"
-          placeholderTextColor={colors.text.disabled}
-          value={location}
-          onChangeText={onLocationChange}
-          style={styles.input}
-        />
-        {selectedRoadId ? (
-          <Text style={styles.confirmedTag}>
-            ✓ Napili: eksaktong kalsada na ito
-          </Text>
-        ) : suggestions.length > 0 ? (
-          <View style={styles.suggestionsBox}>
-            {suggestions.map((item) => (
-              <Pressable
-                key={item.id}
-                style={styles.suggestionItem}
-                onPress={() => pickSuggestion(item)}
-              >
-                <Text style={styles.suggestionText}>{item.name}</Text>
-              </Pressable>
-            ))}
-          </View>
-        ) : null}
-      </View>
+      <ReportLocationPicker value={location} onChange={setLocation} />
       <Field
         label="Description"
         placeholder="Describe what you see..."

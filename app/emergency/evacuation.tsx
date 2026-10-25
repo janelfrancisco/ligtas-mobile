@@ -8,7 +8,9 @@ import { BalagtasStreetMap } from '@/components/map/BalagtasStreetMap';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { MapBottomSheet } from '@/components/map/MapBottomSheet';
 import { MapLegend } from '@/components/map/MapLegend';
-import { watchEvacuationCenters } from '@/services/mapData';
+import { getBalagtasRoadSegmentsPolygon } from '@/services/balagtasBoundary';
+import type { Road } from '@/components/map/RoadCard';
+import { watchEvacuationCenters, watchRoads } from '@/services/mapData';
 import { colors, fontFamily, radius, shadows, spacing, typography } from '@/theme';
 import type { EvacuationCenter } from '@/components/map/EvacuationCenterCard';
 
@@ -32,6 +34,8 @@ function distanceMeters(a: LatLng, b: LatLng) {
 }
 
 export default function EvacuationScreen() {
+  const [roads, setRoads] = useState<Road[]>([]);
+  useEffect(() => watchRoads(setRoads), []);
   const [centers, setCenters] = useState<EvacuationCenter[]>([]);
   const [selected, setSelected] = useState<EvacuationCenter | null>(null);
   const [currentLocation, setCurrentLocation] = useState<LatLng | null>(null);
@@ -66,7 +70,7 @@ export default function EvacuationScreen() {
     return coordinate ? [{ center, coordinate }] : [];
   }), [centers]);
 
-  const mapData = useMemo(() => ({centers, roads: [], currentLocation, tab:'evacuation-centers'}), [centers,currentLocation]);
+  const mapData = useMemo(() => ({centers, roads: roads.map(road => ({ ...road, segments: road.path ? getBalagtasRoadSegmentsPolygon(road.path) : [] })), currentLocation, tab:'evacuation-centers'}), [centers,roads,currentLocation]);
   const nearestCenter = useMemo(() => {
     if (!centerMarkers.length) return null;
     if (!currentLocation) return centerMarkers[0].center;

@@ -5,6 +5,7 @@ import { colors, fontFamily, radius, shadows, spacing, typography } from '@/them
 import { evacuationCenterColor, roadStatusColors } from './mapStatusColors';
 
 const legendItems = [
+  { label: 'Reported flooding', color: roadStatusColors.FLOODED },
   { label: 'Passable', color: roadStatusColors.PASSABLE },
   { label: 'Limited', color: roadStatusColors.LIMITED },
   { label: 'Not Passable', color: roadStatusColors['NOT PASSABLE'] },

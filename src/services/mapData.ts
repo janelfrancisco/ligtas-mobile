@@ -1,7 +1,8 @@
+import { approvedRoadIssue } from './approvedRoadIssues';
 import { collection, onSnapshot, query, where, type Unsubscribe } from 'firebase/firestore';
 
 import type { EvacuationCenter, EvacuationCenterStatus } from '@/components/map/EvacuationCenterCard';
-import type { Road, RoadStatus } from '@/components/map/RoadCard';
+import type { Road } from '@/components/map/RoadCard';
 import { resolveBalagtasCoordinate } from '@/services/balagtasLocations';
 import { db } from '@/services/firebase';
 import { timestampText } from '@/services/firestoreMappers';
@@ -27,19 +28,6 @@ function centerStatus(data: any): EvacuationCenterStatus {
   return 'OPEN';
 }
 
-function roadStatus(data: any): RoadStatus {
-  const raw = String(data.status ?? data.roadStatus ?? data.condition ?? '').trim().toUpperCase();
-  if (raw.includes('NOT') || raw.includes('CLOSED')) return 'NOT PASSABLE';
-  if (raw.includes('LIMIT')) return 'LIMITED';
-  if (raw.includes('FLOOD')) return 'LIMITED';
-  return 'PASSABLE';
-}
-
-function shouldShowRoadCondition(data: any) {
-  const verification = String(data.verification ?? data.reportStatus ?? '').trim().toLowerCase();
-  return verification === 'verified';
-}
-
 function coordinate(data: any, key: 'latitude' | 'longitude') {
   const value = data[key] ?? data.locationPoint?.[key] ?? data.coordinates?.[key];
   const numeric = Number(value);
@@ -63,28 +51,6 @@ function resolvedCoordinates(data: any) {
     data.barangay,
     data.barangayName,
   );
-}
-
-function coordinatePath(data: any) {
-  const rawPath = Array.isArray(data.path)
-    ? data.path
-    : Array.isArray(data.points)
-      ? data.points
-      : Array.isArray(data.route)
-        ? data.route
-        : Array.isArray(data.coordinates)
-          ? data.coordinates
-          : [];
-
-  const path = rawPath
-    .map((point: any) => {
-      const latitude = Number(point?.latitude ?? point?.lat);
-      const longitude = Number(point?.longitude ?? point?.lng ?? point?.lon);
-      return Number.isFinite(latitude) && Number.isFinite(longitude) ? { latitude, longitude } : null;
-    })
-    .filter(Boolean);
-
-  return path.length > 1 ? path : undefined;
 }
 
 export function watchEvacuationCenters(onChange: (centers: EvacuationCenter[]) => void, onError?: () => void): Unsubscribe {
@@ -114,30 +80,24 @@ export function watchEvacuationCenters(onChange: (centers: EvacuationCenter[]) =
 }
 
 export function watchRoads(onChange: (roads: Road[]) => void, onError?: () => void): Unsubscribe {
-  return onSnapshot(
-    query(collection(db, 'roadConditions'), where('verification', '==', 'Verified')),
-    (snapshot) => onChange(snapshot.docs
-      .filter((item) => shouldShowRoadCondition(item.data()))
-      .map((item) => {
-        const data = item.data();
-        const status = roadStatus(data);
-        const mapPoint = resolvedCoordinates(data);
-
-        return {
-          id: item.id,
-          name: String(data.name ?? data.roadName ?? data.location ?? 'Road update'),
-          description: String(data.description ?? data.details ?? data.condition ?? status),
-          status,
-          reason: data.reason ? String(data.reason) : undefined,
-          lastUpdated: timestampText(data.updatedAt ?? data.createdAt, 'Recently'),
-          location: String(data.location ?? data.address ?? data.roadName ?? 'No location provided.'),
-          latitude: mapPoint?.latitude,
-          longitude: mapPoint?.longitude,
-          path: coordinatePath(data),
-        };
-      })),
-    () => onError?.(),
-  );
+  let reports = new Map<string, Road>(); let mirrors = new Map<string, Road>();
+  const canonicalIds = new Set<string>();
+  const publish = () => onChange([...mirrors.values()].filter(road => !canonicalIds.has(road.id)).concat([...reports.values()]));
+  const read = (data: any, id: string) => approvedRoadIssue(id, data, timestampText(data.updatedAt ?? data.createdAt, 'Recently'));
+  const reportUnsubscribe = onSnapshot(query(collection(db, 'reports'), where('verification', '==', 'Verified')), snapshot => {
+    reports = new Map();
+    for (const change of snapshot.docChanges()) canonicalIds.add(String(change.doc.data().roadConditionId ?? change.doc.id));
+    for (const item of snapshot.docs) {
+      const data = item.data(); const id = String(data.roadConditionId ?? item.id); canonicalIds.add(id);
+      const road = read(data, id); if (road) reports.set(id, road);
+    }
+    publish();
+  }, () => { reports.clear(); publish(); onError?.(); });
+  const mirrorUnsubscribe = onSnapshot(query(collection(db, 'roadConditions'), where('verification', '==', 'Verified')), snapshot => {
+    mirrors = new Map(); for (const item of snapshot.docs) { const road = read(item.data(), item.id); if (road) mirrors.set(item.id, road); }
+    publish();
+  }, () => { mirrors.clear(); publish(); onError?.(); });
+  return () => { reportUnsubscribe(); mirrorUnsubscribe(); };
 }
 
 export function watchMapReports(onChange: (reports: MapReport[]) => void, onError?: () => void): Unsubscribe {

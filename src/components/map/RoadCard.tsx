@@ -20,6 +20,7 @@ export type Road = {
 type RoadCardProps = Road & { onPress?: (road: Road) => void };
 
 const statusColors: Record<RoadStatus, { background: string; text: string }> = {
+  FLOODED: { background: '#E0F2FE', text: '#0284c7' },
   PASSABLE: { background: '#EAF9EF', text: roadStatusColors.PASSABLE },
   LIMITED: { background: '#FFF4E5', text: roadStatusColors.LIMITED },
   'NOT PASSABLE': { background: '#FDEEEE', text: roadStatusColors['NOT PASSABLE'] },

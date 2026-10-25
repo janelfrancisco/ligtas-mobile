@@ -40,7 +40,8 @@ export default function MapTabScreen() {
   const [selectedCenter, setSelectedCenter] = useState<EvacuationCenter | null>(
     null,
   );
-  const [selectedRoad, setSelectedRoad] = useState<Road | null>(null);
+  const [selectedRoadId, setSelectedRoadId] = useState<string | null>(null);
+  const selectedRoad = roads.find(road => road.id === selectedRoadId) ?? null;
 
   useEffect(() => {
     const unsubscribeCenters = watchEvacuationCenters(setEvacuationCenters);
@@ -86,20 +87,22 @@ export default function MapTabScreen() {
 
   const mapData = useMemo(() => ({
     centers: evacuationCenters,
-    roads: roads.map(road => ({id:road.id,name:road.name,status:road.status,segments:roadSegments(road)})),
+    roads: roads.map(road => ({id:road.id,name:road.name,status:road.status,description:road.description,latitude:road.latitude,longitude:road.longitude,segments:roadSegments(road)})),
     currentLocation, tab:selectedTab,
   }), [evacuationCenters,roads,currentLocation,selectedTab]);
 
   const clearSelection = () => {
     setSelectedCenter(null);
-    setSelectedRoad(null);
+    setSelectedRoadId(null);
   };
-  const showCenterDetails = (id: string) =>
-    setSelectedCenter(
-      evacuationCenters.find((center) => center.id === id) ?? null,
-    );
-  const showRoadDetails = (id: string) =>
-    setSelectedRoad(roads.find((road) => road.id === id) ?? null);
+  const showCenterDetails = (id: string) => {
+    setSelectedRoadId(null);
+    setSelectedCenter(evacuationCenters.find(center => center.id === id) ?? null);
+  };
+  const showRoadDetails = (id: string) => {
+    setSelectedCenter(null);
+    setSelectedRoadId(id);
+  };
   const visibleItems =
     selectedTab === "evacuation-centers"
       ? evacuationCenters.map((center) => (
@@ -110,7 +113,7 @@ export default function MapTabScreen() {
           />
         ))
       : roads.map((road) => (
-          <RoadCard key={road.id} {...road} onPress={setSelectedRoad} />
+          <RoadCard key={road.id} {...road} onPress={road => showRoadDetails(road.id)} />
         ));
   const emptyText =
     selectedTab === "evacuation-centers"
