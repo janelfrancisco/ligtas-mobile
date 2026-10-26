@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { before, after, beforeEach, test } from 'node:test';
 import { strict as assert } from 'node:assert';
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
-import { doc, collection, collectionGroup, query, where, or, getDoc, getDocs, setDoc, updateDoc, deleteDoc, writeBatch } from 'firebase/firestore';
+import { doc, collection, collectionGroup, query, where, or, getDoc, getDocs, setDoc, updateDoc, deleteDoc, writeBatch, serverTimestamp } from 'firebase/firestore';
 
 let env;
 const db = (uid) => env.authenticatedContext(uid, { email: `${uid}@example.org` }).firestore();
@@ -57,6 +57,37 @@ function roadPair(store, id, uid = 'resident') {
   batch.set(doc(store, `roadConditions/${id}`), mirror);
   return { batch, source, mirror };
 }
+
+test('resolution requires an authorized, paired transition and preserves verification timestamps', async () => {
+  const createdAt=new Date('2026-10-01T00:00:00Z'),verifiedAt=new Date('2026-10-01T01:00:00Z');
+  await env.withSecurityRulesDisabled(async context=>{
+    const store=context.firestore();
+    const source={...report('resident'),type:'road',roadConditionId:'resolve-pair',roadStatus:'LIMITED',status:'Verified',verification:'Verified',createdAt,verifiedAt,reviewedAt:verifiedAt};
+    await setDoc(doc(store,'reports/resolve-pair'),source);
+    await setDoc(doc(store,'roadConditions/resolve-pair'),{...source,status:'LIMITED',reportStatus:'Verified',source:'resident_report'});
+  });
+  const official=db('official');
+  const resolve=(store,extra={})=>{
+    const batch=writeBatch(store);
+    const values={verification:'Resolved',reviewedBy:'official',resolvedAt:serverTimestamp(),...extra};
+    batch.update(doc(store,'reports/resolve-pair'),{...values,status:'Resolved'});
+    batch.update(doc(store,'roadConditions/resolve-pair'),{...values,reportStatus:'Resolved'});
+    return batch.commit();
+  };
+  await assertFails(resolve(db('resident')));
+  await assertFails(resolve(db('outsider'),{reviewedBy:'outsider'}));
+  await assertFails(resolve(official,{resolvedAt:createdAt}));
+  await assertFails(resolve(official,{verifiedAt:serverTimestamp()}));
+  await assertSucceeds(resolve(official));
+  const saved=(await getDoc(doc(official,'reports/resolve-pair'))).data();
+  assert.equal(saved.verifiedAt.toMillis(),verifiedAt.getTime());
+  assert.ok(saved.resolvedAt.toMillis()>verifiedAt.getTime());
+  const pending=writeBatch(official);
+  pending.update(doc(official,'reports/resolve-pair'),{status:'Pending',verification:'Pending',reviewedBy:'official',resolvedAt:null});
+  pending.update(doc(official,'roadConditions/resolve-pair'),{reportStatus:'Pending',verification:'Pending',reviewedBy:'official',resolvedAt:null});
+  await assertSucceeds(pending.commit());
+  await assertFails(resolve(official));
+});
 
 test('road submission and review keep the report and its mirror consistent', async () => {
   const resident = db('resident');
