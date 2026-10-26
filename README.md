@@ -2,6 +2,36 @@
 
 This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
 
+## Resolution timestamp update — 26 October 2026
+
+The report review service now preserves earlier verification/review timestamps
+when transitioning to Resolved and records a separate `resolvedAt` timestamp.
+Repeated decisions do not reset response times. Pending or rejected reports must
+be verified before resolution. Returning to Pending clears obsolete timing
+values. Existing incomplete history is not assigned invented dates. There are
+no changes to mobile screens or native dependencies.
+
+The paired website adds **Mark Resolved** in Reports Management. Web resolution
+uses the authenticated backend and works with the website/backend update.
+For direct mobile Firestore resolution writes, apply the mobile source update
+and deploy the included rules to the same project with an authorized account:
+
+```powershell
+cd F:\Ligtas\ligtas-mobile
+npx firebase deploy --only firestore:rules --project ligtas-d7a4c
+```
+
+Rules continue to enforce the official's barangay scope and atomic road-report
+mirrors. Resolution must use the server request timestamp and cannot overwrite
+previous verification/review timestamps. Ordinary legacy verification/rejection
+writes without a resolution field remain compatible. This task tested the rules
+locally and did not deploy them to your live project.
+
+Validation: 59 service tests, TypeScript checking and 15 Firestore emulator tests
+pass. Emulator checks used `demo-ligtas-tests` and Java 21. Service tests were run
+as `node --import tsx --test tests/*.test.ts` in this environment to avoid a local
+CLI IPC restriction; the normal npm test command is unchanged.
+
 ## Get started
 
 1. Install dependencies

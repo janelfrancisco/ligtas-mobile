@@ -1,4 +1,5 @@
 import { incidentRoadPath } from './approvedRoadIssues';
+import { buildReportReview } from './reportReview';
 import { reportBarangayLabel } from '@/services/reportPresentation';
 import { reportPhotoFile } from '@/services/reportPhotoFile';
 import {
@@ -377,9 +378,8 @@ export async function updateReportStatus(id: string, status: 'Pending' | 'Verifi
     if (official.role !== 'LGU_ADMIN' && (!official.barangayId || report.barangayId !== official.barangayId)) throw new Error('This report belongs to another barangay.');
     const roadRef = report.roadConditionId ? doc(db, 'roadConditions', report.roadConditionId) : null;
     const road = roadRef ? await transaction.get(roadRef) : null;
-    const values = { status, verification: status, reviewedBy: official.id, reviewedByName: official.name,
-      reviewedAt: serverTimestamp(), verifiedAt: status === 'Verified' ? serverTimestamp() : null,
-      verifiedBy: status === 'Verified' ? official.id : null, verifiedByName: status === 'Verified' ? official.name : null, updatedAt: serverTimestamp() };
+    const values = buildReportReview(report, status, official, serverTimestamp());
+    if (!values) return;
     transaction.update(reportRef, values);
     if (roadRef && road?.exists()) {
       const { status: _status, ...review } = values;
