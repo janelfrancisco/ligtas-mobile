@@ -15,6 +15,7 @@ export type Road = {
   location: string;
   latitude?: number;
   longitude?: number;
+  affectedEnd?: { latitude: number; longitude: number };
   path?: { latitude: number; longitude: number }[];
 };
 type RoadCardProps = Road & { onPress?: (road: Road) => void };

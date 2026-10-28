@@ -69,23 +69,24 @@ test('resolution requires an authorized, paired transition and preserves verific
   const official=db('official');
   const resolve=(store,extra={})=>{
     const batch=writeBatch(store);
-    const values={verification:'Resolved',reviewedBy:'official',resolvedAt:serverTimestamp(),...extra};
+    const values={verification:'Resolved',resolvedBy:'admin',resolvedByName:'LGU Admin',resolvedAt:serverTimestamp(),updatedAt:serverTimestamp(),...extra};
     batch.update(doc(store,'reports/resolve-pair'),{...values,status:'Resolved'});
     batch.update(doc(store,'roadConditions/resolve-pair'),{...values,reportStatus:'Resolved'});
     return batch.commit();
   };
   await assertFails(resolve(db('resident')));
   await assertFails(resolve(db('outsider'),{reviewedBy:'outsider'}));
-  await assertFails(resolve(official,{resolvedAt:createdAt}));
-  await assertFails(resolve(official,{verifiedAt:serverTimestamp()}));
-  await assertSucceeds(resolve(official));
+  await assertFails(resolve(official));
+  await assertFails(resolve(db('admin'),{resolvedAt:createdAt}));
+  await assertFails(resolve(db('admin'),{verifiedAt:serverTimestamp()}));
+  await assertSucceeds(resolve(db('admin')));
   const saved=(await getDoc(doc(official,'reports/resolve-pair'))).data();
   assert.equal(saved.verifiedAt.toMillis(),verifiedAt.getTime());
   assert.ok(saved.resolvedAt.toMillis()>verifiedAt.getTime());
   const pending=writeBatch(official);
   pending.update(doc(official,'reports/resolve-pair'),{status:'Pending',verification:'Pending',reviewedBy:'official',resolvedAt:null});
   pending.update(doc(official,'roadConditions/resolve-pair'),{reportStatus:'Pending',verification:'Pending',reviewedBy:'official',resolvedAt:null});
-  await assertSucceeds(pending.commit());
+  await assertFails(pending.commit());
   await assertFails(resolve(official));
 });
 
@@ -96,6 +97,11 @@ test('road submission and review keep the report and its mirror consistent', asy
   await assertFails(setDoc(doc(resident, 'reports/orphan'), { ...source, roadConditionId: 'orphan' }));
   await assertFails(setDoc(doc(resident, 'roadConditions/orphan'), { ...mirror, roadConditionId: 'orphan' }));
   const official = db('official');
+  const adminStore = db('admin');
+  const forbiddenAdminReview = writeBatch(adminStore);
+  forbiddenAdminReview.update(doc(adminStore, 'reports/paired'), { verification: 'Verified', status: 'Verified', reviewedBy: 'admin' });
+  forbiddenAdminReview.update(doc(adminStore, 'roadConditions/paired'), { verification: 'Verified', reportStatus: 'Verified', reviewedBy: 'admin' });
+  await assertFails(forbiddenAdminReview.commit());
   const review = (status) => {
     const next = writeBatch(official);
     next.update(doc(official, 'reports/paired'), { verification: status, status, reviewedBy: 'official' });
@@ -128,6 +134,8 @@ test('reports stay private until verified and reviews are assigned-area only', a
   await assertSucceeds(getDocs(query(collection(db('official'), 'reports'), where('barangayId', '==', 'borol_1st'))));
   await assertFails(getDocs(collection(db('official'), 'reports')));
   const review = { status: 'Verified', verification: 'Verified', reviewedBy: 'official', verifiedBy: 'official' };
+  await assertSucceeds(getDoc(doc(db('admin'), 'reports/pending')));
+  await assertFails(updateDoc(doc(db('admin'), 'reports/pending'), { ...review, reviewedBy: 'admin', verifiedBy: 'admin' }));
   await assertFails(updateDoc(doc(resident, 'reports/pending'), { ...review, reviewedBy: 'resident' }));
   await assertFails(updateDoc(doc(db('outsider'), 'reports/pending'), { ...review, reviewedBy: 'outsider' }));
   await assertSucceeds(updateDoc(doc(db('official'), 'reports/pending'), review));

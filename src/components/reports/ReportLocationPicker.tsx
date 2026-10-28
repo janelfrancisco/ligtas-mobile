@@ -1,3 +1,4 @@
+import { snapReportPoint } from '@/services/approvedRoadIssues';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Keyboard, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import * as Location from 'expo-location';
@@ -7,6 +8,7 @@ import { ReportLocationMap } from './ReportLocationMap';
 import { hasReportPoint, localLocationSuggestions, mergeLocationSuggestions, pinnedLocation, reverseReportLocation, searchReportLocations, type LocationSuggestion, type Point, type ReportLocation } from '@/services/reportLocations';
 import { colors, fontFamily, radius } from '@/theme';
 export function ReportLocationPicker({ value, onChange }: { value: ReportLocation; onChange: (value: ReportLocation) => void }) {
+ const [endpoint, setEndpoint] = useState<'A' | 'B'>('A');
  const [open, setOpen] = useState(false); const [notice, setNotice] = useState(''); const [locating, setLocating] = useState(false);
  const [remote, setRemote] = useState<{ query: string; items: LocationSuggestion[]; loading: boolean; error: boolean } | null>(null);
  const revision = useRef(0); const lookup = useRef<AbortController | null>(null);
@@ -25,16 +27,20 @@ export function ReportLocationPicker({ value, onChange }: { value: ReportLocatio
  const local = useMemo(() => localLocationSuggestions(value.address), [value.address]);
  const results = useMemo(() => mergeLocationSuggestions(local, remote?.query === value.address ? remote.items : []), [local, remote, value.address]);
  const select = (item: LocationSuggestion) => {
+  if (endpoint === 'B' && hasReportPoint(value)) { invalidate(); setOpen(false); Keyboard.dismiss(); onChange({ ...value, endPoint: { latitude: item.latitude, longitude: item.longitude } }); return; }
   invalidate(); setLocating(false); setNotice(''); setOpen(false); Keyboard.dismiss();
-  onChange({ address: item.address, latitude: item.latitude, longitude: item.longitude, selectedRoadId: item.selectedRoadId });
+  onChange({ endPoint: value.endPoint, address: item.address, latitude: item.latitude, longitude: item.longitude, selectedRoadId: item.selectedRoadId });
  };
- const onPoint = useCallback((point: Point) => {
+ const onPoint = useCallback((requested: Point, pin: 'A' | 'B' = endpoint) => {
+  const snapped = snapReportPoint(requested, pin === 'B' ? value.selectedRoadId : undefined);
+  const point = snapped?.point ?? requested;
+  if (pin === 'B' && hasReportPoint(value)) { invalidate(); setLocating(false); setOpen(false); Keyboard.dismiss(); setNotice(snapped ? 'B snapped to the mapped road. Only the stretch between A and B is highlighted.' : 'No mapped road within 40 m. Move B closer to the same road; the preview currently shows a direct extent.'); onChange({ ...value, endPoint: point }); return; }
   invalidate(); setLocating(false); const current = revision.current; const controller = new AbortController(); lookup.current = controller;
-  Keyboard.dismiss(); setOpen(false); setNotice('Finding the address for this pin…'); onChange(pinnedLocation(point));
+  Keyboard.dismiss(); setOpen(false); setNotice('Finding the address for this pin…'); onChange({ ...pinnedLocation(point), endPoint: value.endPoint, selectedRoadId: snapped?.roadId });
   reverseReportLocation(point, controller.signal).then(next => {
-   if (revision.current !== current) return; onChange(next); setNotice(next.address.startsWith('Near ') ? 'Address describes the nearest mapped place; your pin stays at the selected point.' : 'No street address is available here. The exact pin coordinates will be saved.');
+   if (revision.current !== current) return; onChange({ ...next, endPoint: value.endPoint, selectedRoadId: snapped?.roadId }); setNotice(snapped ? 'A snapped to ' + snapped.name + '. Choose B along this road.' : next.address.startsWith('Near ') ? 'Address describes the nearest mapped place; your pin stays at the selected point.' : 'No street address is available here. The exact pin coordinates will be saved.');
   }).catch(() => { if (revision.current === current) setNotice('Address lookup unavailable. The selected pin coordinates will still be saved.'); });
- }, [invalidate, onChange]);
+ }, [invalidate, onChange, endpoint, value]);
  const locate = async () => {
   invalidate(); const current = revision.current; setLocating(true); setNotice('');
   try {
@@ -54,7 +60,7 @@ export function ReportLocationPicker({ value, onChange }: { value: ReportLocatio
   <Text style={styles.label}>Location</Text>
   <TextInput accessibilityLabel="Report location search" placeholder="Search a road, street or landmark in Balagtas" value={value.address} style={styles.input}
    onFocus={() => { if (!hasReportPoint(value)) setOpen(true); }}
-   onChangeText={address => { invalidate(); setLocating(false); setNotice(''); setOpen(true); onChange({ address }); }} />
+   onChangeText={address => { setEndpoint('A'); invalidate(); setLocating(false); setNotice(''); setOpen(true); onChange({ address }); }} />
   {open ? <View style={styles.box}>
    <View style={styles.listHeader}><Text style={styles.help}>Balagtas locations</Text><Pressable accessibilityRole="button" onPress={() => setOpen(false)} style={styles.smallButton}><Text style={styles.link}>Close</Text></Pressable></View>
    <ScrollView style={styles.list} nestedScrollEnabled keyboardShouldPersistTaps="always" showsVerticalScrollIndicator>
@@ -65,10 +71,11 @@ export function ReportLocationPicker({ value, onChange }: { value: ReportLocatio
    {remote?.query === value.address && remote.error ? <Text style={styles.message}>Online search unavailable. Saved roads and manual pins still work.</Text> : null}
   </View> : null}
   <View style={styles.actions}><Pressable accessibilityRole="button" disabled={locating} onPress={locate} style={styles.smallButton}><Text style={styles.link}>{locating ? 'Finding your location…' : 'Use my location'}</Text></Pressable>
-   {value.address ? <Pressable accessibilityRole="button" onPress={() => { invalidate(); setNotice(''); setLocating(false); onChange({ address: '' }); setOpen(true); }} style={styles.smallButton}><Text style={styles.link}>Clear</Text></Pressable> : null}</View>
-  <View style={styles.map}><ReportLocationMap value={value} onPoint={onPoint} onError={setNotice} /></View>
-  <Text style={styles.help}>Tap the map or drag the pin to the exact incident. Roads and area results are reference points.</Text>
-  {hasReportPoint(value) ? <Text style={styles.coordinate}>Selected pin: {value.latitude.toFixed(6)}, {value.longitude.toFixed(6)}</Text> : <Text style={styles.help}>Select a suggestion or place a pin before submitting.</Text>}
+   {value.address ? <Pressable accessibilityRole="button" onPress={() => { invalidate(); setEndpoint('A'); setNotice(''); setLocating(false); onChange({ address: '' }); setOpen(true); }} style={styles.smallButton}><Text style={styles.link}>Clear</Text></Pressable> : null}</View>
+  <View style={styles.actions}>{(['A', 'B'] as const).map(pin => <Pressable key={pin} accessibilityRole="button" accessibilityState={{ selected: endpoint === pin }} disabled={pin === 'B' && !hasReportPoint(value)} onPress={() => { invalidate(); setEndpoint(pin); }} style={styles.smallButton}><Text style={styles.link}>{endpoint === pin ? '* ' : ''}{pin === 'A' ? 'A - Start' : 'B - End'}</Text></Pressable>)}{value.endPoint ? <Pressable accessibilityRole="button" onPress={() => { invalidate(); setEndpoint('A'); onChange({ ...value, endPoint: undefined }); }}><Text style={styles.link}>Remove B</Text></Pressable> : null}</View>
+  <View style={styles.map}><ReportLocationMap value={value} endpoint={endpoint} onPoint={onPoint} onEndpoint={(point, pin) => { setEndpoint(pin); onPoint(point, pin); }} onError={setNotice} /></View>
+  <Text style={styles.help}>Select A, then B to mark the affected stretch. Tap the map or drag either pin. The connecting line shows the reported extent, not a navigation route.</Text>
+  {hasReportPoint(value) ? <Text style={styles.coordinate}>A: {value.latitude.toFixed(6)}, {value.longitude.toFixed(6)}{value.endPoint ? ` · B: ${value.endPoint.latitude.toFixed(6)}, ${value.endPoint.longitude.toFixed(6)}` : ''}</Text> : <Text style={styles.help}>Select a suggestion or place a pin before submitting.</Text>}
   {notice ? <Text accessibilityLiveRegion="polite" style={styles.help}>{notice}</Text> : null}
   <Text style={styles.credit}>Place search: © OpenStreetMap contributors · Photon</Text>
  </View>;

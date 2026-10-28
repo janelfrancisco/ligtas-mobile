@@ -87,7 +87,7 @@ export default function MapTabScreen() {
 
   const mapData = useMemo(() => ({
     centers: evacuationCenters,
-    roads: roads.map(road => ({id:road.id,name:road.name,status:road.status,description:road.description,latitude:road.latitude,longitude:road.longitude,segments:roadSegments(road)})),
+    roads: roads.map(road => ({id:road.id,name:road.name,status:road.status,description:road.description,affectedEnd:road.affectedEnd,latitude:road.latitude,longitude:road.longitude,segments:roadSegments(road)})),
     currentLocation, tab:selectedTab,
   }), [evacuationCenters,roads,currentLocation,selectedTab]);
 

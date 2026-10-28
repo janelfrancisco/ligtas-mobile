@@ -51,7 +51,7 @@ test('forward search restricts the provider to Balagtas and caches repeated quer
 });
 test('picker follows selected coordinates, accepts drag/tap and rejects outside points', () => {
  const handlers: Record<string,Function> = {}; const messages: any[]=[]; let saved: number[]=[]; let framed: number[]=[];
- const marker: any = { addTo:()=>marker,on:(name:string,fn:Function)=>{handlers[name]=fn;return marker;},setLatLng:(p:number[])=>{saved=p;return marker;},getLatLng:()=>({lat:14.6,lng:120.98}) };
+ const marker: any = { bindTooltip:()=>marker, addTo:()=>marker,on:(name:string,fn:Function)=>{handlers[name]=fn;return marker;},setLatLng:(p:number[])=>{saved=p;return marker;},getLatLng:()=>({lat:14.6,lng:120.98}) };
  const window: any = { parent:{},addEventListener:()=>undefined };
  vm.runInNewContext(reportPickerScript,{window,boundary:BALAGTAS_BOUNDARY.map(p=>[p.latitude,p.longitude]),valid:(p:any)=>Number.isFinite(p?.latitude)&&Number.isFinite(p?.longitude),pair:(p:any)=>[p.latitude,p.longitude],map:{on:(name:string,fn:Function)=>{handlers[name]=fn;},setView:(p:number[])=>{framed=p;},removeLayer:()=>undefined},L:{marker:()=>marker,divIcon:()=>({})},send:(message:any)=>messages.push(message)});
  window.setReportPoint(point); assert.equal(framed[0],point.latitude);
@@ -82,4 +82,28 @@ test('offline pin lookup describes a nearby saved street without moving the inci
  const original=global.fetch; global.fetch=async()=>{throw new Error('offline');};
  try { const result=await reverseReportLocation(suggestion); assert.ok(result.address.includes('Bantayan')); assert.equal(result.longitude,suggestion.longitude); }
  finally {global.fetch=original;}
+});
+
+test('two pins save exact endpoints and reject invalid or identical endpoints', () => {
+ const end={latitude:point.latitude+0.001,longitude:point.longitude};
+ const result=reportLocationInput({address:'Affected flood stretch',...point,endPoint:end});
+ assert.deepEqual(result.affectedStart,point);assert.deepEqual(result.affectedEnd,end);
+ assert.deepEqual(result.path?.[0],point);assert.deepEqual(result.path?.at(-1),end);
+ assert.throws(()=>reportLocationInput({address:'Flood',...point,endPoint:point}),/distinct/);
+ assert.throws(()=>reportLocationInput({address:'Flood',...point,endPoint:{latitude:14.6,longitude:120.98}}),/distinct/);
+});
+
+test('two-pin bridge keeps A/B distinct, draws extent and restores an outside drag', () => {
+ const messages:any[]=[];const markers:any[]=[];let click:Function=()=>{};let line:any;
+ const end={latitude:point.latitude+0.001,longitude:point.longitude};
+ const window:any={parent:{},addEventListener:()=>{}};
+ const L:any={divIcon:()=>({}),latLngBounds:(p:any)=>p,polyline:(p:any)=>{line=p;return {addTo:()=>({})};},marker:(p:any)=>{
+  const handlers:any={};const marker:any={position:p,addTo:()=>marker,bindTooltip:()=>marker,on:(name:string,fn:Function)=>{handlers[name]=fn;return marker;},setLatLng:(next:any)=>{marker.position=next;return marker;},getLatLng:()=>({lat:marker.position[0],lng:marker.position[1]}),handlers};markers.push(marker);return marker;
+ }};
+ vm.runInNewContext(reportPickerScript,{window,L,boundary:BALAGTAS_BOUNDARY.map(p=>[p.latitude,p.longitude]),valid:(p:any)=>Number.isFinite(p?.latitude)&&Number.isFinite(p?.longitude),pair:(p:any)=>[p.latitude,p.longitude],map:{on:(_:any,fn:Function)=>{click=fn;},setView:()=>{},fitBounds:()=>{},removeLayer:()=>{}},send:(m:any)=>messages.push(m)});
+ window.setReportPoint({...point,endPoint:end,activeEndpoint:'B'});
+ assert.equal(markers.length,2);assert.equal(line.length,2);
+ click({latlng:{lat:end.latitude+0.0001,lng:end.longitude}});assert.equal(messages.at(-1).endpoint,'B');
+ markers[0].position=[14.6,120.98];markers[0].handlers.dragend();assert.equal(messages.at(-1).type,'location-outside');assert.equal(markers[0].position[0],end.latitude);
+ markers[1].position=[point.latitude+0.0001,point.longitude];markers[1].handlers.dragend();assert.equal(messages.at(-1).endpoint,'A');
 });

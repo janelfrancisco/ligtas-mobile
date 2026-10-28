@@ -62,7 +62,7 @@ export function AlertCard({ id, category, title, description, source, timestamp,
           </View>
           <View style={styles.content}>
             <Text style={[styles.title, { color: appearance.iconColor }]}>{title}</Text>
-            <Text style={styles.description} numberOfLines={3}>{description}</Text>
+            <Text style={styles.description}>{description}</Text>
             <Text style={styles.meta}>{source} {'\u2022'} {timestamp}</Text>
           </View>
         </View>

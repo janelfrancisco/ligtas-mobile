@@ -212,7 +212,7 @@ function ReportPhoto({ uri, large = false }: { uri: string; large?: boolean }) {
   return failedUri === uri ? (
     <Ionicons name="image-outline" size={large ? 34 : 22} color="rgba(255,255,255,0.92)" />
   ) : (
-    <Image source={{ uri }} style={styles.thumbnailImage} resizeMode="cover"
+    <Image source={{ uri }} style={[styles.thumbnailImage, large && { width: '100%', height: 145 }]} resizeMode="contain"
       accessibilityLabel="Report photo" onError={() => setFailedUri(uri)} />
   );
 }
@@ -678,7 +678,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     overflow: "hidden",
   },
-  thumbnailImage: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, width: "100%", height: "100%" },
+  thumbnailImage: { width: 76, height: 108 },
   feedCopy: { flex: 1 },
   barangay: {
     ...typography.styles.caption,

@@ -1,5 +1,10 @@
 export type ReviewStatus = 'Pending' | 'Verified' | 'Rejected' | 'Resolved';
 
+export function assertBarangayReportReviewer(profile: { role: string; barangayId?: string | null }, report?: Record<string, any>) {
+  if (profile.role !== 'BARANGAY_OFFICIAL' || !profile.barangayId) throw new Error('Only the assigned Barangay Official can review resident reports.');
+  if (report && report.barangayId !== profile.barangayId) throw new Error('This report belongs to another barangay.');
+}
+
 // Timestamp injection keeps this logic testable without making Firebase writes.
 export function buildReportReview(report: Record<string, any>, status: ReviewStatus, official: { id: string; name: string }, timestamp: unknown): Record<string, any> | null {
   if (report.status === status && report.verification === status) return null;
