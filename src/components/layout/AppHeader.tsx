@@ -31,7 +31,7 @@ export function AppHeader({
   const insets = useSafeAreaInsets();
   const { unreadCount } = useNotifications();
   const { signOut } = useAuth();
-  const { active: emergencyActive, enterEmergencyMode, exitEmergencyMode } = useEmergencyMode();
+  const { active: emergencyActive, forcedActive, enterEmergencyMode, exitEmergencyMode } = useEmergencyMode();
   const [drawerVisible, setDrawerVisible] = useState(false);
   const navigateTo = (route: '/profile' | '/household' | '/settings' | '/about') => {
     setDrawerVisible(false);
@@ -53,7 +53,7 @@ export function AppHeader({
 
       {showModeToggle ? (
         <View style={styles.modeToggle}>
-          <Pressable accessibilityRole="button" accessibilityState={{ selected: !emergencyActive }} style={[styles.modeButton, !emergencyActive && styles.modeButtonActive]} onPress={() => { exitEmergencyMode(); router.replace('/(tabs)/home'); }}>
+          <Pressable accessibilityRole="button" accessibilityState={{ selected: !emergencyActive, disabled: forcedActive }} disabled={forcedActive} style={[styles.modeButton, !emergencyActive && styles.modeButtonActive, forcedActive && { opacity: 0.45 }]} onPress={() => { exitEmergencyMode(); router.replace('/(tabs)/home'); }}>
             <Text style={[styles.modeText, !emergencyActive && styles.modeTextActive]}>Regular</Text>
           </Pressable>
           <Pressable accessibilityRole="button" accessibilityState={{ selected: emergencyActive }} style={[styles.modeButton, emergencyActive && { backgroundColor: '#FEE2E2' }]} onPress={() => { enterEmergencyMode(); router.replace('/emergency/evacuation' as Href); }}>

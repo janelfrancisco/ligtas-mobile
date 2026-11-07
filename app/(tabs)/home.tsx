@@ -9,7 +9,9 @@ import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { FloatingActionButton } from '@/components/layout/FloatingActionButton';
 import { ScreenContainer } from '@/components/layout/ScreenContainer';
+import { useAuth } from '@/contexts/AuthContext';
 import { watchAlerts } from '@/services/alerts';
+import { readCachedBalagtasWeather, refreshBalagtasWeather, type BalagtasWeather } from '@/services/weather';
 import { colors, fontFamily, typography } from '@/theme';
 
 const quickActions = [
@@ -30,26 +32,51 @@ type HomeAlert = {
 };
 
 export default function HomeTabScreen() {
+  const { user } = useAuth();
   const [alerts, setAlerts] = useState<HomeAlert[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const latestAlert = alerts[0];
+  const [weather, setWeather] = useState<BalagtasWeather | null>(null);
+  const [weatherLoading, setWeatherLoading] = useState(true);
+  const [weatherAttempt, setWeatherAttempt] = useState(0);
 
   useEffect(() => {
+    setLoading(true);
+    setError(false);
+    setAlerts([]);
     return watchAlerts((items) => {
-    setLoading(false);
-    setAlerts(items.slice(0, 3).map((alert) => ({
-      id: alert.id,
-      title: alert.title,
-      description: alert.description,
-      meta: `${alert.source} • ${alert.timestamp}`,
-      accent: alert.category === 'Critical' ? '#F9D9D5' : alert.category === 'Weather' ? '#F7E2CE' : '#DDEFD8',
-      icon: alert.category === 'Critical' ? 'alert-circle-outline' : alert.category === 'Weather' ? 'rainy-outline' : 'megaphone-outline',
-      iconColor: alert.category === 'Critical' ? '#DC2626' : alert.category === 'Weather' ? '#D97706' : '#2E7D32',
-    })));
-  }, () => { setLoading(false); setError(true); });
-  }, [attempt]);
+      setLoading(false);
+      setError(false);
+      setAlerts(items.slice(0, 3).map((alert) => ({
+        id: alert.id,
+        title: alert.title,
+        description: alert.description,
+        meta: `${alert.source} • ${alert.timestamp}`,
+        accent: alert.category === 'Critical' ? '#F9D9D5' : alert.category === 'Weather' ? '#F7E2CE' : '#DDEFD8',
+        icon: alert.category === 'Critical' ? 'alert-circle-outline' : alert.category === 'Weather' ? 'rainy-outline' : 'megaphone-outline',
+        iconColor: alert.category === 'Critical' ? '#DC2626' : alert.category === 'Weather' ? '#D97706' : '#2E7D32',
+      })));
+    }, () => { setLoading(false); setError(true); }, user?.barangayId);
+  }, [attempt, user?.barangayId]);
+
+  useEffect(() => {
+    let active = true;
+    const loadWeather = async (force = false) => {
+      if (force) setWeatherLoading(true);
+      const cached = await readCachedBalagtasWeather();
+      if (active && cached) setWeather(cached);
+      const next = await refreshBalagtasWeather(force);
+      if (active) {
+        setWeather(next);
+        setWeatherLoading(false);
+      }
+    };
+
+    void loadWeather(weatherAttempt > 0);
+    const refreshTimer = setInterval(() => { void loadWeather(true); }, 15 * 60 * 1000);
+    return () => { active = false; clearInterval(refreshTimer); };
+  }, [weatherAttempt]);
 
   return (
     <ScreenContainer
@@ -66,18 +93,36 @@ export default function HomeTabScreen() {
         />
       }
     >
-      <BaseCard style={styles.alertBanner} backgroundColor={colors.primary}>
-        <View style={styles.bannerRow}>
-          <View style={styles.bannerIconCircle}>
-            <Ionicons name="rainy-outline" size={28} color={colors.primary} />
+      <BaseCard style={styles.weatherBanner} backgroundColor={colors.primary}>
+        <View style={styles.weatherHeader}>
+          <View style={styles.weatherIconCircle}>
+            <Ionicons name={(weather?.icon ?? 'cloud-outline') as any} size={30} color={colors.primary} />
           </View>
-
-          <View style={styles.bannerCopy}>
-            <Text style={styles.bannerTitle}>{loading ? 'Checking advisories' : error ? 'Alerts unavailable' : latestAlert?.title ?? 'No Active Alert'}</Text>
-            <Text style={styles.bannerSubtitle}>{error ? 'Check your connection to view current advisories.' : latestAlert?.description ?? 'Latest advisories will appear here.'}</Text>
-            <Text style={styles.bannerMeta}>{loading ? 'Connecting…' : error ? 'Connection interrupted' : latestAlert?.meta ?? 'Stay prepared and check back for updates'}</Text>
+          <View style={styles.weatherCopy}>
+            <Text style={styles.weatherPlace}>Balagtas, Bulacan</Text>
+            <Text style={styles.weatherCondition}>
+              {weather ? `${Math.round(weather.temperatureC)}°C · ${weather.condition}` : weatherLoading ? 'Getting current weather…' : 'Weather unavailable'}
+            </Text>
+            {weather ? (
+              <Text style={styles.weatherMeta}>
+                {weather.cached ? 'Last available reading' : 'Current conditions'} · {new Date(weather.fetchedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
+              </Text>
+            ) : (
+              <Text style={styles.weatherMeta}>{weatherLoading ? 'Updating weather…' : 'Connect to the internet to load current conditions.'}</Text>
+            )}
           </View>
+          <Pressable accessibilityRole="button" accessibilityLabel="Refresh weather" onPress={() => setWeatherAttempt((value) => value + 1)} style={styles.weatherRefresh}>
+            <Ionicons name="refresh-outline" size={22} color={colors.text.inverse} />
+          </Pressable>
         </View>
+        {weather ? (
+          <View style={styles.weatherDetails}>
+            <Text style={styles.weatherDetail}>Feels {Math.round(weather.feelsLikeC)}°</Text>
+            <Text style={styles.weatherDetail}>Rain {weather.precipitationMm} mm</Text>
+            <Text style={styles.weatherDetail}>Humidity {weather.humidityPercent}%</Text>
+            <Text style={styles.weatherDetail}>Wind {weather.windSpeedKmh} km/h</Text>
+          </View>
+        ) : null}
       </BaseCard>
 
       <View style={styles.sectionHeaderRow}>
@@ -150,49 +195,21 @@ const styles = StyleSheet.create({
     paddingBottom: 100,
     width: '100%', maxWidth: 640, alignSelf: 'center',
   },
-  alertBanner: {
+  weatherBanner: {
     marginHorizontal: 18,
     paddingVertical: 18,
     paddingHorizontal: 18,
     marginBottom: 16,
   },
-  bannerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  bannerIconCircle: {
-    width: 54,
-    height: 54,
-    borderRadius: 27,
-    backgroundColor: '#EAF3FF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  bannerCopy: {
-    flex: 1,
-    marginLeft: 12,
-  },
-  bannerTitle: {
-    ...typography.styles.title,
-    fontFamily: fontFamily.bold,
-    fontSize: 20,
-    lineHeight: 30,
-    color: colors.text.inverse,
-    marginBottom: 4,
-  },
-  bannerSubtitle: {
-    ...typography.styles.body,
-    fontFamily: fontFamily.regular,
-    fontSize: 15,
-    color: '#E6F0FF',
-    marginBottom: 6,
-  },
-  bannerMeta: {
-    ...typography.styles.caption,
-    fontFamily: fontFamily.medium,
-    fontSize: 12,
-    color: '#DCEBFF',
-  },
+  weatherHeader: { flexDirection: 'row', alignItems: 'center' },
+  weatherIconCircle: { width: 58, height: 58, borderRadius: 29, backgroundColor: '#EAF3FF', alignItems: 'center', justifyContent: 'center' },
+  weatherCopy: { flex: 1, marginLeft: 14 },
+  weatherPlace: { ...typography.styles.body, fontFamily: fontFamily.semibold, color: colors.text.inverse },
+  weatherCondition: { ...typography.styles.title, fontFamily: fontFamily.bold, fontSize: 20, lineHeight: 28, color: colors.text.inverse, marginTop: 2 },
+  weatherMeta: { ...typography.styles.caption, fontSize: 12, color: '#DCEBFF', marginTop: 4 },
+  weatherRefresh: { minWidth: 40, minHeight: 40, alignItems: 'center', justifyContent: 'center' },
+  weatherDetails: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 4, marginTop: 14, paddingTop: 11, borderTopWidth: 1, borderTopColor: '#86AEFF' },
+  weatherDetail: { ...typography.styles.caption, fontSize: 11, color: '#F3F7FF' },
   sectionHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',

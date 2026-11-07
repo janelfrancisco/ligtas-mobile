@@ -5,7 +5,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { Platform } from 'react-native';
 import { auth } from '@/services/firebase';
 
-export type OutboxJob = { id: string; ownerId: string; kind: 'report' | 'checkin'; payload: any; createdAt: string; error?: string; failed?: boolean };
+export type OutboxJob = { id: string; ownerId: string; kind: 'report' | 'checkin' | 'checkout'; payload: any; createdAt: string; error?: string; failed?: boolean };
 type Handler = (job: OutboxJob) => Promise<void>;
 const handlers = new Map<string, Handler>();
 const listeners = new Set<() => void>();
@@ -19,7 +19,18 @@ export async function listOutbox(uid = auth.currentUser?.uid) {
   if (!uid) return [];
   const keys = (await AsyncStorage.getAllKeys()).filter((item) => item.startsWith(prefix(uid)));
   const entries = await AsyncStorage.multiGet(keys);
-  return entries.flatMap(([, value]) => value ? [JSON.parse(value) as OutboxJob] : []).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  return entries.flatMap(([, value]) => {
+    if (!value) return [];
+    try {
+      const job = JSON.parse(value) as OutboxJob;
+      if (!job?.id || job.ownerId !== uid || !['report', 'checkin', 'checkout'].includes(job.kind) || !job.createdAt) return [];
+      return [job];
+    } catch {
+      // One damaged local item must not block other pending reports or attendance records.
+      console.warn('Unable to read one pending offline record.');
+      return [];
+    }
+  }).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
 export async function saveOutboxJob(job: OutboxJob) {
   await AsyncStorage.setItem(key(job), JSON.stringify(job)); emit();

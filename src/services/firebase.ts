@@ -29,7 +29,10 @@ export const auth = (() => {
   }
 })();
 export async function rememberSession(remember: boolean) {
-  await setPersistence(auth, remember ? (Platform.OS === 'web' ? browserLocalPersistence : nativePersistence()) : inMemoryPersistence);
+  const persistence = remember
+    ? (Platform.OS === 'web' ? browserLocalPersistence : nativePersistence())
+    : inMemoryPersistence;
+  await setPersistence(auth, persistence);
 }
 export const db = getFirestore(firebaseApp);
 export const storage = getStorage(firebaseApp);

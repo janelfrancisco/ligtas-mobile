@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, Share, StyleSheet, View } from 'react-native';
 
 import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { AlertStatusBadge, type AlertStatus } from '@/components/alerts/AlertStatusBadge';
@@ -36,6 +36,33 @@ export function AlertDetailsScreen() {
   const { alertId } = useLocalSearchParams<{ alertId?: string }>();
   const [alert, setAlert] = useState<AlertDetails | null>(null);
   const [loadingText, setLoadingText] = useState('Loading alert...');
+
+  const shareAlert = async () => {
+    if (!alert) return;
+    const affectedAreas = alert.affectedAreas.length ? alert.affectedAreas.join(', ') : 'Balagtas, Bulacan';
+    const recommendations = alert.recommendations.length
+      ? `\n\nRecommended actions:\n${alert.recommendations.map((item) => `• ${item}`).join('\n')}`
+      : '';
+    const message = [
+      `LIGTAS ALERT: ${alert.title}`,
+      `Severity: ${alert.severity}`,
+      `Status: ${alert.status}`,
+      `Affected area${alert.affectedAreas.length === 1 ? '' : 's'}: ${affectedAreas}`,
+      `Issued: ${alert.timestamp}`,
+      `Issued by: ${alert.issuedBy}`,
+      '',
+      alert.description,
+      recommendations,
+      '',
+      'Follow official LigTAS and LGU/MDRRMO updates.',
+    ].filter(Boolean).join('\n');
+
+    try {
+      await Share.share({ title: alert.title, message });
+    } catch {
+      // The platform share sheet can be unavailable on restricted devices.
+    }
+  };
 
   useEffect(() => {
     let mounted = true;
@@ -100,7 +127,7 @@ export function AlertDetailsScreen() {
         <RecommendationCard recommendations={alert.recommendations.length ? alert.recommendations : ['Monitor official LGU and MDRRMO updates.']} />
       </View>
 
-      <PrimaryButton title="Share Alert" leftIcon={<Ionicons name="share-social-outline" size={19} color={colors.text.inverse} />} fullWidth />
+      <PrimaryButton title="Share Alert" onPress={shareAlert} leftIcon={<Ionicons name="share-social-outline" size={19} color={colors.text.inverse} />} fullWidth />
         </>
       )}
     </ScreenContainer>

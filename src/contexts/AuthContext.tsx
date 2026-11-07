@@ -1,6 +1,6 @@
 import { createContext, ReactNode, useContext, useEffect, useMemo, useState } from 'react';
 
-import { loginOfficial, loginResident, logout, registerResident, refreshEmailVerification, setAuthToken, updateUserProfile, watchCurrentAuthUser, type User } from '@/services/api';
+import { cacheAuthProfile, loginOfficial, loginResident, logout, registerResident, refreshEmailVerification, setAuthToken, updateUserProfile, watchCurrentAuthUser, type User } from '@/services/api';
 
 import { confirmResidentSms } from '@/services/phoneAuth';
 import type { PhoneResidentInput } from '@/services/phoneRegistration';
@@ -33,9 +33,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(nextUser);
     setToken(nextToken);
     setAuthToken(nextToken);
+    void cacheAuthProfile(nextUser);
   };
 
   useEffect(() => watchCurrentAuthUser((response) => {
+    // Restore the signed-in route guard from Firebase's persisted auth state.
+    // Without this, remembered Firebase sessions load but protected screens stay locked.
+    setHasSessionLogin(Boolean(response));
     if (response) {
       applyAuth(response.user, response.token);
     } else {
@@ -51,7 +55,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     user,
     token,
     initializing,
-    isSignedIn: Boolean(user && token),
+    isSignedIn: Boolean(user && hasSessionLogin),
     hasSessionLogin,
     signInResident: async (phone, password, remember) => {
       const result = await loginResident(phone, password, remember);

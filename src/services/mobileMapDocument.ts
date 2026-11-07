@@ -25,7 +25,7 @@ const attribution=map.attributionControl;
 if(attribution&&attribution._update){const update=attribution._update;attribution._update=function(){const container=this.getContainer();const wasOpen=Boolean(container.querySelector('details')?.open);update.call(this);if(!container.innerHTML)return;const content=container.innerHTML;const details=document.createElement('details');details.className='map-credits';details.open=wasOpen;const summary=document.createElement('summary');summary.textContent='ⓘ';summary.setAttribute('aria-label','Show map provider credits');const body=document.createElement('div');body.className='map-credits-body';body.innerHTML=content;details.appendChild(summary);details.appendChild(body);container.replaceChildren(details);};attribution._update();}
 const send=function(value){if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage(JSON.stringify(value));};
 const modernAttribution='<a href="https://openfreemap.org/">OpenFreeMap</a> · © <a href="https://openmaptiles.org/">OpenMapTiles</a> · © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
-function failed(){if(loaded)return;notice.hidden=false;notice.textContent='Street tiles could not load. Check your connection. ';const retry=document.createElement('button');retry.textContent='Retry map';retry.onclick=startModern;notice.appendChild(retry);send({type:'tile-error'});}
+function failed(){if(loaded)return;notice.hidden=false;notice.textContent='Offline map view: saved pins and the Balagtas boundary remain available. Street tiles will return when a connection is available. ';const retry=document.createElement('button');retry.textContent='Retry map';retry.onclick=startModern;notice.appendChild(retry);send({type:'tile-error'});}
 function removeVector(){if(!vectorLayer)return;const previous=vectorLayer;vectorLayer=null;// Leaflet must finish removing its event listeners even if WebGL startup was incomplete.
 const onRemove=previous.onRemove;previous.onRemove=function(layerMap){try{onRemove.call(this,layerMap);}catch{/* The adapter may not have created its GL instance yet. */}};map.removeLayer(previous);if(map.attributionControl)map.attributionControl.removeAttribution(modernAttribution);}
 function standardMap(token){if(token!==attempt)return;removeVector();notice.hidden=false;notice.textContent='Using standard map. Modern streets could not load. ';const retry=document.createElement('button');retry.textContent='Retry modern map';retry.onclick=startModern;notice.appendChild(retry);
@@ -36,7 +36,7 @@ function softenStyle(gl){
  gl.getStyle().layers.forEach(function(layer){
   const id=layer.id;const paint=layer.paint||{};
   if(layer.type==='background')gl.setPaintProperty(id,'background-color','#18384a');
-  if(layer.type==='fill'&&paint['fill-color']!==undefined)gl.setPaintProperty(id,'fill-color',/water/.test(id)?'#102939':/park|wood|grass/.test(id)?'#19453f':/building/.test(id)?'#254554':'#18384a');
+  if(layer.type==='fill'&&paint['fill-color']!==undefined)gl.setPaintProperty(id,'fill-color',/water/.test(id)?'#102939':/park|wood|grass/.test(id)?'#19453f':/building/.test(id)?'#718792':'#18384a');
   if(layer.type==='line'&&paint['line-color']!==undefined)gl.setPaintProperty(id,'line-color',/water/.test(id)?'#102939':/casing/.test(id)?'#102939':/motorway|trunk/.test(id)?'#647d88':'#355666');
   if(layer.type==='symbol'&&paint['text-color']!==undefined)gl.setPaintProperty(id,'text-color','#c4d1d9');
   if(layer.type==='symbol'&&paint['text-halo-color']!==undefined)gl.setPaintProperty(id,'text-halo-color','#142b3a');

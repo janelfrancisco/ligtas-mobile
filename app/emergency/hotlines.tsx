@@ -5,7 +5,9 @@ import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { ScreenContainer } from '@/components/layout/ScreenContainer';
-import { watchEmergencyContacts, type EmergencyContact } from '@/services/emergency';
+import { OFFLINE_EMERGENCY_HOTLINES } from '@/constants/emergencyHotlines';
+import { watchSavedContacts } from '@/services/operationalCache';
+import type { EmergencyContact } from '@/services/emergency';
 import { colors, fontFamily, radius, spacing, typography } from '@/theme';
 
 function contactColor(type: string) {
@@ -13,10 +15,13 @@ function contactColor(type: string) {
 }
 
 export default function HotlinesScreen() {
-  const [contacts, setContacts] = useState<EmergencyContact[]>([]);
+  const [contacts, setContacts] = useState<EmergencyContact[]>(OFFLINE_EMERGENCY_HOTLINES);
   const [error, setError] = useState('');
 
-  useEffect(() => watchEmergencyContacts(setContacts, () => setError('Unable to load emergency contacts.')), []);
+  useEffect(() => watchSavedContacts(
+    (syncedContacts) => setContacts(syncedContacts.length ? syncedContacts : OFFLINE_EMERGENCY_HOTLINES),
+    () => setError('Unable to refresh contacts. Showing saved numbers.'),
+  ), []);
 
   return (
     <ScreenContainer header={<AppHeader />} scrollable contentContainerStyle={styles.content} backgroundColor="#FFF">

@@ -10,7 +10,7 @@ export type ReportMapProps = { value: ReportLocation; endpoint?: 'A' | 'B'; onEn
 export function ReportLocationMap({ value, endpoint = 'A', onEndpoint, onPoint, onError }: ReportMapProps) {
   const map = useRef<WebView>(null); const [ready, setReady] = useState(false);
   useEffect(() => { if (ready) map.current?.injectJavaScript('window.setReportPoint(' + mapScriptData(hasReportPoint(value) ? { ...value, activeEndpoint: endpoint, path: value.endPoint && hasReportPoint(value) ? affectedReportPath(value, value.endPoint) : [] } : null) + ');true;'); }, [ready, value, endpoint]);
-  return <WebView ref={map} source={source} style={styles.map} originWhitelist={['https://*']} javaScriptEnabled domStorageEnabled nestedScrollEnabled setSupportMultipleWindows={false}
+  return <WebView ref={map} source={source} style={styles.map} originWhitelist={['https://*']} javaScriptEnabled domStorageEnabled cacheEnabled cacheMode="LOAD_CACHE_ELSE_NETWORK" nestedScrollEnabled setSupportMultipleWindows={false}
     onShouldStartLoadWithRequest={request => {
       if (request.url === source.baseUrl || request.url === 'about:blank' || request.url.startsWith('data:text/html')) return true;
       if (['https://www.openstreetmap.org/', 'https://openfreemap.org/', 'https://openmaptiles.org/'].some(url => request.url.startsWith(url))) void Linking.openURL(request.url).catch(() => undefined);

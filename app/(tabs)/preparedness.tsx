@@ -6,6 +6,7 @@ import { db } from '@/services/firebase';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { floodSafetyGuidance } from '@/constants/floodSafetyGuidance';
+import { OFFLINE_EMERGENCY_HOTLINES } from '@/constants/emergencyHotlines';
 import { watchSavedContacts } from '@/services/operationalCache';
 import type { EmergencyContact } from '@/services/emergency';
 import {
@@ -85,13 +86,16 @@ const goBagCategories = [
 export default function PreparednessTabScreen() {
   const { user } = useAuth();
   const { t } = useLanguage();
-  const [contacts, setContacts] = useState<EmergencyContact[]>([]);
+  const [contacts, setContacts] = useState<EmergencyContact[]>(OFFLINE_EMERGENCY_HOTLINES);
   const [contactError, setContactError] = useState('');
   const [checklistReady, setChecklistReady] = useState(false);
   const checklistKey = `ligtas:go-bag:${user?.id ?? 'guest'}`;
   const hotlines = contacts.filter((contact) => !contact.barangayId || contact.barangayId === user?.barangayId)
     .map((contact) => ({ ...contact, emergency: contact.type.toLowerCase() !== 'support' }));
-  useEffect(() => watchSavedContacts(setContacts, () => setContactError('Unable to refresh contacts. Showing saved numbers.')), []);
+  useEffect(() => watchSavedContacts(
+    (syncedContacts) => setContacts(syncedContacts.length ? syncedContacts : OFFLINE_EMERGENCY_HOTLINES),
+    () => setContactError('Unable to refresh contacts. Showing saved numbers.'),
+  ), []);
   useEffect(() => {
     let active = true;
     let live = false;

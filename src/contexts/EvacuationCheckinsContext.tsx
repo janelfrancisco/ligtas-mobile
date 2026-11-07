@@ -17,6 +17,7 @@ export type EvacuationCheckin = {
   evacuationCenter: string;
   memberIds: string[];
   memberNames?: string[];
+  memberRelationships?: string[];
   recordedAt: Timestamp | Date | string | null;
   recordedBy?: string | null;
 };
@@ -55,10 +56,11 @@ export function EvacuationCheckinsProvider({ children }: { children: ReactNode }
           evacuationCenter: String(data.evacuationCenter ?? data.centerName ?? ''),
           memberIds: Array.isArray(data.memberIds) ? data.memberIds.map(String) : [],
           memberNames: Array.isArray(data.memberNames) ? data.memberNames.map(String) : undefined,
+          memberRelationships: Array.isArray(data.memberRelationships) ? data.memberRelationships.map(String) : undefined,
           recordedAt: data.recordedAt ?? data.createdAt ?? null,
           recordedBy: typeof data.recordedBy === 'string' ? data.recordedBy : null,
         };
-      }));
+      }).filter((item) => !isSampleHousehold(item)));
     }, (error) => {
       console.error('Evacuation check-in sync failed:', error);
       setCheckins([]);
@@ -88,6 +90,12 @@ export function useEvacuationCheckins() {
   const context = useContext(Context);
   if (!context) throw new Error('useEvacuationCheckins must be used within EvacuationCheckinsProvider');
   return context;
+}
+
+function isSampleHousehold(checkin: Pick<EvacuationCheckin, 'householdId' | 'householdName'>) {
+  return [checkin.householdId, checkin.householdName ?? ''].some((value) =>
+    /^sample[_\s-]+household$/i.test(value.trim()),
+  );
 }
 
 function isToday(value: EvacuationCheckin['recordedAt']) {

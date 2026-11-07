@@ -24,8 +24,8 @@ export default function OfficialSettings() {
       if (!active) return;
       setPushEnabled(state.enabled);
       setPushStatus(state.enabled ? 'This device is registered for push alerts.' : 'Push notifications are off.');
-    }).catch(() => {
-      if (active) setPushStatus('Unable to check push notification status.');
+    }).catch((error: unknown) => {
+      if (active) setPushStatus(error instanceof Error ? `Unable to check push notification status: ${error.message}` : 'Unable to check push notification status.');
     }).finally(() => { if (active) setPushBusy(false); });
     return () => { active = false; };
   }, [user?.id]);
@@ -37,8 +37,8 @@ export default function OfficialSettings() {
       const result = enabled ? await registerForPushNotifications() : await disablePushNotifications();
       setPushEnabled(result.enabled);
       setPushStatus(result.enabled ? 'This device is registered for push alerts.' : result.message ?? 'Push notifications are off.');
-    } catch {
-      setPushStatus('Unable to update notifications. Check your connection and try again.');
+    } catch (error) {
+      setPushStatus(error instanceof Error ? `Unable to update notifications: ${error.message}` : 'Unable to update notifications. Check your connection and try again.');
     } finally { setPushBusy(false); }
   };
 

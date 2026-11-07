@@ -14,6 +14,7 @@ import {
   type User as FirebaseUser,
 } from 'firebase/auth';
 import { doc, getDoc, onSnapshot, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { auth, db, rememberSession } from '@/services/firebase';
 import { normalizePhone, validEmail, validatePassword, normalizeUserRole } from '@/services/validation';
@@ -39,6 +40,54 @@ export type AuthResponse = {
   user: User;
   token: string;
 };
+
+const AUTH_PROFILE_CACHE_PREFIX = 'ligtas:auth:profile:v1:';
+
+function authProfileCacheKey(uid: string) {
+  return `${AUTH_PROFILE_CACHE_PREFIX}${uid}`;
+}
+
+function isUserRole(value: unknown): value is UserRole {
+  return value === 'RESIDENT' || value === 'BARANGAY_OFFICIAL' || value === 'LGU_ADMIN';
+}
+
+export async function cacheAuthProfile(user: User) {
+  try {
+    await AsyncStorage.setItem(authProfileCacheKey(user.id), JSON.stringify(user));
+  } catch {
+    // Firebase's own auth persistence remains the source of session credentials.
+  }
+}
+
+async function readCachedAuthProfile(firebaseUser: FirebaseUser): Promise<User | null> {
+  try {
+    const raw = await AsyncStorage.getItem(authProfileCacheKey(firebaseUser.uid));
+    if (!raw) return null;
+    const cached = JSON.parse(raw) as Partial<User>;
+    if (cached.id !== firebaseUser.uid || !isUserRole(cached.role)) return null;
+    return {
+      id: firebaseUser.uid,
+      name: typeof cached.name === 'string' ? cached.name : firebaseUser.displayName ?? 'User',
+      email: firebaseUser.email ?? (typeof cached.email === 'string' ? cached.email : ''),
+      emailVerified: firebaseUser.emailVerified,
+      phone: typeof cached.phone === 'string' ? cached.phone : null,
+      role: cached.role,
+      barangayId: typeof cached.barangayId === 'string' ? cached.barangayId : null,
+      householdId: typeof cached.householdId === 'string' ? cached.householdId : null,
+      address: typeof cached.address === 'string' ? cached.address : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function clearCachedAuthProfile(uid: string) {
+  try {
+    await AsyncStorage.removeItem(authProfileCacheKey(uid));
+  } catch {
+    // A failed cache cleanup must not prevent Firebase from signing out.
+  }
+}
 
 export function setAuthToken(_token: string | null) {
   // Kept for older callers. Firebase Auth manages tokens internally.
@@ -105,30 +154,84 @@ export function watchCurrentAuthUser(
   let stopProfile: (() => void) | undefined;
   let generation = 0;
   let profileTimer: ReturnType<typeof setTimeout> | undefined;
+  let retryTimer: ReturnType<typeof setTimeout> | undefined;
+  let retryDelay = 1000;
+  let lastUid: string | null = null;
   const stopAuth = onAuthStateChanged(auth, (firebaseUser) => {
     stopProfile?.();
+    stopProfile = undefined;
     clearTimeout(profileTimer);
+    clearTimeout(retryTimer);
     const current = ++generation;
+    if (lastUid && lastUid !== firebaseUser?.uid) void clearCachedAuthProfile(lastUid);
+    lastUid = firebaseUser?.uid ?? null;
     if (!firebaseUser) { onUser(null); return; }
+
+    let receivedProfileSnapshot = false;
+    retryDelay = 1000;
+    void (async () => {
+      const cachedUser = await readCachedAuthProfile(firebaseUser);
+      if (!cachedUser || generation !== current || receivedProfileSnapshot) return;
+      if (generation !== current || receivedProfileSnapshot) return;
+      clearTimeout(profileTimer);
+      onUser({ user: cachedUser, token: '' });
+    })();
+
     profileTimer = setTimeout(() => {
-      if (generation !== current) return;
-      onUser(null);
-      onError?.('Unable to load your account. Check your connection and try signing in again.');
+      if (generation === current) onError?.('Unable to refresh your account profile. Your signed-in session is still active.');
     }, 15000);
-    stopProfile = onSnapshot(doc(db, 'users', firebaseUser.uid), async (snapshot) => {
-      try {
-        if (!snapshot.exists()) return;
-        const token = await firebaseUser.getIdToken();
+
+    const subscribeProfile = () => {
+      if (generation !== current || auth.currentUser?.uid !== firebaseUser.uid) return;
+      stopProfile = onSnapshot(doc(db, 'users', firebaseUser.uid), async (snapshot) => {
+        try {
+          if (!snapshot.exists()) {
+            onError?.('Your account profile is unavailable. Your signed-in session is still active.');
+            return;
+          }
+          receivedProfileSnapshot = true;
+          const data = snapshot.data();
+          const user: User = {
+            id: firebaseUser.uid,
+            name: String(data.name ?? data.displayName ?? firebaseUser.displayName ?? ''),
+            email: firebaseUser.email ?? '',
+            emailVerified: firebaseUser.emailVerified,
+            phone: data.phone ?? null,
+            role: roleFromData(data.role),
+            barangayId: data.barangayId ?? null,
+            householdId: data.householdId ?? null,
+            address: data.address ?? null,
+          };
+          const token = await firebaseUser.getIdToken().catch(() => '');
+          if (generation !== current) return;
+          clearTimeout(profileTimer);
+          clearTimeout(retryTimer);
+          retryDelay = 1000;
+          onUser({ token, user });
+          void cacheAuthProfile(user);
+        } catch (error) {
+          onError?.(friendlyAuthError(error));
+        }
+      }, (error) => {
         if (generation !== current) return;
         clearTimeout(profileTimer);
-        const data = snapshot.data();
-        onUser({ token, user: { id: firebaseUser.uid, name: String(data.name ?? data.displayName ?? ''),
-          email: firebaseUser.email ?? '', emailVerified: firebaseUser.emailVerified, phone: data.phone ?? null, role: roleFromData(data.role),
-          barangayId: data.barangayId ?? null, householdId: data.householdId ?? null, address: data.address ?? null } });
-      } catch (error) { onError?.(friendlyAuthError(error)); }
-    }, (error) => { clearTimeout(profileTimer); onUser(null); onError?.(friendlyAuthError(error)); });
+        onError?.(friendlyAuthError(error));
+        retryTimer = setTimeout(() => {
+          retryDelay = Math.min(retryDelay * 2, 30000);
+          subscribeProfile();
+        }, retryDelay);
+      });
+    };
+
+    subscribeProfile();
   });
-  return () => { generation++; clearTimeout(profileTimer); stopProfile?.(); stopAuth(); };
+  return () => {
+    generation++;
+    clearTimeout(profileTimer);
+    clearTimeout(retryTimer);
+    stopProfile?.();
+    stopAuth();
+  };
 }
 
 async function authResponseForCurrentUser(): Promise<AuthResponse> {
@@ -245,8 +348,10 @@ export async function updateUserProfile(input: {
 }
 
 export async function logout() {
+  const uid = auth.currentUser?.uid;
   await unregisterPushBeforeLogout();
   await firebaseSignOut(auth);
+  if (uid) await clearCachedAuthProfile(uid);
 }
 
 export async function sendResetLink(emailOrPhone: string) {

@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { useState, type ReactNode } from 'react';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { PrimaryButton } from '@/components/buttons/PrimaryButton';
 import { LocalizedText as Text } from '@/components/common/LocalizedText';
@@ -10,6 +10,7 @@ import { BaseCard } from '@/components/cards/BaseCard';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { ScreenContainer } from '@/components/layout/ScreenContainer';
 import { useAuth } from '@/contexts/AuthContext';
+import { watchBarangays, type Barangay } from '@/services/barangays';
 import { colors, fontFamily, radius, spacing, typography } from '@/theme';
 
 export function ProfileScreen({ header }: { header?: ReactNode } = {}) {
@@ -18,12 +19,25 @@ export function ProfileScreen({ header }: { header?: ReactNode } = {}) {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(user?.name ?? '');
   const [phone, setPhone] = useState(user?.phone ?? '');
-  const [address, setAddress] = useState(user?.address ?? '');
+  const [address, setAddress] = useState(streetAddressOnly(user?.address));
+  const [barangays, setBarangays] = useState<Barangay[]>([]);
+  const [barangayPickerOpen, setBarangayPickerOpen] = useState(false);
+  const [selectedBarangayId, setSelectedBarangayId] = useState(user?.barangayId ?? '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
+  useEffect(() => watchBarangays(setBarangays, () => setError('Barangays could not be loaded. Check your connection and try again.')), []);
+  useEffect(() => {
+    if (editing) return;
+    setName(user?.name ?? '');
+    setPhone(user?.phone ?? '');
+    setAddress(streetAddressOnly(user?.address));
+    setSelectedBarangayId(user?.barangayId ?? '');
+  }, [user?.id, user?.name, user?.phone, user?.address, user?.barangayId, editing]);
+
   const openEditor = () => {
-    setName(user?.name ?? ''); setPhone(user?.phone ?? ''); setAddress(user?.address ?? '');
+    setName(user?.name ?? ''); setPhone(user?.phone ?? ''); setAddress(streetAddressOnly(user?.address));
+    setSelectedBarangayId(user?.barangayId ?? '');
     setError(''); setEditing(true);
   };
 
@@ -41,7 +55,7 @@ export function ProfileScreen({ header }: { header?: ReactNode } = {}) {
         name,
         phone,
         address,
-        barangayId: user.barangayId ?? null,
+        barangayId: user.role === 'RESIDENT' ? selectedBarangayId || null : user.barangayId ?? null,
       });
       setEditing(false);
     } catch (err) {
@@ -51,10 +65,20 @@ export function ProfileScreen({ header }: { header?: ReactNode } = {}) {
     }
   };
 
+  const barangayName = humanBarangay(
+    barangays.find((item) => item.id === user?.barangayId)?.name ?? user?.barangayId,
+  );
+  const streetAddress = streetAddressOnly(user?.address);
+  const addressValue = [streetAddress, barangayName]
+    .filter((value, index, values) => value && (index === 0 || !values[0].toLowerCase().includes(value.toLowerCase())))
+    .join(', ') || 'Not set';
+  const roleLabel = user?.role === 'LGU_ADMIN' ? 'LGU Admin'
+    : user?.role === 'BARANGAY_OFFICIAL' ? 'Barangay Official'
+      : 'Resident';
   const details = [
     { icon: 'call-outline' as const, label: 'Mobile Number', value: user?.phone || 'Not set' },
     { icon: 'mail-outline' as const, label: 'Email', value: user?.email || 'Not set' },
-    { icon: 'location-outline' as const, label: 'Address', value: user?.address || user?.barangayId || 'Not set' },
+    { icon: 'location-outline' as const, label: 'Address', value: addressValue },
   ];
 
   return (
@@ -63,7 +87,7 @@ export function ProfileScreen({ header }: { header?: ReactNode } = {}) {
       <BaseCard style={styles.profileCard} backgroundColor={colors.background.elevated}>
         <View style={styles.avatar}><Ionicons name="person" size={40} color={colors.primary} /></View>
         <Text style={styles.name}>{user?.name ?? 'Not signed in'}</Text>
-        <Text style={styles.role}>{user?.role ? user.role.replace(/_/g, ' ') : 'Resident'}</Text>
+        <Text style={styles.role}>{roleLabel}</Text>
         <Pressable style={styles.editButton} onPress={openEditor} accessibilityLabel="Edit Profile">
           <Ionicons name="pencil-outline" size={17} color={colors.primary} />
           <Text style={styles.editText}>Edit Profile</Text>
@@ -87,7 +111,16 @@ export function ProfileScreen({ header }: { header?: ReactNode } = {}) {
             <Text style={styles.modalTitle}>Edit Profile</Text>
             <Field label="Full Name" value={name} onChangeText={setName} />
             <Field label="Mobile Number" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
-            <Field label="Address" value={address} onChangeText={setAddress} />
+            {user?.role === 'RESIDENT' ? <View style={styles.field}>
+              <Text style={styles.fieldLabel}>Barangay</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel="Choose barangay" style={styles.select} onPress={() => setBarangayPickerOpen(true)}>
+                <Text style={styles.selectText}>{selectedBarangayId
+                  ? humanBarangay(barangays.find((item) => item.id === selectedBarangayId)?.name ?? selectedBarangayId)
+                  : 'Select barangay'}</Text>
+                <Ionicons name="chevron-down" size={18} color={colors.text.secondary} />
+              </Pressable>
+            </View> : null}
+            <Field label="Street address (optional)" value={address} onChangeText={setAddress} />
             {error ? <Text style={styles.error}>{error}</Text> : null}
             <PrimaryButton title={saving ? 'Saving...' : 'Save Profile'} onPress={save} disabled={saving} style={styles.saveButton} />
             <Pressable onPress={() => setEditing(false)} style={styles.cancelButton}>
@@ -96,8 +129,35 @@ export function ProfileScreen({ header }: { header?: ReactNode } = {}) {
           </View>
         </View>
       </Modal>
+      <Modal transparent visible={barangayPickerOpen} animationType="fade" onRequestClose={() => setBarangayPickerOpen(false)}>
+        <View style={styles.modalOverlay}>
+          <View style={styles.pickerCard}>
+            <Text style={styles.modalTitle}>Choose your barangay</Text>
+            <ScrollView style={styles.pickerList} keyboardShouldPersistTaps="handled">
+              {barangays.map((item) => <Pressable key={item.id} style={styles.pickerOption} onPress={() => { setSelectedBarangayId(item.id); setBarangayPickerOpen(false); }}>
+                <Text style={styles.pickerOptionText}>{humanBarangay(item.name)}</Text>
+                {item.id === selectedBarangayId ? <Ionicons name="checkmark-circle" size={20} color={colors.primary} /> : null}
+              </Pressable>)}
+              {!barangays.length ? <Text style={styles.pickerEmpty}>No barangays are available yet.</Text> : null}
+            </ScrollView>
+            <Pressable style={styles.cancelButton} onPress={() => setBarangayPickerOpen(false)}><Text style={styles.cancelText}>Cancel</Text></Pressable>
+          </View>
+        </View>
+      </Modal>
     </ScreenContainer>
   );
+}
+
+function humanBarangay(value?: string | null) {
+  if (!value) return '';
+  const name = value.replace(/^barangay[_\s]*/i, '').replaceAll('_', ' ').trim();
+  return name ? `Barangay ${name.replace(/\b\w/g, (letter) => letter.toUpperCase())}` : '';
+}
+
+function streetAddressOnly(value?: string | null) {
+  const address = value?.trim() ?? '';
+  // Some older profiles stored the barangay ID in the address field as well.
+  return /^barangay[_\s][\w\s]+$/i.test(address) ? '' : address;
 }
 
 function Field({ label, value, onChangeText, keyboardType }: { label: string; value: string; onChangeText: (value: string) => void; keyboardType?: 'phone-pad' }) {
@@ -132,6 +192,13 @@ const styles = StyleSheet.create({
   field: { marginBottom: spacing.md },
   fieldLabel: { ...typography.styles.caption, fontFamily: fontFamily.semibold, color: colors.text.primary, marginBottom: 6 },
   input: { minHeight: 46, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border.default, paddingHorizontal: spacing.sm, ...typography.styles.body, color: colors.text.primary },
+  select: { minHeight: 46, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border.default, paddingHorizontal: spacing.sm, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.background.elevated },
+  selectText: { ...typography.styles.body, color: colors.text.primary },
+  pickerCard: { width: '100%', maxWidth: 360, maxHeight: '75%', backgroundColor: colors.background.elevated, borderRadius: radius.lg, padding: spacing.lg },
+  pickerList: { maxHeight: 390 },
+  pickerOption: { minHeight: 48, borderTopWidth: 1, borderTopColor: colors.border.default, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: spacing.sm },
+  pickerOptionText: { ...typography.styles.body, color: colors.text.primary },
+  pickerEmpty: { ...typography.styles.body, color: colors.text.secondary, paddingVertical: spacing.md },
   error: { ...typography.styles.caption, color: colors.danger, marginBottom: spacing.sm },
   saveButton: { marginTop: spacing.xs },
   cancelButton: { alignItems: 'center', paddingVertical: spacing.md },

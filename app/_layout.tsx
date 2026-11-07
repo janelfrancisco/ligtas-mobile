@@ -6,7 +6,7 @@ import 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { NotificationsProvider } from '@/contexts/NotificationsContext';
-import { EmergencyModeProvider } from '@/contexts/EmergencyModeContext';
+import { EmergencyModeProvider, EmergencyModeRouteGuard } from '@/contexts/EmergencyModeContext';
 import { OfficialReportsProvider } from '@/contexts/OfficialReportsContext';
 import { EvacuationCheckinsProvider } from '@/contexts/EvacuationCheckinsContext';
 import { OfficialAlertsProvider } from '@/contexts/OfficialAlertsContext';
@@ -15,6 +15,8 @@ import { PushNotificationRouting } from '@/components/common/PushNotificationRou
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 import { LanguageProvider } from '@/contexts/LanguageContext';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import '@/services/reports';
+import '@/services/attendance';
 
 export const unstable_settings = { initialRouteName: 'index' };
 
@@ -53,6 +55,7 @@ export default function RootLayout() {
         <AuthProvider>
           <OutboxSync />
           <EmergencyModeProvider>
+            <EmergencyModeRouteGuard />
             <NotificationsProvider>
               <OfficialReportsProvider>
                 <OfficialAlertsProvider>

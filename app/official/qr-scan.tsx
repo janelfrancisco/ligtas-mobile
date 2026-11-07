@@ -121,6 +121,7 @@ export default function OfficialQrScan() {
                   household.members.find((member) => member.id === id)?.name ??
                   id,
               );
+              const memberRelationships = selectedMembers.map((id) => household.members.find((member) => member.id === id)?.relationship || 'Household member');
               const saved = await recordCheckin({
                 householdId: household.id,
                 householdName: household.name,
@@ -128,6 +129,7 @@ export default function OfficialQrScan() {
                 evacuationCenter: center.name,
                 memberIds: selectedMembers,
                 memberNames,
+                memberRelationships,
               });
               if (saved) setStage("success");
               else
@@ -371,7 +373,8 @@ export default function OfficialQrScan() {
               keyboardType="phone-pad"
               style={styles.input}
             />
-            <Text>Present Members (one name per line)</Text>
+            <Text>Present Members (one per line: name | relationship)</Text>
+            <Text style={styles.memberRelation}>Example: Maria Santos | Mother</Text>
             <TextInput
               value={manualMembers}
               onChangeText={setManualMembers}
@@ -383,12 +386,12 @@ export default function OfficialQrScan() {
               title={loading ? "Saving..." : "Save Attendance"}
               disabled={loading}
               onPress={async () => {
-                const names = manualMembers
+                const members = manualMembers
                   .split("\n")
-                  .map((name) => name.trim())
-                  .filter(Boolean);
-                if (!manualName.trim() || !names.length) {
-                  setError("Enter the household name and present members.");
+                  .map((line) => { const [name, ...role] = line.split('|'); return { name: name.trim(), relationship: role.join('|').trim() }; })
+                  .filter((member) => member.name);
+                if (!manualName.trim() || !members.length || members.some((member) => !member.relationship)) {
+                  setError("Enter a name and household role for each member (Name | Relationship).");
                   return;
                 }
                 setLoading(true);
@@ -400,8 +403,9 @@ export default function OfficialQrScan() {
                     evacuationCenterId: center.id,
                     manual: true,
                     contact: manualContact.trim(),
-                    memberNames: names,
-                    memberIds: names.map((_, index) => String(index)),
+                    memberNames: members.map((member) => member.name),
+                    memberRelationships: members.map((member) => member.relationship),
+                    memberIds: members.map((_, index) => String(index)),
                   });
                   setManualName("");
                   setManualMembers("");

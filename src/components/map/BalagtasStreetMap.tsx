@@ -24,7 +24,7 @@ export function BalagtasStreetMap({ data, selectedCenterId, selectedRoadId, onCe
     else webview.current?.injectJavaScript('window.clearSelection();true;');
   }, [ready, selectedCenterId, selectedRoadId]);
   return <View style={StyleSheet.absoluteFill}>
-    <WebView key={revision} ref={webview} source={source} style={styles.map} originWhitelist={['https://*']} javaScriptEnabled domStorageEnabled applicationNameForUserAgent="LigTAS/1.0" setSupportMultipleWindows={false}
+    <WebView key={revision} ref={webview} source={source} style={styles.map} originWhitelist={['https://*']} javaScriptEnabled domStorageEnabled cacheEnabled cacheMode="LOAD_CACHE_ELSE_NETWORK" applicationNameForUserAgent="LigTAS/1.0" setSupportMultipleWindows={false}
       onShouldStartLoadWithRequest={request => {
         if (request.url === source.baseUrl || request.url === 'about:blank' || request.url.startsWith('data:text/html')) return true;
         if (['https://www.openstreetmap.org/', 'https://openfreemap.org/', 'https://openmaptiles.org/'].some(url => request.url.startsWith(url))) void Linking.openURL(request.url).catch(() => undefined);
