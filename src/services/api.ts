@@ -29,6 +29,7 @@ export type User = {
   email: string;
   emailVerified?: boolean;
   phone?: string | null;
+  photoURL?: string | null;
   role: UserRole;
   barangayId?: string | null;
   householdId?: string | null;
@@ -82,8 +83,9 @@ async function userFromAuth(uid: string, email: string | null): Promise<User> {
   return {
     id: uid,
     name: String(data.name ?? data.displayName ?? email?.split('@')[0] ?? 'User'),
-    email: String(email ?? data.email ?? ''),
+    email: String(data.email ?? email ?? ''),
     phone: typeof data.phone === 'string' ? data.phone : null,
+    photoURL: typeof data.photoURL === 'string' ? data.photoURL : typeof data.photoUrl === 'string' ? data.photoUrl : null,
     role: roleFromData(data.role),
     barangayId: typeof data.barangayId === 'string' ? data.barangayId : null,
     householdId: typeof data.householdId === 'string' ? data.householdId : null,
@@ -123,7 +125,7 @@ export function watchCurrentAuthUser(
         clearTimeout(profileTimer);
         const data = snapshot.data();
         onUser({ token, user: { id: firebaseUser.uid, name: String(data.name ?? data.displayName ?? ''),
-          email: firebaseUser.email ?? '', emailVerified: firebaseUser.emailVerified, phone: data.phone ?? null, role: roleFromData(data.role),
+          email: String(data.email ?? firebaseUser.email ?? ''), emailVerified: firebaseUser.emailVerified, phone: data.phone ?? null, photoURL: data.photoURL ?? data.photoUrl ?? null, role: roleFromData(data.role),
           barangayId: data.barangayId ?? null, householdId: data.householdId ?? null, address: data.address ?? null } });
       } catch (error) { onError?.(friendlyAuthError(error)); }
     }, (error) => { clearTimeout(profileTimer); onUser(null); onError?.(friendlyAuthError(error)); });

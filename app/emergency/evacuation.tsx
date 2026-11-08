@@ -8,7 +8,7 @@ import { BalagtasStreetMap } from '@/components/map/BalagtasStreetMap';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { MapBottomSheet } from '@/components/map/MapBottomSheet';
 import { MapLegend } from '@/components/map/MapLegend';
-import { getBalagtasRoadSegmentsPolygon } from '@/services/balagtasBoundary';
+import { getBalagtasRoadSegmentsPolygon, isPointInBalagtas } from '@/services/balagtasBoundary';
 import type { Road } from '@/components/map/RoadCard';
 import { watchEvacuationCenters, watchRoads } from '@/services/mapData';
 import { colors, fontFamily, radius, shadows, spacing, typography } from '@/theme';
@@ -67,10 +67,10 @@ export default function EvacuationScreen() {
 
   const centerMarkers = useMemo(() => centers.flatMap(center => {
     const coordinate = markerCoordinate(center);
-    return coordinate ? [{ center, coordinate }] : [];
+    return coordinate && isPointInBalagtas(coordinate) ? [{ center, coordinate }] : [];
   }), [centers]);
 
-  const mapData = useMemo(() => ({centers, roads: roads.map(road => ({ ...road, segments: road.path ? getBalagtasRoadSegmentsPolygon(road.path) : [] })), currentLocation, tab:'evacuation-centers'}), [centers,roads,currentLocation]);
+  const mapData = useMemo(() => ({centers: centerMarkers.map(item => item.center), roads: roads.map(road => ({ ...road, segments: road.path ? getBalagtasRoadSegmentsPolygon(road.path) : [] })), currentLocation: currentLocation && isPointInBalagtas(currentLocation) ? currentLocation : null, tab:'evacuation-centers'}), [centerMarkers,roads,currentLocation]);
   const nearestCenter = useMemo(() => {
     if (!centerMarkers.length) return null;
     if (!currentLocation) return centerMarkers[0].center;
@@ -92,7 +92,7 @@ export default function EvacuationScreen() {
     <View style={styles.screen}>
       <AppHeader />
       <View style={styles.map}>
-        <BalagtasStreetMap data={mapData} selectedCenterId={selected?.id} onCenter={id => setSelected(centers.find(center => center.id === id) ?? null)} onRoad={() => undefined} />
+        <BalagtasStreetMap data={mapData} selectedCenterId={selected?.id} evacuationCenterOnly onCenter={id => setSelected(centers.find(center => center.id === id) ?? null)} onRoad={() => undefined} />
 
         <MapLegend />
       </View>

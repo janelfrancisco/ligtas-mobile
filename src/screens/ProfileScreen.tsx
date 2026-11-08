@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useState, type ReactNode } from 'react';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Image, Modal, Pressable, StyleSheet, View } from 'react-native';
 
 import { PrimaryButton } from '@/components/buttons/PrimaryButton';
 import { LocalizedText as Text } from '@/components/common/LocalizedText';
@@ -11,6 +11,7 @@ import { AppHeader } from '@/components/layout/AppHeader';
 import { ScreenContainer } from '@/components/layout/ScreenContainer';
 import { useAuth } from '@/contexts/AuthContext';
 import { colors, fontFamily, radius, spacing, typography } from '@/theme';
+import { reportBarangayLabel } from '@/services/reportPresentation';
 
 export function ProfileScreen({ header }: { header?: ReactNode } = {}) {
   const { user, updateProfile } = useAuth();
@@ -54,14 +55,15 @@ export function ProfileScreen({ header }: { header?: ReactNode } = {}) {
   const details = [
     { icon: 'call-outline' as const, label: 'Mobile Number', value: user?.phone || 'Not set' },
     { icon: 'mail-outline' as const, label: 'Email', value: user?.email || 'Not set' },
-    { icon: 'location-outline' as const, label: 'Address', value: user?.address || user?.barangayId || 'Not set' },
+    { icon: 'location-outline' as const, label: 'Barangay', value: user?.barangayId ? reportBarangayLabel(user.barangayId) : 'Not set' },
+    { icon: 'navigate-outline' as const, label: 'Address', value: user?.address || 'Not set' },
   ];
 
   return (
     <ScreenContainer header={header ?? <AppHeader />} scrollable contentContainerStyle={styles.content} backgroundColor="#F8FAFC">
       <Text style={styles.title}>Profile</Text>
       <BaseCard style={styles.profileCard} backgroundColor={colors.background.elevated}>
-        <View style={styles.avatar}><Ionicons name="person" size={40} color={colors.primary} /></View>
+        <View style={styles.avatar}>{user?.photoURL ? <Image source={{ uri: user.photoURL }} style={styles.avatarImage} accessibilityLabel="Profile picture" /> : <Ionicons name="person" size={40} color={colors.primary} />}</View>
         <Text style={styles.name}>{user?.name ?? 'Not signed in'}</Text>
         <Text style={styles.role}>{user?.role ? user.role.replace(/_/g, ' ') : 'Resident'}</Text>
         <Pressable style={styles.editButton} onPress={openEditor} accessibilityLabel="Edit Profile">
@@ -114,6 +116,7 @@ const styles = StyleSheet.create({
   title: { ...typography.styles.screenTitle, color: colors.text.primary, marginBottom: spacing.md },
   profileCard: { alignItems: 'center', paddingVertical: 24 },
   avatar: { width: 88, height: 88, borderRadius: 44, backgroundColor: '#EAF3FF', alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
+  avatarImage: { width: '100%', height: '100%', borderRadius: 44 },
   name: { ...typography.styles.body, fontFamily: fontFamily.bold, fontSize: 20, lineHeight: 27, color: colors.text.primary, textAlign: 'center' },
   role: { ...typography.styles.body, fontSize: 14, lineHeight: 20, color: colors.text.secondary, marginTop: 3 },
   editButton: { flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 18, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 10, backgroundColor: '#EAF3FF' },
