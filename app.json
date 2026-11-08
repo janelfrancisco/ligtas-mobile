@@ -19,6 +19,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.anonymous.ligtasmobile",
+      "versionCode": 5,
       "permissions": [
         "android.permission.CAMERA"
       ]
