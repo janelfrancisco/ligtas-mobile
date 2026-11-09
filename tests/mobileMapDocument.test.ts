@@ -19,11 +19,13 @@ test('evacuation center map bounds and boundary filter are scoped away from othe
  const boundary = [{latitude:14.8,longitude:120.9},{latitude:14.81,longitude:120.9},{latitude:14.8,longitude:120.91}];
  const regularHtml = buildMobileMapDocument(boundary);
  const evacuationHtml = buildMobileMapDocument(boundary, {evacuationCenterMap:true});
+ const evacuationAliasHtml = buildMobileMapDocument(boundary, {evacuationCenterOnly:true});
+ assert.equal(evacuationAliasHtml, evacuationHtml);
  const regularStartup = [...regularHtml.matchAll(/<script>([\s\S]*?)<\/script>/g)].at(-1)![1];
  const evacuationStartup = [...evacuationHtml.matchAll(/<script>([\s\S]*?)<\/script>/g)].at(-1)![1];
  assert.ok(regularStartup.includes('minZoom:11'));
  assert.ok(regularStartup.includes('maxBounds:[[-85,-180],[85,180]]'));
- assert.ok(evacuationStartup.includes('minZoom:12'));
+ assert.ok(evacuationStartup.includes('minZoom:12.5'));
  assert.ok(evacuationStartup.includes('maxBounds:[[14.795,120.894],[14.815,120.916]]'));
  assert.ok(evacuationStartup.includes('if(!valid(center)||(true&&!insideBoundary(center)))return'));
  assert.ok(evacuationStartup.includes('(!true||insideBoundary(data.currentLocation))'));

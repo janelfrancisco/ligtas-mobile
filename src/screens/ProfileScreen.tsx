@@ -12,14 +12,7 @@ import { AppHeader } from '@/components/layout/AppHeader';
 import { ScreenContainer } from '@/components/layout/ScreenContainer';
 import { useAuth } from '@/contexts/AuthContext';
 import { colors, fontFamily, radius, spacing, typography } from '@/theme';
-
-function displayBarangay(barangayId?: string | null) {
-  if (!barangayId) return 'Not assigned';
-  return barangayId
-    .replace(/^barangay[_-]?/i, '')
-    .replace(/[_-]+/g, ' ')
-    .replace(/\b\w/g, (letter) => letter.toUpperCase());
-}
+import { reportBarangayLabel } from '@/services/reportPresentation';
 
 export function ProfileScreen({ header }: { header?: ReactNode } = {}) {
   const { user, updateProfile } = useAuth();
@@ -63,7 +56,7 @@ export function ProfileScreen({ header }: { header?: ReactNode } = {}) {
   const details = [
     { icon: 'call-outline' as const, label: 'Mobile Number', value: user?.phone || 'Not set' },
     { icon: 'mail-outline' as const, label: 'Email', value: user?.email || 'Not set' },
-    { icon: 'location-outline' as const, label: 'Barangay', value: displayBarangay(user?.barangayId) },
+    { icon: 'location-outline' as const, label: 'Barangay', value: user?.barangayId ? reportBarangayLabel(user.barangayId) : 'Not assigned' },
     { icon: 'navigate-outline' as const, label: 'Address', value: user?.address || 'Not set' },
   ];
 
