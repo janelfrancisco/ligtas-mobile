@@ -238,6 +238,7 @@ async function requireOfficialProfile() {
 function feedReportFromDoc(id: string, data: any): FeedReport {
   return {
     id,
+    displayId: typeof data.displayId === "string" && data.displayId ? data.displayId : id,
     location: String(data.location ?? data.address ?? "No location provided."),
     description: String(
       data.description ?? data.details ?? "No description provided.",
@@ -257,6 +258,7 @@ function feedReportFromDoc(id: string, data: any): FeedReport {
 function myReportFromDoc(id: string, data: any): MyReport {
   return {
     id,
+    displayId: typeof data.displayId === "string" && data.displayId ? data.displayId : id,
     type: reportType(data),
     verification: normalizeStatus(
       data.verification ?? data.status,

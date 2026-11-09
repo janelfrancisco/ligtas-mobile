@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { router, useRootNavigationState } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
-import { notificationModule } from '@/services/pushNotifications';
+import { notificationModule, refreshRegisteredPushToken } from '@/services/pushNotifications';
 
 const handled = new Set<string>();
 export function PushNotificationRouting() {
@@ -11,7 +11,8 @@ export function PushNotificationRouting() {
   useEffect(() => {
     if (!uid || initializing || !hasSessionLogin || !navigation?.key) return;
     let active = true;
-    let stop: (() => void) | undefined;
+    let responseSubscription: { remove: () => void } | undefined;
+    let tokenSubscription: { remove: () => void } | undefined;
     void notificationModule().then(async (notifications) => {
       if (!notifications || !active) return;
       const open = (response: import('expo-notifications').NotificationResponse | null) => {
@@ -27,11 +28,15 @@ export function PushNotificationRouting() {
         else if (data.kind === 'alert' || data.kind === 'evacuation') router.push({ pathname: '/alert-details', params: { alertId: id } });
         void notifications.clearLastNotificationResponseAsync().catch(() => undefined);
       };
-      const listener = notifications.addNotificationResponseReceivedListener(open);
-      stop = () => listener.remove();
+      responseSubscription = notifications.addNotificationResponseReceivedListener(open);
+      tokenSubscription = notifications.addPushTokenListener((devicePushToken) => {
+        void refreshRegisteredPushToken(devicePushToken).catch((error) => {
+          console.warn('Unable to refresh the registered push token.', error);
+        });
+      });
       open(await notifications.getLastNotificationResponseAsync());
     }).catch(() => console.warn('Unable to open notification. You can still use the notification inbox.'));
-    return () => { active = false; stop?.(); };
+    return () => { active = false; responseSubscription?.remove(); tokenSubscription?.remove(); };
   }, [uid, initializing, hasSessionLogin, navigation?.key]);
   return null;
 }

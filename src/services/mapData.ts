@@ -64,6 +64,7 @@ export function watchEvacuationCenters(onChange: (centers: EvacuationCenter[]) =
 
       return {
         id: item.id,
+        displayId: String(data.displayId ?? item.id),
         name: String(data.name ?? data.centerName ?? 'Evacuation Center'),
         occupancy: `${occupied}/${capacity}`,
         status: centerStatus(data),

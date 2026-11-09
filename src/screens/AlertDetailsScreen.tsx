@@ -16,6 +16,7 @@ import { colors, fontFamily, radius, spacing, typography } from '@/theme';
 
 type AlertDetails = {
   id: string;
+  displayId: string;
   severity: 'Critical' | 'Weather' | 'Community';
   title: string;
   issuedBy: string;
@@ -35,12 +36,12 @@ const severityStyles = {
 export function AlertDetailsScreen() {
   const { alertId } = useLocalSearchParams<{ alertId?: string }>();
   const [alert, setAlert] = useState<AlertDetails | null>(null);
+  const [loadedAlertId, setLoadedAlertId] = useState<string | null>(null);
   const [loadingText, setLoadingText] = useState('Loading alert...');
 
   useEffect(() => {
     let mounted = true;
     if (typeof alertId !== 'string') {
-      setLoadingText('No alert selected.');
       return;
     }
 
@@ -48,14 +49,16 @@ export function AlertDetailsScreen() {
       .then((nextAlert) => {
         if (!mounted) return;
         setAlert(nextAlert);
+        setLoadedAlertId(alertId);
         if (!nextAlert) setLoadingText('Alert not found.');
       })
       .catch(() => {
-        if (mounted) setLoadingText('Unable to load alert.');
+        if (mounted) { setLoadingText('Unable to load alert.'); setLoadedAlertId(alertId); }
       });
 
     return () => { mounted = false; };
   }, [alertId]);
+  const currentAlert = loadedAlertId === alertId ? alert : null;
 
   return (
     <ScreenContainer header={<AppHeader />} scrollable contentContainerStyle={styles.content} backgroundColor={colors.background.default}>
@@ -66,29 +69,30 @@ export function AlertDetailsScreen() {
 
       <Text style={styles.screenTitle}>Alert Details</Text>
 
-      {!alert ? <Text style={styles.description}>{loadingText}</Text> : (
+      {!currentAlert ? <Text style={styles.description}>{typeof alertId !== 'string' ? 'No alert selected.' : loadedAlertId === alertId ? loadingText : 'Loading alert...'}</Text> : (
         <>
 
-      <View style={[styles.severityBadge, { backgroundColor: severityStyles[alert.severity].backgroundColor }]}>
-        <Text style={[styles.severityText, { color: severityStyles[alert.severity].color }]}>{alert.severity}</Text>
+      <View style={[styles.severityBadge, { backgroundColor: severityStyles[currentAlert.severity].backgroundColor }]}>
+        <Text style={[styles.severityText, { color: severityStyles[currentAlert.severity].color }]}>{currentAlert.severity}</Text>
       </View>
-      <Text style={styles.alertTitle}>{alert.title}</Text>
+      <Text style={styles.alertTitle}>{currentAlert.title}</Text>
 
       <BaseCard style={styles.infoCard}>
-        <InfoRow label="Issued By" value={alert.issuedBy} icon="business-outline" />
-        <InfoRow label="Date & Time" value={alert.timestamp} icon="calendar-outline" />
+        <InfoRow label="Alert ID" value={currentAlert.displayId} icon="document-text-outline" />
+        <InfoRow label="Issued By" value={currentAlert.issuedBy} icon="business-outline" />
+        <InfoRow label="Date & Time" value={currentAlert.timestamp} icon="calendar-outline" />
         <View style={styles.statusRow}>
           <Text style={styles.statusLabel}>Status</Text>
-          <AlertStatusBadge status={alert.status} />
+          <AlertStatusBadge status={currentAlert.status} />
         </View>
       </BaseCard>
 
       <Text style={styles.sectionTitle}>Full Description</Text>
-      <Text style={styles.description}>{alert.description}</Text>
+      <Text style={styles.description}>{currentAlert.description}</Text>
 
       <Text style={styles.sectionTitle}>Affected Areas</Text>
       <BaseCard style={styles.areasCard}>
-        {alert.affectedAreas.map((area) => (
+        {currentAlert.affectedAreas.map((area) => (
           <View key={area} style={styles.areaRow}>
             <Ionicons name="location-outline" size={18} color={colors.primary} />
             <Text style={styles.areaText}>{area}</Text>
@@ -97,7 +101,7 @@ export function AlertDetailsScreen() {
       </BaseCard>
 
       <View style={styles.recommendationsContainer}>
-        <RecommendationCard recommendations={alert.recommendations.length ? alert.recommendations : ['Monitor official LGU and MDRRMO updates.']} />
+        <RecommendationCard recommendations={currentAlert.recommendations.length ? currentAlert.recommendations : ['Monitor official LGU and MDRRMO updates.']} />
       </View>
 
       <PrimaryButton title="Share Alert" leftIcon={<Ionicons name="share-social-outline" size={19} color={colors.text.inverse} />} fullWidth />

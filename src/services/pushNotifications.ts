@@ -8,6 +8,7 @@ import { auth, db } from '@/services/firebase';
 
 export type PushRegistrationState = { enabled: boolean; token?: string | null; message?: string };
 type NotificationsModule = typeof import('expo-notifications');
+type DevicePushToken = NonNullable<Parameters<NotificationsModule['getExpoPushTokenAsync']>[0]>['devicePushToken'];
 
 export async function notificationModule(): Promise<NotificationsModule | null> {
   if (Platform.OS === 'web' || (Platform.OS === 'android' && Constants.executionEnvironment === 'storeClient')) return null;
@@ -60,6 +61,28 @@ export async function registerForPushNotifications(): Promise<PushRegistrationSt
   await AsyncStorage.setItem('ligtas:push-owner', uid);
   return { enabled: true, token };
 }
+
+/** Keep an opted-in installation's Expo token current when the OS rotates its native token. */
+export async function refreshRegisteredPushToken(devicePushToken: DevicePushToken): Promise<void> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) return;
+  const owner = await AsyncStorage.getItem('ligtas:push-owner');
+  if (owner && owner !== uid) return;
+
+  const ref = await deviceRef(uid);
+  const registration = (await getDoc(ref)).data();
+  if (registration?.enabled !== true) return;
+
+  const projectId = Constants.easConfig?.projectId ?? Constants.expoConfig?.extra?.eas?.projectId;
+  if (!projectId) return;
+  const notifications = await notificationModule();
+  if (!notifications) return;
+  const token = (await notifications.getExpoPushTokenAsync({ projectId, devicePushToken })).data;
+  if (auth.currentUser?.uid !== uid || registration.token === token) return;
+  await setDoc(ref, { token, platform: Platform.OS, updatedAt: serverTimestamp() }, { merge: true });
+  await AsyncStorage.setItem('ligtas:push-owner', uid);
+}
+
 export async function disablePushNotifications(): Promise<PushRegistrationState> {
   const uid = auth.currentUser?.uid;
   if (uid) {

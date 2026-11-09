@@ -6,6 +6,7 @@ export type EvacuationCenterStatus = 'OPEN' | 'FULL' | 'CLOSED';
 
 export type EvacuationCenter = {
   id: string;
+  displayId?: string;
   name: string;
   occupancy: string;
   status: EvacuationCenterStatus;
@@ -25,12 +26,13 @@ const statusColors: Record<EvacuationCenterStatus, { background: string; text: s
   CLOSED: { background: '#F3F4F6', text: colors.text.secondary },
 };
 
-export function EvacuationCenterCard({ id, name, occupancy, status, occupied, capacity, description, address, latitude, longitude, onPress }: EvacuationCenterCardProps) {
+export function EvacuationCenterCard({ id, displayId, name, occupancy, status, occupied, capacity, description, address, latitude, longitude, onPress }: EvacuationCenterCardProps) {
   const statusColor = statusColors[status];
   const content = (
     <>
       <View style={styles.textBlock}>
         <Text style={styles.name} numberOfLines={1}>{name}</Text>
+        <Text style={styles.recordId}>{displayId || id}</Text>
         <Text style={styles.occupancy}>Occupancy: {occupancy}</Text>
         {(!Number.isFinite(latitude) || !Number.isFinite(longitude)) ? <Text style={styles.occupancy}>Map location not available yet</Text> : null}
       </View>
@@ -41,7 +43,7 @@ export function EvacuationCenterCard({ id, name, occupancy, status, occupied, ca
   );
 
   return onPress ? (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${name}, ${status}, occupancy ${occupancy}`} style={({ pressed }) => [styles.card, pressed && { opacity: 0.65 }]} onPress={() => onPress({ id, name, occupancy, status, occupied, capacity, description, address, latitude, longitude })}>{content}</Pressable>
+    <Pressable accessibilityRole="button" accessibilityLabel={`${name}, ${displayId || id}, ${status}, occupancy ${occupancy}`} style={({ pressed }) => [styles.card, pressed && { opacity: 0.65 }]} onPress={() => onPress({ id, displayId, name, occupancy, status, occupied, capacity, description, address, latitude, longitude })}>{content}</Pressable>
   ) : <View style={styles.card}>{content}</View>;
 }
 
@@ -49,6 +51,7 @@ const styles = StyleSheet.create({
   card: { flexDirection: 'row', alignItems: 'center', paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: colors.border.default, gap: spacing.sm },
   textBlock: { flex: 1 },
   name: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 16, lineHeight: 22, color: colors.text.primary },
+  recordId: { ...typography.styles.caption, fontSize: 11, lineHeight: 16, color: colors.text.secondary, marginTop: 1 },
   occupancy: { ...typography.styles.body, fontSize: 14, lineHeight: 20, color: colors.text.secondary, marginTop: 2 },
   badge: { borderRadius: radius.full, paddingHorizontal: spacing.sm, paddingVertical: 5 },
   badgeText: { ...typography.styles.caption, fontFamily: fontFamily.semibold, fontSize: 10 },

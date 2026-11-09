@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { AppState, Pressable, StyleSheet, View } from 'react-native';
 
 import { FeedState } from '@/components/common/FeedState';
 import { BaseCard } from '@/components/cards/BaseCard';
@@ -9,7 +9,9 @@ import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { FloatingActionButton } from '@/components/layout/FloatingActionButton';
 import { ScreenContainer } from '@/components/layout/ScreenContainer';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { watchAlerts } from '@/services/alerts';
+import { readCachedBalagtasWeather, refreshBalagtasWeather, type BalagtasWeather } from '@/services/weather';
 import { colors, fontFamily, typography } from '@/theme';
 
 const quickActions = [
@@ -21,6 +23,7 @@ const quickActions = [
 
 type HomeAlert = {
   id: string;
+  displayId: string;
   title: string;
   description: string;
   meta: string;
@@ -30,17 +33,23 @@ type HomeAlert = {
 };
 
 export default function HomeTabScreen() {
+  const { t } = useLanguage();
   const [alerts, setAlerts] = useState<HomeAlert[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const latestAlert = alerts[0];
+  const [weather, setWeather] = useState<BalagtasWeather | null>(null);
+  const [weatherLoading, setWeatherLoading] = useState(true);
+  const [weatherAttempt, setWeatherAttempt] = useState(0);
+  const weatherLoaded = useRef(false);
+  const lastManualWeatherRefresh = useRef(0);
 
   useEffect(() => {
     return watchAlerts((items) => {
     setLoading(false);
     setAlerts(items.slice(0, 3).map((alert) => ({
       id: alert.id,
+      displayId: alert.displayId || alert.id,
       title: alert.title,
       description: alert.description,
       meta: `${alert.source} • ${alert.timestamp}`,
@@ -50,6 +59,40 @@ export default function HomeTabScreen() {
     })));
   }, () => { setLoading(false); setError(true); });
   }, [attempt]);
+
+  useEffect(() => {
+    let active = true;
+    let sequence = 0;
+    const loadWeather = async (force = false) => {
+      const request = ++sequence;
+      if (!weatherLoaded.current) setWeatherLoading(true);
+      const cached = await readCachedBalagtasWeather();
+      if (active && request === sequence && cached) setWeather(cached);
+      const next = await refreshBalagtasWeather(force);
+      if (active && request === sequence) {
+        weatherLoaded.current = Boolean(next);
+        setWeather(next);
+        setWeatherLoading(false);
+      }
+    };
+
+    void loadWeather(weatherAttempt > 0);
+    const refreshTimer = setInterval(() => { void loadWeather(); }, 15 * 60 * 1000);
+    const appState = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void loadWeather();
+    });
+    return () => { active = false; clearInterval(refreshTimer); appState.remove(); };
+  }, [weatherAttempt]);
+
+  const weatherTime = weather
+    ? new Date(weather.fetchedAt).toLocaleTimeString('en-PH', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Manila' })
+    : '';
+  const forceWeatherRefresh = () => {
+    const now = Date.now();
+    if (now - lastManualWeatherRefresh.current < 60_000) return;
+    lastManualWeatherRefresh.current = now;
+    setWeatherAttempt((value) => value + 1);
+  };
 
   return (
     <ScreenContainer
@@ -66,18 +109,36 @@ export default function HomeTabScreen() {
         />
       }
     >
-      <BaseCard style={styles.alertBanner} backgroundColor={colors.primary}>
-        <View style={styles.bannerRow}>
-          <View style={styles.bannerIconCircle}>
-            <Ionicons name="rainy-outline" size={28} color={colors.primary} />
+      <BaseCard style={styles.weatherBanner} backgroundColor={colors.primary}>
+        <View style={styles.weatherHeader}>
+          <View style={styles.weatherIconCircle}>
+            <Ionicons name={(weather?.icon ?? 'cloud-outline') as any} size={30} color={colors.primary} />
           </View>
-
-          <View style={styles.bannerCopy}>
-            <Text style={styles.bannerTitle}>{loading ? 'Checking advisories' : error ? 'Alerts unavailable' : latestAlert?.title ?? 'No Active Alert'}</Text>
-            <Text style={styles.bannerSubtitle}>{error ? 'Check your connection to view current advisories.' : latestAlert?.description ?? 'Latest advisories will appear here.'}</Text>
-            <Text style={styles.bannerMeta}>{loading ? 'Connecting…' : error ? 'Connection interrupted' : latestAlert?.meta ?? 'Stay prepared and check back for updates'}</Text>
+          <View style={styles.weatherCopy}>
+            <Text style={styles.weatherPlace}>Balagtas, Bulacan</Text>
+            <Text style={styles.weatherCondition}>
+              {weather ? `${Math.round(weather.temperatureC)}°C · ${t(weather.condition)}` : weatherLoading ? t('Getting current weather…') : t('Weather unavailable')}
+            </Text>
+            {weather ? (
+              <Text style={styles.weatherMeta}>
+                {weather.stale ? `${t('Offline · Last updated')} ${weatherTime}` : `${t(weather.cached ? 'Cached · Last updated' : 'Current conditions')} · ${weatherTime}`}
+              </Text>
+            ) : (
+              <Text style={styles.weatherMeta}>{weatherLoading ? t('Updating weather…') : t('Connect to the internet to load current conditions.')}</Text>
+            )}
           </View>
+          <Pressable accessibilityRole="button" accessibilityLabel="Refresh weather" onPress={forceWeatherRefresh} style={styles.weatherRefresh}>
+            <Ionicons name="refresh-outline" size={22} color={colors.text.inverse} />
+          </Pressable>
         </View>
+        {weather ? (
+          <View style={styles.weatherDetails}>
+            <Text style={styles.weatherDetail}>{t('Feels')} {Math.round(weather.feelsLikeC)}°</Text>
+            <Text style={styles.weatherDetail}>{t('Rain')} {weather.precipitationMm} mm</Text>
+            <Text style={styles.weatherDetail}>{t('Humidity')} {Math.round(weather.humidityPercent)}%</Text>
+            <Text style={styles.weatherDetail}>{t('Wind')} {Math.round(weather.windSpeedKmh)} km/h</Text>
+          </View>
+        ) : null}
       </BaseCard>
 
       <View style={styles.sectionHeaderRow}>
@@ -98,6 +159,7 @@ export default function HomeTabScreen() {
 
             <View style={styles.alertTextContainer}>
               <Text style={styles.alertTitle}>{alert.title}</Text>
+              <Text style={styles.alertId}>{alert.displayId}</Text>
               <Text style={styles.alertDescription}>{alert.description}</Text>
               <Text style={styles.alertMeta}>{alert.meta}</Text>
             </View>
@@ -150,49 +212,21 @@ const styles = StyleSheet.create({
     paddingBottom: 100,
     width: '100%', maxWidth: 640, alignSelf: 'center',
   },
-  alertBanner: {
+  weatherBanner: {
     marginHorizontal: 18,
     paddingVertical: 18,
     paddingHorizontal: 18,
     marginBottom: 16,
   },
-  bannerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  bannerIconCircle: {
-    width: 54,
-    height: 54,
-    borderRadius: 27,
-    backgroundColor: '#EAF3FF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  bannerCopy: {
-    flex: 1,
-    marginLeft: 12,
-  },
-  bannerTitle: {
-    ...typography.styles.title,
-    fontFamily: fontFamily.bold,
-    fontSize: 20,
-    lineHeight: 30,
-    color: colors.text.inverse,
-    marginBottom: 4,
-  },
-  bannerSubtitle: {
-    ...typography.styles.body,
-    fontFamily: fontFamily.regular,
-    fontSize: 15,
-    color: '#E6F0FF',
-    marginBottom: 6,
-  },
-  bannerMeta: {
-    ...typography.styles.caption,
-    fontFamily: fontFamily.medium,
-    fontSize: 12,
-    color: '#DCEBFF',
-  },
+  weatherHeader: { flexDirection: 'row', alignItems: 'center' },
+  weatherIconCircle: { width: 58, height: 58, borderRadius: 29, backgroundColor: '#EAF3FF', alignItems: 'center', justifyContent: 'center' },
+  weatherCopy: { flex: 1, marginLeft: 14 },
+  weatherPlace: { ...typography.styles.body, fontFamily: fontFamily.semibold, color: colors.text.inverse },
+  weatherCondition: { ...typography.styles.title, fontFamily: fontFamily.bold, fontSize: 20, lineHeight: 28, color: colors.text.inverse, marginTop: 2 },
+  weatherMeta: { ...typography.styles.caption, fontSize: 12, color: '#DCEBFF', marginTop: 4 },
+  weatherRefresh: { minWidth: 40, minHeight: 40, alignItems: 'center', justifyContent: 'center' },
+  weatherDetails: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 4, marginTop: 14, paddingTop: 11, borderTopWidth: 1, borderTopColor: '#86AEFF' },
+  weatherDetail: { ...typography.styles.caption, fontSize: 11, color: '#F3F7FF' },
   sectionHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -246,6 +280,7 @@ const styles = StyleSheet.create({
     color: colors.text.primary,
     marginBottom: 6,
   },
+  alertId: { ...typography.styles.caption, fontSize: 10, color: colors.text.disabled, marginBottom: 4 },
   alertDescription: {
     ...typography.styles.caption,
     fontFamily: fontFamily.regular,

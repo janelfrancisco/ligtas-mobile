@@ -16,7 +16,7 @@ type AuthContextValue = {
   signInOfficial: (email: string, password: string, remember?: boolean) => Promise<void>;
   signUpResident: (input: { name: string; phone: string; email: string; password: string; barangayId?: string }) => Promise<VerificationDelivery>;
   refreshVerification: () => Promise<boolean>;
-  confirmSms: (input: { phone: string; verificationId: string; code: string; registration?: PhoneResidentInput }) => Promise<void>;
+  confirmSms: (input: { phone: string; verificationId: string; code: string; registration?: PhoneResidentInput; remember?: boolean }) => Promise<void>;
   updateProfile: (input: { name: string; phone?: string; barangayId?: string | null; address?: string }) => Promise<void>;
   signOut: () => Promise<void>;
 };
@@ -37,6 +37,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => watchCurrentAuthUser((response) => {
     if (response) {
+      // A Firebase-persisted user restored after a cold launch is a real
+      // authenticated session, including for notification deep links.
+      setHasSessionLogin(true);
       applyAuth(response.user, response.token);
     } else {
       setHasSessionLogin(false);

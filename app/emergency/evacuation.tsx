@@ -8,7 +8,7 @@ import { BalagtasStreetMap } from '@/components/map/BalagtasStreetMap';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { MapBottomSheet } from '@/components/map/MapBottomSheet';
 import { MapLegend } from '@/components/map/MapLegend';
-import { getBalagtasRoadSegmentsPolygon } from '@/services/balagtasBoundary';
+import { getBalagtasRoadSegmentsPolygon, isPointInBalagtas } from '@/services/balagtasBoundary';
 import type { Road } from '@/components/map/RoadCard';
 import { watchEvacuationCenters, watchRoads } from '@/services/mapData';
 import { colors, fontFamily, radius, shadows, spacing, typography } from '@/theme';
@@ -65,12 +65,34 @@ export default function EvacuationScreen() {
     return () => subscription?.remove();
   }, []);
 
-  const centerMarkers = useMemo(() => centers.flatMap(center => {
+  const balagtasCenters = useMemo(() => centers.filter(center => {
+    const coordinate = markerCoordinate(center);
+    return coordinate !== null && isPointInBalagtas(coordinate);
+  }), [centers]);
+  const centerMarkers = useMemo(() => balagtasCenters.flatMap(center => {
     const coordinate = markerCoordinate(center);
     return coordinate ? [{ center, coordinate }] : [];
-  }), [centers]);
+  }), [balagtasCenters]);
 
-  const mapData = useMemo(() => ({centers, roads: roads.map(road => ({ ...road, segments: road.path ? getBalagtasRoadSegmentsPolygon(road.path) : [] })), currentLocation, tab:'evacuation-centers'}), [centers,roads,currentLocation]);
+  const mapLocation = currentLocation && isPointInBalagtas(currentLocation) ? currentLocation : null;
+  const mapData = useMemo(() => ({
+    centers: balagtasCenters,
+    roads: roads.map(road => {
+      const location = typeof road.latitude === 'number' && typeof road.longitude === 'number'
+        ? { latitude: road.latitude, longitude: road.longitude }
+        : null;
+      const keepLocation = location !== null && isPointInBalagtas(location);
+      return {
+        ...road,
+        latitude: keepLocation ? road.latitude : undefined,
+        longitude: keepLocation ? road.longitude : undefined,
+        affectedEnd: road.affectedEnd && isPointInBalagtas(road.affectedEnd) ? road.affectedEnd : undefined,
+        segments: road.path ? getBalagtasRoadSegmentsPolygon(road.path) : [],
+      };
+    }).filter(road => road.segments.length > 0 || typeof road.latitude === 'number' || road.affectedEnd !== undefined),
+    currentLocation: mapLocation,
+    tab: 'evacuation-centers',
+  }), [balagtasCenters, roads, mapLocation]);
   const nearestCenter = useMemo(() => {
     if (!centerMarkers.length) return null;
     if (!currentLocation) return centerMarkers[0].center;
@@ -92,7 +114,7 @@ export default function EvacuationScreen() {
     <View style={styles.screen}>
       <AppHeader />
       <View style={styles.map}>
-        <BalagtasStreetMap data={mapData} selectedCenterId={selected?.id} onCenter={id => setSelected(centers.find(center => center.id === id) ?? null)} onRoad={() => undefined} />
+        <BalagtasStreetMap data={mapData} selectedCenterId={selected?.id} evacuationCenterMap onCenter={id => setSelected(balagtasCenters.find(center => center.id === id) ?? null)} onRoad={() => undefined} />
 
         <MapLegend />
       </View>
@@ -116,6 +138,7 @@ export default function EvacuationScreen() {
               <Text style={styles.centerName}>{selected.name}</Text>
               <Text style={[styles.status, selected.status === 'FULL' && styles.full]}>{selected.status}</Text>
             </View>
+            <Text style={styles.meta}>Record ID: {selected.displayId || selected.id}</Text>
             <Text style={styles.meta}>Occupancy</Text>
             <Text style={styles.value}>{selected.occupancy} people</Text>
             <View style={styles.progress}>
@@ -131,11 +154,11 @@ export default function EvacuationScreen() {
         ) : (
           <View style={styles.listContent}>
             <ScrollView showsVerticalScrollIndicator={false}>
-              {centers.length ? centers.map((center) => (
+              {balagtasCenters.length ? balagtasCenters.map((center) => (
                 <Pressable key={center.id} onPress={() => setSelected(center)} style={styles.row}>
                   <View style={styles.rowCopy}>
                     <Text style={styles.rowName}>{center.name}</Text>
-                    <Text style={styles.rowMeta}>{center.occupancy} occupancy</Text>
+                    <Text style={styles.rowMeta}>{center.displayId || center.id} · {center.occupancy} occupancy</Text>
                   </View>
                   <Text style={[styles.status, center.status === 'FULL' && styles.full]}>{center.status}</Text>
                 </Pressable>

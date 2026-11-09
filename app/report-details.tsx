@@ -22,6 +22,7 @@ export default function ReportDetails() {
   const [imageError, setImageError] = useState(false);
   const [viewerPhoto, setViewerPhoto] = useState<string | null>(null);
   const [viewerError, setViewerError] = useState(false);
+  /* eslint-disable react-hooks/set-state-in-effect -- reset these local fields when the route key changes. */
   useEffect(() => {
     setReport(null); setError(''); setLoading(true); setImageError(false);
     if (!user?.id || !reportId || reportId.includes('/')) { setError('Report unavailable. Please sign in.'); setLoading(false); return; }
@@ -33,6 +34,7 @@ export default function ReportDetails() {
     }, () => { clearTimeout(timeout); setLoading(false); setError('This report is unavailable or you do not have access.'); });
     return () => { clearTimeout(timeout); stop(); };
   }, [reportId, user?.id]);
+  /* eslint-enable react-hooks/set-state-in-effect */
   const photo = typeof report?.photoUrl === 'string' && report.photoUrl.startsWith('https://') ? report.photoUrl : null;
   const isRoad = String(report?.type ?? report?.reportType ?? '').toLowerCase().includes('road');
   const rawStatus = report?.verification ?? report?.status;
@@ -54,6 +56,7 @@ export default function ReportDetails() {
     {report ? <View style={styles.card}>
       {photo && !imageError ? <Pressable accessibilityRole="button" accessibilityLabel="View report photo full screen" onPress={() => { setViewerError(false); setViewerPhoto(photo); }}><Image source={{ uri: photo }} style={styles.photo} resizeMode="contain" onError={() => setImageError(true)} accessibilityLabel="Original submitted report photo" /><View pointerEvents="none" style={styles.expandIcon}><Ionicons name="expand-outline" size={20} color={colors.text.inverse} /></View></Pressable> : <View style={styles.photoPlaceholder}><Ionicons name="image-outline" size={36} color={colors.text.disabled} /><Text style={styles.meta}>{imageError ? 'Photo could not be loaded. Check your connection.' : 'No photo available'}</Text></View>}
       <View style={styles.details}>
+        <View style={styles.detailRow}><Text style={styles.detailLabel}>Report ID</Text><Text style={styles.detailValue}>{typeof report.displayId === 'string' && report.displayId ? report.displayId : reportId}</Text></View>
         <View style={styles.badges}>
           <View style={[styles.typeBadge, isRoad && styles.roadBadge]}><Ionicons name={isRoad ? 'car-outline' : 'water-outline'} size={14} color={isRoad ? '#EA580C' : colors.primary} /><Text style={[styles.typeText, isRoad && styles.roadText]}>{isRoad ? 'Road Update' : 'Flooding'}</Text></View>
           <VerificationBadge status={status} />

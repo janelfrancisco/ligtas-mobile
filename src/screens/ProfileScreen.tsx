@@ -7,10 +7,19 @@ import { PrimaryButton } from '@/components/buttons/PrimaryButton';
 import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { LocalizedTextInput as TextInput } from '@/components/common/LocalizedTextInput';
 import { BaseCard } from '@/components/cards/BaseCard';
+import { ProfileAvatar } from '@/components/common/ProfileAvatar';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { ScreenContainer } from '@/components/layout/ScreenContainer';
 import { useAuth } from '@/contexts/AuthContext';
 import { colors, fontFamily, radius, spacing, typography } from '@/theme';
+
+function displayBarangay(barangayId?: string | null) {
+  if (!barangayId) return 'Not assigned';
+  return barangayId
+    .replace(/^barangay[_-]?/i, '')
+    .replace(/[_-]+/g, ' ')
+    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
 
 export function ProfileScreen({ header }: { header?: ReactNode } = {}) {
   const { user, updateProfile } = useAuth();
@@ -54,14 +63,15 @@ export function ProfileScreen({ header }: { header?: ReactNode } = {}) {
   const details = [
     { icon: 'call-outline' as const, label: 'Mobile Number', value: user?.phone || 'Not set' },
     { icon: 'mail-outline' as const, label: 'Email', value: user?.email || 'Not set' },
-    { icon: 'location-outline' as const, label: 'Address', value: user?.address || user?.barangayId || 'Not set' },
+    { icon: 'location-outline' as const, label: 'Barangay', value: displayBarangay(user?.barangayId) },
+    { icon: 'navigate-outline' as const, label: 'Address', value: user?.address || 'Not set' },
   ];
 
   return (
     <ScreenContainer header={header ?? <AppHeader />} scrollable contentContainerStyle={styles.content} backgroundColor="#F8FAFC">
       <Text style={styles.title}>Profile</Text>
       <BaseCard style={styles.profileCard} backgroundColor={colors.background.elevated}>
-        <View style={styles.avatar}><Ionicons name="person" size={40} color={colors.primary} /></View>
+        <View style={styles.avatar}><ProfileAvatar photoURL={user?.photoURL} size={88} iconSize={40} iconName="person" /></View>
         <Text style={styles.name}>{user?.name ?? 'Not signed in'}</Text>
         <Text style={styles.role}>{user?.role ? user.role.replace(/_/g, ' ') : 'Resident'}</Text>
         <Pressable style={styles.editButton} onPress={openEditor} accessibilityLabel="Edit Profile">

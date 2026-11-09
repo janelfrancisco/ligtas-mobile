@@ -17,13 +17,13 @@ export async function requestResidentSms(phone: string, resend = false) {
   catch (error) { throw new Error(phoneAuthError(error)); }
 }
 
-export async function confirmResidentSms(input: { phone: string; verificationId: string; code: string; registration?: PhoneResidentInput }) {
+export async function confirmResidentSms(input: { phone: string; verificationId: string; code: string; registration?: PhoneResidentInput; remember?: boolean }) {
   try {
     const phone = phoneE164(input.phone);
     if (input.registration) validatePhoneResident(input.registration);
     const code = validateSmsCode(input.code);
     if (!input.verificationId) throw new Error('Request an SMS code first.');
-    await rememberSession(true);
+    await rememberSession(input.remember ?? true);
     const account = auth.currentUser?.phoneNumber === phone && verifiedChallenge?.uid === auth.currentUser.uid && verifiedChallenge.id === input.verificationId ? auth.currentUser
       : (await signInWithCredential(auth, PhoneAuthProvider.credential(input.verificationId, code))).user;
     verifiedChallenge = { id: input.verificationId, uid: account.uid };

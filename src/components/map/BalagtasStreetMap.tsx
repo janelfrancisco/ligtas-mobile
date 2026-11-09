@@ -4,14 +4,15 @@ import { WebView } from 'react-native-webview';
 import { BALAGTAS_BOUNDARY } from '@/services/balagtasBoundary';
 import { buildMobileMapDocument, mapScriptData, type StreetMapData } from '@/services/mobileMapDocument';
 
-const source = { html: buildMobileMapDocument(BALAGTAS_BOUNDARY), baseUrl: 'https://ligtas-d7a4c.firebaseapp.com/' };
-export function BalagtasStreetMap({ data, selectedCenterId, selectedRoadId, onCenter, onRoad }: {
-  data: StreetMapData; selectedCenterId?: string; selectedRoadId?: string; onCenter: (id: string) => void; onRoad: (id: string) => void;
+const baseUrl = 'https://ligtas-d7a4c.firebaseapp.com/';
+export function BalagtasStreetMap({ data, selectedCenterId, selectedRoadId, evacuationCenterMap = false, onCenter, onRoad }: {
+  data: StreetMapData; selectedCenterId?: string; selectedRoadId?: string; evacuationCenterMap?: boolean; onCenter: (id: string) => void; onRoad: (id: string) => void;
 }) {
   const webview = useRef<WebView>(null);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [revision, setRevision] = useState(0);
+  const source = useMemo(() => ({ html: buildMobileMapDocument(BALAGTAS_BOUNDARY, { evacuationCenterMap }), baseUrl }), [evacuationCenterMap]);
   const serialized = useMemo(() => mapScriptData(data), [data]);
   useEffect(() => {
     if (ready) webview.current?.injectJavaScript('window.updateMap(' + serialized + ');true;');

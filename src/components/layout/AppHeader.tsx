@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LocalizedText as DrawerText } from '@/components/common/LocalizedText';
 import { NotificationBadge } from '@/components/notifications/NotificationBadge';
+import { ProfileAvatar } from '@/components/common/ProfileAvatar';
 import { useAuth } from '@/contexts/AuthContext';
 import { useEmergencyMode } from '@/contexts/EmergencyModeContext';
 import { useNotifications } from '@/contexts/NotificationsContext';
@@ -119,7 +120,7 @@ function NavigationDrawer({
         </View>
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[styles.drawerContent, { paddingBottom: insets.bottom + 20 }]}>
           <View style={styles.drawerAccount}>
-            <View style={styles.drawerAvatar}><Ionicons name="person-outline" size={23} color={colors.primary} /></View>
+            <View style={styles.drawerAvatar}><ProfileAvatar photoURL={user?.photoURL} size={46} iconSize={23} /></View>
             <View style={styles.drawerAccountCopy}><Text style={styles.drawerAccountName}>{user?.name || 'LigTAS'}</Text><DrawerText style={styles.drawerAccountLabel}>Profile</DrawerText></View>
           </View>
           <DrawerText style={styles.drawerSection}>Menu</DrawerText>
