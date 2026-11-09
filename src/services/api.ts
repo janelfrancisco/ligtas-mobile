@@ -28,8 +28,8 @@ export type User = {
   name: string;
   email: string;
   emailVerified?: boolean;
-  phone?: string | null;
   photoURL?: string | null;
+  phone?: string | null;
   role: UserRole;
   barangayId?: string | null;
   householdId?: string | null;
@@ -74,7 +74,7 @@ function friendlyAuthError(error: unknown) {
   return error instanceof Error ? error.message : 'Request failed.';
 }
 
-async function userFromAuth(uid: string, email: string | null): Promise<User> {
+async function userFromAuth(uid: string, email: string | null, photoURL?: string | null): Promise<User> {
   const userRef = doc(db, 'users', uid);
   const snapshot = await readWithTimeout(getDoc(userRef));
   if (!snapshot.exists()) throw new Error('Your account profile is missing. Please contact your administrator.');
@@ -83,9 +83,11 @@ async function userFromAuth(uid: string, email: string | null): Promise<User> {
   return {
     id: uid,
     name: String(data.name ?? data.displayName ?? email?.split('@')[0] ?? 'User'),
-    email: String(data.email ?? email ?? ''),
+    email: String(email ?? data.email ?? ''),
+    photoURL: typeof data.photoURL === 'string' && data.photoURL
+      ? data.photoURL
+      : typeof data.photoUrl === 'string' && data.photoUrl ? data.photoUrl : photoURL ?? null,
     phone: typeof data.phone === 'string' ? data.phone : null,
-    photoURL: typeof data.photoURL === 'string' ? data.photoURL : typeof data.photoUrl === 'string' ? data.photoUrl : null,
     role: roleFromData(data.role),
     barangayId: typeof data.barangayId === 'string' ? data.barangayId : null,
     householdId: typeof data.householdId === 'string' ? data.householdId : null,
@@ -95,7 +97,7 @@ async function userFromAuth(uid: string, email: string | null): Promise<User> {
 
 export async function userFromFirebaseUser(firebaseUser: FirebaseUser): Promise<AuthResponse> {
   return {
-    user: { ...await userFromAuth(firebaseUser.uid, firebaseUser.email), emailVerified: firebaseUser.emailVerified },
+    user: { ...await userFromAuth(firebaseUser.uid, firebaseUser.email, firebaseUser.photoURL), emailVerified: firebaseUser.emailVerified },
     token: await firebaseUser.getIdToken(),
   };
 }
@@ -125,7 +127,11 @@ export function watchCurrentAuthUser(
         clearTimeout(profileTimer);
         const data = snapshot.data();
         onUser({ token, user: { id: firebaseUser.uid, name: String(data.name ?? data.displayName ?? ''),
-          email: String(data.email ?? firebaseUser.email ?? ''), emailVerified: firebaseUser.emailVerified, phone: data.phone ?? null, photoURL: data.photoURL ?? data.photoUrl ?? null, role: roleFromData(data.role),
+          email: firebaseUser.email ?? '', emailVerified: firebaseUser.emailVerified,
+          photoURL: typeof data.photoURL === 'string' && data.photoURL
+            ? data.photoURL
+            : typeof data.photoUrl === 'string' && data.photoUrl ? data.photoUrl : firebaseUser.photoURL ?? null,
+          phone: data.phone ?? null, role: roleFromData(data.role),
           barangayId: data.barangayId ?? null, householdId: data.householdId ?? null, address: data.address ?? null } });
       } catch (error) { onError?.(friendlyAuthError(error)); }
     }, (error) => { clearTimeout(profileTimer); onUser(null); onError?.(friendlyAuthError(error)); });
@@ -138,7 +144,7 @@ async function authResponseForCurrentUser(): Promise<AuthResponse> {
   if (!currentUser) throw new Error('No signed-in user.');
 
   return {
-    user: { ...await userFromAuth(currentUser.uid, currentUser.email), emailVerified: currentUser.emailVerified },
+    user: { ...await userFromAuth(currentUser.uid, currentUser.email, currentUser.photoURL), emailVerified: currentUser.emailVerified },
     token: await currentUser.getIdToken(),
   };
 }
@@ -247,7 +253,10 @@ export async function updateUserProfile(input: {
 }
 
 export async function logout() {
-  await unregisterPushBeforeLogout();
+  // A network failure while retiring the server-side device token must not
+  // trap the user in an authenticated session they explicitly logged out of.
+  try { await unregisterPushBeforeLogout(); }
+  catch (error) { console.warn('Unable to unregister push notifications before logout.', error); }
   await firebaseSignOut(auth);
 }
 

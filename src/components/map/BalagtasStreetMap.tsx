@@ -4,14 +4,16 @@ import { WebView } from 'react-native-webview';
 import { BALAGTAS_BOUNDARY } from '@/services/balagtasBoundary';
 import { buildMobileMapDocument, mapScriptData, type StreetMapData } from '@/services/mobileMapDocument';
 
-export function BalagtasStreetMap({ data, selectedCenterId, selectedRoadId, evacuationCenterOnly = false, onCenter, onRoad }: {
-  data: StreetMapData; selectedCenterId?: string; selectedRoadId?: string; evacuationCenterOnly?: boolean; onCenter: (id: string) => void; onRoad: (id: string) => void;
+const baseUrl = 'https://ligtas-d7a4c.firebaseapp.com/';
+export function BalagtasStreetMap({ data, selectedCenterId, selectedRoadId, evacuationCenterMap = false, evacuationCenterOnly = false, onCenter, onRoad }: {
+  data: StreetMapData; selectedCenterId?: string; selectedRoadId?: string; evacuationCenterMap?: boolean; evacuationCenterOnly?: boolean; onCenter: (id: string) => void; onRoad: (id: string) => void;
 }) {
+  const centerOnly = evacuationCenterMap || evacuationCenterOnly;
   const webview = useRef<WebView>(null);
-  const source = useMemo(() => ({ html: buildMobileMapDocument(BALAGTAS_BOUNDARY, { evacuationCenterOnly }), baseUrl: 'https://ligtas-d7a4c.firebaseapp.com/' }), [evacuationCenterOnly]);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [revision, setRevision] = useState(0);
+  const source = useMemo(() => ({ html: buildMobileMapDocument(BALAGTAS_BOUNDARY, { evacuationCenterMap: centerOnly }), baseUrl }), [centerOnly]);
   const serialized = useMemo(() => mapScriptData(data), [data]);
   useEffect(() => {
     if (ready) webview.current?.injectJavaScript('window.updateMap(' + serialized + ');true;');
@@ -24,7 +26,7 @@ export function BalagtasStreetMap({ data, selectedCenterId, selectedRoadId, evac
     else webview.current?.injectJavaScript('window.clearSelection();true;');
   }, [ready, selectedCenterId, selectedRoadId]);
   return <View style={StyleSheet.absoluteFill}>
-    <WebView key={`${revision}-${evacuationCenterOnly}`} ref={webview} source={source} style={styles.map} originWhitelist={['https://*']} javaScriptEnabled domStorageEnabled applicationNameForUserAgent="LigTAS/1.0" setSupportMultipleWindows={false}
+    <WebView key={`${revision}-${centerOnly}`} ref={webview} source={source} style={styles.map} originWhitelist={['https://*']} javaScriptEnabled domStorageEnabled applicationNameForUserAgent="LigTAS/1.0" setSupportMultipleWindows={false}
       onShouldStartLoadWithRequest={request => {
         if (request.url === source.baseUrl || request.url === 'about:blank' || request.url.startsWith('data:text/html')) return true;
         if (['https://www.openstreetmap.org/', 'https://openfreemap.org/', 'https://openmaptiles.org/'].some(url => request.url.startsWith(url))) void Linking.openURL(request.url).catch(() => undefined);

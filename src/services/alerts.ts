@@ -39,6 +39,7 @@ function isPublishedAlert(data: any) {
 
 export type SavedAlertDetails = {
   id: string;
+  displayId: string;
   severity: AlertCardData['category'];
   title: string;
   issuedBy: string;
@@ -59,6 +60,7 @@ function alertDetailsFromDoc(id: string, data: any): SavedAlertDetails {
 
   return {
     id,
+    displayId: typeof data.displayId === 'string' && data.displayId ? data.displayId : id,
     severity: toCategory(data),
     title: data.title ?? data.alertType ?? 'Flood alert',
     issuedBy: data.createdBy?.includes('lgu') ? 'LGU' : data.source ?? 'MDRRMO',
@@ -88,6 +90,7 @@ export function watchAlerts(onChange: (alerts: AlertCardData[]) => void, onError
       const data = item.data();
       return {
         id: item.id,
+        displayId: typeof data.displayId === 'string' && data.displayId ? data.displayId : item.id,
         category: toCategory(data),
         title: data.title ?? data.alertType ?? 'Flood alert',
         description: data.message ?? data.description ?? 'No details provided.',

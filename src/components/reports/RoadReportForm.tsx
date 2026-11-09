@@ -7,7 +7,7 @@ import { LocalizedText as Text } from "@/components/common/LocalizedText";
 import { LocalizedTextInput as TextInput } from "@/components/common/LocalizedTextInput";
 import { UploadPhotoCard } from "@/components/reports/UploadPhotoCard";
 import { ReportLocationPicker } from './ReportLocationPicker';
-import { hasReportPoint, reportLocationInput, type ReportLocation } from '@/services/reportLocations';
+import { hasReportPoint, hasValidReportLocation, reportLocationInput, type ReportLocation } from '@/services/reportLocations';
 import type { RoadReportInput } from "@/services/reports";
 import { colors, fontFamily, radius, spacing, typography } from "@/theme";
 
@@ -36,7 +36,7 @@ export function RoadReportForm({
   const [location, setLocation] = useState<ReportLocation>({ address: '' });
   const [description, setDescription] = useState("");
   const [photoUri, setPhotoUri] = useState<string | null>(null);
-  const canSubmit = Boolean(status && floodingLevel && cause && hasReportPoint(location) && description.trim());
+  const canSubmit = Boolean(status && floodingLevel && cause && hasValidReportLocation(location) && description.trim());
 
   const pickPhoto = async () => {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { InputField } from '@/components/inputs/InputField';
@@ -40,7 +41,11 @@ export default function PhoneLoginScreen() {
   const confirm = async () => {
     if (busy.current || !challenge) return;
     busy.current = true; setLoading(true); setError('');
-    try { await confirmSms({ ...challenge, code }); router.replace('/(tabs)/home'); }
+    try {
+      const remember = await AsyncStorage.getItem('ligtas:remember-me:v1').catch(() => null);
+      await confirmSms({ ...challenge, code, remember: remember === 'true' });
+      router.replace('/(tabs)/home');
+    }
     catch (err) { setError(err instanceof Error ? err.message : 'Unable to sign in.'); }
     finally { busy.current = false; setLoading(false); }
   };

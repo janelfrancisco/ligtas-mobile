@@ -1,14 +1,19 @@
+import { affectedReportPath } from './approvedRoadIssues';
 import { BALAGTAS_BOUNDARY, isPointInBalagtas } from './balagtasBoundary';
 import { ROAD_NETWORK } from './roadNetworkData';
-export type ReportLocation = { address: string; latitude?: number; longitude?: number; selectedRoadId?: string };
+export type ReportLocation = { address: string; latitude?: number; longitude?: number; selectedRoadId?: string; endPoint?: Point };
 export type LocationSuggestion = ReportLocation & { id: string; kind: 'Road' | 'Place' | 'Area'; detail: string; latitude: number; longitude: number };
 export type Point = { latitude: number; longitude: number };
 export function hasReportPoint(value: ReportLocation): value is ReportLocation & Point {
   return Number.isFinite(value.latitude) && Number.isFinite(value.longitude) && isPointInBalagtas(value as Point);
 }
+export function hasValidReportLocation(value: ReportLocation) {
+ return Boolean(value.address.trim() && hasReportPoint(value) && (!value.endPoint || (hasReportPoint({address:'',...value.endPoint}) && Math.hypot(value.latitude!-value.endPoint.latitude,value.longitude!-value.endPoint.longitude)>=0.00001)));
+}
 export function reportLocationInput(value: ReportLocation) {
   if (!value.address.trim() || !hasReportPoint(value)) throw new Error('Select a location or place a pin inside Balagtas before submitting.');
-  return { location: value.address.trim(), latitude: value.latitude, longitude: value.longitude, ...(value.selectedRoadId ? { selectedRoadId: value.selectedRoadId } : {}) };
+  if (value.endPoint && (!hasReportPoint({ address: '', ...value.endPoint }) || Math.hypot(value.latitude - value.endPoint.latitude, value.longitude - value.endPoint.longitude) < 0.00001)) throw new Error('Choose two distinct points inside Balagtas.');
+  return { ...(value.endPoint ? { affectedEnd: value.endPoint, affectedStart: { latitude: value.latitude, longitude: value.longitude }, path: affectedReportPath({ latitude: value.latitude, longitude: value.longitude }, value.endPoint) } : {}), location: value.address.trim(), latitude: value.latitude, longitude: value.longitude, ...(value.selectedRoadId ? { selectedRoadId: value.selectedRoadId } : {}) };
 }
 const normalize = (value: string) => value.toLowerCase().replace(/mcarthur/g, 'macarthur').replace(/[^a-z0-9]+/g, ' ').trim();
 const roads: LocationSuggestion[] = ROAD_NETWORK.flatMap(road => {

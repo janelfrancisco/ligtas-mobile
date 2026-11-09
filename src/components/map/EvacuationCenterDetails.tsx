@@ -16,6 +16,10 @@ export function EvacuationCenterDetails({ center }: EvacuationCenterDetailsProps
         <StatusBadge status={center.status} />
       </View>
       <View style={styles.detailBlock}>
+        <Text style={styles.meta}>Record ID</Text>
+        <Text style={styles.body}>{center.displayId || center.id}</Text>
+      </View>
+      <View style={styles.detailBlock}>
         <Text style={styles.meta}>Occupancy</Text>
         <Text style={styles.occupancy}>{center.occupied}/{center.capacity} people</Text>
       </View>

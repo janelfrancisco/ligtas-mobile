@@ -10,6 +10,7 @@ export type AlertCategory = 'Critical' | 'Weather' | 'Community';
 
 export type AlertCardData = {
   id: string;
+  displayId?: string;
   category: AlertCategory;
   title: string;
   description: string;
@@ -49,9 +50,9 @@ const appearances: Record<AlertCategory, AlertAppearance> = {
   },
 };
 
-export function AlertCard({ id, category, title, description, source, timestamp, onPress }: AlertCardProps) {
+export function AlertCard({ id, displayId, category, title, description, source, timestamp, onPress }: AlertCardProps) {
   const appearance = appearances[category];
-  const alert = { id, category, title, description, source, timestamp };
+  const alert = { id, displayId, category, title, description, source, timestamp };
 
   return (
     <Pressable accessibilityRole="button" onPress={() => onPress(alert)} style={({ pressed }) => pressed && styles.pressed}>
@@ -62,7 +63,8 @@ export function AlertCard({ id, category, title, description, source, timestamp,
           </View>
           <View style={styles.content}>
             <Text style={[styles.title, { color: appearance.iconColor }]}>{title}</Text>
-            <Text style={styles.description} numberOfLines={3}>{description}</Text>
+            <Text style={styles.recordId}>{displayId || id}</Text>
+            <Text style={styles.description}>{description}</Text>
             <Text style={styles.meta}>{source} {'\u2022'} {timestamp}</Text>
           </View>
         </View>
@@ -108,6 +110,7 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     marginBottom: spacing.xs,
   },
+  recordId: { ...typography.styles.caption, fontSize: 10, color: colors.text.disabled, marginBottom: spacing.xs },
   meta: {
     ...typography.styles.caption,
     fontFamily: fontFamily.medium,

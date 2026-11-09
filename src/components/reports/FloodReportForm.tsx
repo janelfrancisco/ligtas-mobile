@@ -1,5 +1,5 @@
 import { ReportLocationPicker } from './ReportLocationPicker';
-import { hasReportPoint, reportLocationInput, type ReportLocation } from '@/services/reportLocations';
+import { hasValidReportLocation, reportLocationInput, type ReportLocation } from '@/services/reportLocations';
 import { useState } from 'react';
 import * as ImagePicker from 'expo-image-picker';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -18,7 +18,7 @@ export function FloodReportForm({ onBack, onSubmit, submitting = false }: Props)
   const [location, setLocation] = useState<ReportLocation>({ address: '' });
   const [description, setDescription] = useState('');
   const [photoUri, setPhotoUri] = useState<string | null>(null);
-  const canSubmit = Boolean(level && hasReportPoint(location) && description.trim());
+  const canSubmit = Boolean(level && hasValidReportLocation(location) && description.trim());
   const pickPhoto = async () => {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) return;

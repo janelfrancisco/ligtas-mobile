@@ -1,11 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, usePathname, type Href } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LocalizedText as DrawerText } from '@/components/common/LocalizedText';
 import { NotificationBadge } from '@/components/notifications/NotificationBadge';
+import { ProfileAvatar } from '@/components/common/ProfileAvatar';
 import { useAuth } from '@/contexts/AuthContext';
 import { useEmergencyMode } from '@/contexts/EmergencyModeContext';
 import { useNotifications } from '@/contexts/NotificationsContext';
@@ -119,7 +120,7 @@ function NavigationDrawer({
         </View>
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[styles.drawerContent, { paddingBottom: insets.bottom + 20 }]}>
           <View style={styles.drawerAccount}>
-            <View style={styles.drawerAvatar}>{user?.photoURL ? <Image source={{ uri: user.photoURL }} style={styles.drawerAvatarImage} accessibilityLabel="Profile picture" /> : <Ionicons name="person-outline" size={23} color={colors.primary} />}</View>
+            <View style={styles.drawerAvatar}><ProfileAvatar photoURL={user?.photoURL} size={46} iconSize={23} /></View>
             <View style={styles.drawerAccountCopy}><Text style={styles.drawerAccountName}>{user?.name || 'LigTAS'}</Text><DrawerText style={styles.drawerAccountLabel}>Profile</DrawerText></View>
           </View>
           <DrawerText style={styles.drawerSection}>Menu</DrawerText>
@@ -269,7 +270,6 @@ const styles = StyleSheet.create({
   drawerClose: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   drawerAccount: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, marginBottom: 24, borderRadius: radius.md, backgroundColor: '#EAF3FF' },
   drawerAvatar: { width: 46, height: 46, borderRadius: radius.full, backgroundColor: colors.background.default, alignItems: 'center', justifyContent: 'center' },
-  drawerAvatarImage: { width: 46, height: 46, borderRadius: radius.full },
   drawerAccountCopy: { flex: 1, gap: 3 },
   drawerAccountName: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 15, color: colors.text.primary },
   drawerAccountLabel: { ...typography.styles.caption, color: colors.text.secondary },

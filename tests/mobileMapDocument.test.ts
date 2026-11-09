@@ -15,6 +15,26 @@ test('street map HTML is self-contained and its startup script parses', () => {
  assert.ok(!html.includes('<script src='));
 });
 
+test('evacuation center map bounds and boundary filter are scoped away from other maps', () => {
+ const boundary = [{latitude:14.8,longitude:120.9},{latitude:14.81,longitude:120.9},{latitude:14.8,longitude:120.91}];
+ const regularHtml = buildMobileMapDocument(boundary);
+ const evacuationHtml = buildMobileMapDocument(boundary, {evacuationCenterMap:true});
+ const evacuationAliasHtml = buildMobileMapDocument(boundary, {evacuationCenterOnly:true});
+ assert.equal(evacuationAliasHtml, evacuationHtml);
+ const regularStartup = [...regularHtml.matchAll(/<script>([\s\S]*?)<\/script>/g)].at(-1)![1];
+ const evacuationStartup = [...evacuationHtml.matchAll(/<script>([\s\S]*?)<\/script>/g)].at(-1)![1];
+ assert.ok(regularStartup.includes('minZoom:11'));
+ assert.ok(regularStartup.includes('maxBounds:[[-85,-180],[85,180]]'));
+ assert.ok(evacuationStartup.includes('minZoom:12.5'));
+ assert.ok(evacuationStartup.includes('maxBounds:[[14.795,120.894],[14.815,120.916]]'));
+ assert.ok(evacuationStartup.includes('if(!valid(center)||(true&&!insideBoundary(center)))return'));
+ assert.ok(evacuationStartup.includes('(!true||insideBoundary(data.currentLocation))'));
+
+ const checker = evacuationStartup.slice(evacuationStartup.indexOf('function valid(p)'), evacuationStartup.indexOf('function title(text)'));
+ const checks = vm.runInNewContext(`(()=>{const boundary=[[14.8,120.9],[14.81,120.9],[14.8,120.91]];${checker};return [insideBoundary({latitude:14.802,longitude:120.902}),insideBoundary({latitude:14.88,longitude:120.9})]})()`);
+ assert.deepEqual(Array.from(checks), [true,false]);
+});
+
 test('outside shading uses an opaque gray world ring with the exact boundary as a transparent hole', () => {
  const boundary = [{latitude:14.8,longitude:120.9},{latitude:14.81,longitude:120.9},{latitude:14.8,longitude:120.91}];
  const html = buildMobileMapDocument(boundary);

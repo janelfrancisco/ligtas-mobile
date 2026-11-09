@@ -1,5 +1,6 @@
+import { reportLocationInput } from './reportLocations';
 import { incidentRoadPath } from './approvedRoadIssues';
-import { buildReportReview } from './reportReview';
+import { assertBarangayReportReviewer, buildReportReview } from './reportReview';
 import { reportBarangayLabel } from '@/services/reportPresentation';
 import { reportPhotoFile } from '@/services/reportPhotoFile';
 import {
@@ -30,7 +31,8 @@ import {
   getRoadById,
 } from "@/services/nearestRoad";
 
-export type FloodReportInput = {
+type ReportExtent = { affectedStart?: { latitude: number; longitude: number }; affectedEnd?: { latitude: number; longitude: number }; path?: { latitude: number; longitude: number }[] };
+export type FloodReportInput = ReportExtent & {
   latitude?: number;
   longitude?: number;
   waterLevel: string;
@@ -39,7 +41,7 @@ export type FloodReportInput = {
   photoUri?: string | null;
 };
 
-export type RoadReportInput = {
+export type RoadReportInput = ReportExtent & {
   roadStatus: string;
   floodingLevel: string;
   cause: string;
@@ -236,6 +238,7 @@ async function requireOfficialProfile() {
 function feedReportFromDoc(id: string, data: any): FeedReport {
   return {
     id,
+    displayId: typeof data.displayId === "string" && data.displayId ? data.displayId : id,
     location: String(data.location ?? data.address ?? "No location provided."),
     description: String(
       data.description ?? data.details ?? "No description provided.",
@@ -255,6 +258,7 @@ function feedReportFromDoc(id: string, data: any): FeedReport {
 function myReportFromDoc(id: string, data: any): MyReport {
   return {
     id,
+    displayId: typeof data.displayId === "string" && data.displayId ? data.displayId : id,
     type: reportType(data),
     verification: normalizeStatus(
       data.verification ?? data.status,
@@ -370,12 +374,15 @@ export function watchReports(
 }
 
 export async function updateReportStatus(id: string, status: 'Pending' | 'Verified' | 'Rejected' | 'Resolved') {
+  if (status === 'Resolved') throw new Error('Only the LGU Admin can mark a report as Resolved. Coordinate the latest conditions with your LGU.');
   const official = await requireOfficialProfile();
+  assertBarangayReportReviewer(official);
   const reportRef = doc(db, 'reports', id);
   await runTransaction(db, async (transaction) => {
     const report = (await transaction.get(reportRef)).data();
     if (!report) throw new Error('Report not found.');
-    if (official.role !== 'LGU_ADMIN' && (!official.barangayId || report.barangayId !== official.barangayId)) throw new Error('This report belongs to another barangay.');
+    assertBarangayReportReviewer(official, report);
+    if (report.status === 'Resolved') throw new Error('This report has already been resolved by the LGU Admin.');
     const roadRef = report.roadConditionId ? doc(db, 'roadConditions', report.roadConditionId) : null;
     const road = roadRef ? await transaction.get(roadRef) : null;
     const values = buildReportReview(report, status, official, serverTimestamp());
@@ -403,6 +410,7 @@ async function uploadQueuedReport(job: OutboxJob) {
   if (!profile.barangayId) throw new Error('Your account needs an assigned barangay before submitting reports.');
   const input = job.payload.input as RoadReportInput & FloodReportInput;
   const type = job.payload.type as 'road' | 'flood';
+  const extent = input.affectedEnd ? reportLocationInput({ address: input.location, latitude: input.latitude, longitude: input.longitude, endPoint: input.affectedEnd }) : null;
   const reportRef = doc(db, 'reports', job.id);
   if ((await readWithTimeout(getDoc(reportRef))).exists()) return;
   if (job.payload.photoUrl === undefined) {
@@ -415,7 +423,7 @@ async function uploadQueuedReport(job: OutboxJob) {
   const common = {
     location: input.location.trim(), description: input.description.trim(), reporterId: job.ownerId,
     reporterName: profile.name, barangayId: profile.barangayId, photoUrl: job.payload.photoUrl,
-    ...mapPoint, verification: verified ? 'Verified' : 'Pending', status: verified ? 'Verified' : 'Pending',
+    ...mapPoint, ...(extent ? { affectedStart: extent.affectedStart, affectedEnd: extent.affectedEnd, path: extent.path } : {}), verification: verified ? 'Verified' : 'Pending', status: verified ? 'Verified' : 'Pending',
     priority: reportPriority(input.waterLevel ?? input.floodingLevel, input.roadStatus),
     submittedByOfficial: verified, createdByRole: profile.role, submittedAt: job.createdAt,
     ...(verified ? { verifiedBy: profile.id, verifiedByName: profile.name, verifiedAt: serverTimestamp() } : {}),
@@ -423,7 +431,7 @@ async function uploadQueuedReport(job: OutboxJob) {
   };
   const roadValues = type === 'road' ? { roadStatus: input.roadStatus, floodingLevel: input.floodingLevel, cause: input.cause,
     roadName: matched?.name ?? input.location, matchedRoadId: matched?.id ?? null,
-    matchSource: matched?.matchSource ?? 'unmatched', path: incidentRoadPath({ ...mapPoint, path: matched?.path, matchedRoadId: matched?.id }) ?? null, roadConditionId: job.id } : {};
+    matchSource: matched?.matchSource ?? 'unmatched', path: extent ? extent.path : incidentRoadPath({ ...mapPoint, path: matched?.path, matchedRoadId: matched?.id }) ?? null, roadConditionId: job.id } : {};
   await runTransaction(db, async (transaction) => {
     if ((await transaction.get(reportRef)).exists()) return;
     transaction.set(reportRef, { ...common, type, reportType: type,

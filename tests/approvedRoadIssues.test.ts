@@ -3,7 +3,7 @@ import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { approvedRoadIssue, incidentRoadPath } from '../src/services/approvedRoadIssues';
+import { approvedRoadIssue, incidentRoadPath, affectedReportPath, snapReportPoint } from '../src/services/approvedRoadIssues';
 import { ROAD_NETWORK } from '../src/services/roadNetworkData';
 import { isPointInBalagtas } from '../src/services/balagtasBoundary';
 import { buildMobileMapDocument } from '../src/services/mobileMapDocument';
@@ -72,9 +72,33 @@ test('the real map renderer draws issue lines and retains the exact incident pin
  const layer:any={addTo:()=>layer,bindTooltip:(text:string)=>{labels.push(text);return layer;},on:()=>layer};
  const window:any={};
  vm.runInNewContext(update,{window,records:{clearLayers:()=>undefined},markers:new Map(),roadLines:new Map(),location:null,locateButton:null,highlight:()=>undefined,
- valid:(p:any)=>Number.isFinite(p.latitude)&&Number.isFinite(p.longitude),pair:(p:any)=>[p.latitude,p.longitude],title:(text:string)=>text,
+ valid:(p:any)=>Number.isFinite(p?.latitude)&&Number.isFinite(p?.longitude),pair:(p:any)=>[p.latitude,p.longitude],title:(text:string)=>text,
  L:{polyline:(path:any,options:any)=>{lines.push({path,options});return layer;},circleMarker:(point:any)=>{pins.push(point);return layer;},latLngBounds:()=>({})}});
  const issue=approvedRoadIssue('r',saved,'Now')!;
  window.updateMap({centers:[],roads:[{...issue,segments:[issue.path]}],currentLocation:null,tab:'evacuation-centers'});
  assert.equal(lines[0].options.color,'#dc2626');assert.equal(pins[0][0],pin.latitude);assert.ok(labels.some(label=>label.includes('Knee Level')));
+ const end={latitude:pin.latitude+0.0001,longitude:pin.longitude};
+ window.updateMap({centers:[],roads:[{...issue,affectedEnd:end,segments:[[pin,end]]}],currentLocation:null,tab:'roads'});assert.deepEqual(pins.at(-1),[end.latitude,end.longitude]);
+});
+
+test('approved A/B extent survives approval without clipping and disappears on resolution',()=>{
+ const start=road.coordinates[0],end=road.coordinates.at(-1)!;const path=affectedReportPath(start,end);
+ assert.deepEqual(path[0],start);assert.deepEqual(path.at(-1),end);assert.ok(path.length>=road.coordinates.length);
+ const report={...saved,...start,type:'flood',affectedStart:start,affectedEnd:end,path};
+ assert.deepEqual(approvedRoadIssue('extent',report,'Now')?.path,path);
+ assert.equal(approvedRoadIssue('extent',{...report,status:'Resolved'},'Now'),null);
+ assert.throws(()=>affectedReportPath(start,{latitude:14.6,longitude:120.98}),/inside/);
+});
+
+test('manual pins snap onto the chosen road within 40 metres and leave distant pins alone',()=>{
+ const a=road.coordinates[0],b=road.coordinates[1];
+ const middle={latitude:(a.latitude+b.latitude)/2,longitude:(a.longitude+b.longitude)/2};
+ const requested={latitude:middle.latitude+0.00005,longitude:middle.longitude+0.00005};
+ const snapped=snapReportPoint(requested,road.id);assert.ok(snapped);assert.equal(snapped.roadId,road.id);
+ assert.notDeepEqual(snapped.point,requested);
+ assert.ok(snapReportPoint(snapped.point,road.id));
+ assert.equal(snapReportPoint({latitude:14.6,longitude:120.98}),null);
+ assert.equal(snapReportPoint(requested,'missing-road'),null);
+ const end=snapReportPoint(road.coordinates.at(-1)!,road.id)!;
+ const path=affectedReportPath(snapped.point,end.point);assert.deepEqual(path[0],snapped.point);assert.deepEqual(path.at(-1),end.point);
 });
