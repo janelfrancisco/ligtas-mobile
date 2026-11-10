@@ -1,6 +1,9 @@
-import { createContext, ReactNode, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState, type AppStateStatus } from 'react-native';
 
 import { loginOfficial, loginResident, logout, registerResident, refreshEmailVerification, setAuthToken, updateUserProfile, watchCurrentAuthUser, type User } from '@/services/api';
+import { auth } from '@/services/firebase';
+import { isForegroundTransition, recordAuthenticatedActivity } from '@/services/accountActivity';
 
 import { confirmResidentSms } from '@/services/phoneAuth';
 import type { PhoneResidentInput } from '@/services/phoneRegistration';
@@ -28,6 +31,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(null);
   const [initializing, setInitializing] = useState(true);
   const [hasSessionLogin, setHasSessionLogin] = useState(false);
+  const appState = useRef<AppStateStatus>(AppState.currentState);
 
   const applyAuth = (nextUser: User, nextToken: string) => {
     setUser(nextUser);
@@ -49,6 +53,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     setInitializing(false);
   }, () => setInitializing(false)), []);
+
+  useEffect(() => {
+    if (initializing || !user?.id) return;
+    const current = auth.currentUser;
+    if (current?.uid === user.id) void recordAuthenticatedActivity(current);
+  }, [initializing, user?.id]);
+
+  useEffect(() => {
+    appState.current = AppState.currentState;
+    const subscription = AppState.addEventListener('change', nextState => {
+      const shouldRecord = isForegroundTransition(appState.current, nextState);
+      appState.current = nextState;
+      if (!shouldRecord || !user?.id) return;
+      const current = auth.currentUser;
+      if (current?.uid === user.id) void recordAuthenticatedActivity(current);
+    });
+    return () => subscription.remove();
+  }, [user?.id]);
 
   const value = useMemo<AuthContextValue>(() => ({
     user,
