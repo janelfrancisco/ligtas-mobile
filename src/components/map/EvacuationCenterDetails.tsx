@@ -1,3 +1,4 @@
+import { LocationText } from '@/components/common/LocationText';
 import { mapDirectionsUrl } from '@/services/mapNavigation';
 import { Alert, Linking, Pressable, StyleSheet, View } from 'react-native';
 
@@ -14,7 +15,7 @@ export function EvacuationCenterDetails({ center }: EvacuationCenterDetailsProps
   return (
     <View style={styles.content}>
       <View style={styles.titleRow}>
-        <Text style={styles.title}>{center.name}</Text>
+        <LocationText style={styles.title} value={center.name} />
         <StatusBadge status={center.status} />
       </View>
       <View style={styles.detailBlock}>
@@ -37,7 +38,7 @@ export function EvacuationCenterDetails({ center }: EvacuationCenterDetailsProps
       </View>
       <View style={styles.detailBlock}>
         <Text style={styles.meta}>Address</Text>
-        <Text style={styles.body}>{center.address}</Text>
+        <LocationText style={styles.body} value={center.address} />
       </View>
       {center.facilities?.length ? <View style={styles.detailBlock}><Text style={styles.meta}>Facilities</Text><Text style={styles.body}>{center.facilities.join(', ')}</Text></View> : null}
       {center.contactPerson || center.contactNumber ? <View style={styles.detailBlock}><Text style={styles.meta}>Contact</Text><Text style={styles.body}>{[center.contactPerson, center.contactNumber].filter(Boolean).join(' · ')}</Text></View> : null}

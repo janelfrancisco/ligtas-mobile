@@ -1,3 +1,4 @@
+import { ExpandableAlertMessage } from '@/components/alerts/ExpandableAlertMessage';
 import { Ionicons } from '@expo/vector-icons';
 import type { ComponentProps } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -64,7 +65,7 @@ export function AlertCard({ id, displayId, category, title, description, source,
           <View style={styles.content}>
             <Text style={[styles.title, { color: appearance.iconColor }]}>{title}</Text>
             <Text style={styles.recordId}>{displayId || id}</Text>
-            <Text style={styles.description}>{description}</Text>
+            <ExpandableAlertMessage style={styles.description} message={description} />
             <Text style={styles.meta}>{source} {'\u2022'} {timestamp}</Text>
           </View>
         </View>

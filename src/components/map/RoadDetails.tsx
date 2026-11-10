@@ -1,3 +1,4 @@
+import { LocationText } from '@/components/common/LocationText';
 import { mapDirectionsUrl } from '@/services/mapNavigation';
 import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -11,13 +12,13 @@ export function RoadDetails({ road }: RoadDetailsProps) {
   return (
     <View style={styles.content}>
       <View style={styles.titleRow}>
-        <Text style={styles.title}>{road.name}</Text>
+        <LocationText style={styles.title} value={road.name} />
         <StatusBadge status={road.status} />
       </View>
       <Detail label="Current condition" value={road.description} />
       {road.reason ? <Detail label="Reason" value={road.reason} /> : null}
       <Detail label="Last updated" value={road.lastUpdated} />
-      <Detail label="Location" value={road.location} />
+      <View style={styles.detailBlock}><Text style={styles.meta}>Location</Text><LocationText style={styles.body} value={road.location} /></View>
       <Pressable style={styles.button} onPress={() => { void Linking.openURL(mapDirectionsUrl({ ...road, address: road.location })).catch(() => Alert.alert('Unable to open directions', 'Please try again or open your maps app.')); }} accessibilityRole="button">
         <Text style={styles.buttonText}>Get directions</Text>
       </Pressable>

@@ -1,3 +1,4 @@
+import { LocationText } from '@/components/common/LocationText';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors, fontFamily, radius, spacing, typography } from '@/theme';
@@ -38,7 +39,7 @@ export function EvacuationCenterCard({ id, displayId, name, occupancy, status, o
   const content = (
     <>
       <View style={styles.textBlock}>
-        <Text style={styles.name} numberOfLines={1}>{name}</Text>
+        <LocationText style={styles.name} numberOfLines={1} value={name} />
         <Text style={styles.recordId}>{displayId || id}</Text>
         <Text style={styles.occupancy}>Occupancy: {occupancy}</Text>
         {(!Number.isFinite(latitude) || !Number.isFinite(longitude)) ? <Text style={styles.occupancy}>Map location not available yet</Text> : null}

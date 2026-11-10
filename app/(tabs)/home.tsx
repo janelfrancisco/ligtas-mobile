@@ -1,3 +1,4 @@
+import { ExpandableAlertMessage } from '@/components/alerts/ExpandableAlertMessage';
 import { WeatherArtwork } from '@/components/common/WeatherArtwork';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
@@ -10,6 +11,7 @@ import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { FloatingActionButton } from '@/components/layout/FloatingActionButton';
 import { ScreenContainer } from '@/components/layout/ScreenContainer';
+import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { watchAlerts } from '@/services/alerts';
 import { describeWeather, readCachedBalagtasWeather, refreshBalagtasWeather, type BalagtasWeather } from '@/services/weather';
@@ -35,9 +37,8 @@ type HomeAlert = {
 
 export default function HomeTabScreen() {
   const { t } = useLanguage();
-  const [alerts, setAlerts] = useState<HomeAlert[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
+  const { user } = useAuth();
+  const [alertState, setAlertState] = useState<{ owner?: string; scope?: string | null; attempt: number; alerts: HomeAlert[]; error: boolean } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [weather, setWeather] = useState<BalagtasWeather | null>(null);
   const [weatherLoading, setWeatherLoading] = useState(true);
@@ -45,10 +46,14 @@ export default function HomeTabScreen() {
   const weatherLoaded = useRef(false);
   const lastManualWeatherRefresh = useRef(0);
 
+  const currentAlerts = alertState?.owner === user?.id && alertState?.scope === user?.barangayId && alertState?.attempt === attempt ? alertState : null;
+  const alerts = currentAlerts?.alerts ?? [];
+  const loading = !currentAlerts;
+  const error = currentAlerts?.error ?? false;
+
   useEffect(() => {
     return watchAlerts((items) => {
-    setLoading(false);
-    setAlerts(items.slice(0, 3).map((alert) => ({
+    setAlertState({ owner: user?.id, scope: user?.barangayId, attempt, error: false, alerts: items.slice(0, 3).map((alert) => ({
       id: alert.id,
       displayId: alert.displayId || alert.id,
       title: alert.title,
@@ -57,9 +62,9 @@ export default function HomeTabScreen() {
       accent: alert.category === 'Critical' ? '#F9D9D5' : alert.category === 'Weather' ? '#F7E2CE' : '#DDEFD8',
       icon: alert.category === 'Critical' ? 'alert-circle-outline' : alert.category === 'Weather' ? 'rainy-outline' : 'megaphone-outline',
       iconColor: alert.category === 'Critical' ? '#DC2626' : alert.category === 'Weather' ? '#D97706' : '#2E7D32',
-    })));
-  }, () => { setLoading(false); setError(true); });
-  }, [attempt]);
+    })) });
+  }, () => { setAlertState({ owner: user?.id, scope: user?.barangayId, attempt, alerts: [], error: true }); }, user?.barangayId);
+  }, [attempt, user?.id, user?.barangayId]);
 
   useEffect(() => {
     let active = true;
@@ -150,7 +155,7 @@ export default function HomeTabScreen() {
       </View>
 
       {loading || error || alerts.length === 0 ? (
-        <View style={styles.feedState}><FeedState loading={loading} error={error} onRetry={() => { setLoading(true); setError(false); setAttempt(value => value + 1); }} /></View>
+        <View style={styles.feedState}><FeedState loading={loading} error={error} onRetry={() => { setAttempt(value => value + 1); }} /></View>
       ) : alerts.map((alert) => (
         <Pressable key={alert.id} accessibilityRole="button" accessibilityLabel={alert.title} onPress={() => router.push({ pathname: '/alert-details', params: { alertId: alert.id } })} style={({ pressed }) => pressed && { opacity: 0.75 }}><BaseCard style={[styles.alertItem, { backgroundColor: alert.accent }]} backgroundColor={alert.accent}>
           <View style={styles.alertItemHeader}>
@@ -161,7 +166,7 @@ export default function HomeTabScreen() {
             <View style={styles.alertTextContainer}>
               <Text style={styles.alertTitle}>{alert.title}</Text>
               <Text style={styles.alertId}>{alert.displayId}</Text>
-              <Text style={styles.alertDescription}>{alert.description}</Text>
+              <ExpandableAlertMessage style={styles.alertDescription} message={alert.description} />
               <Text style={styles.alertMeta}>{alert.meta}</Text>
             </View>
           </View>

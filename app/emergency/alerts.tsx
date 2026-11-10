@@ -1,3 +1,4 @@
+import { ExpandableAlertMessage } from '@/components/alerts/ExpandableAlertMessage';
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
@@ -22,7 +23,7 @@ export default function EmergencyAlerts() {
           <View key={alert.id} style={styles.card}>
             <View style={styles.icon}><Ionicons name="warning" size={22} color="#DC2626" /></View>
             <Text style={styles.cardTitle}>{alert.title}</Text>
-            <Text style={styles.description}>{alert.description}</Text>
+            <ExpandableAlertMessage style={styles.description} message={alert.description} />
             <Text style={styles.meta}>{alert.source}  •  {alert.timestamp}</Text>
             <Pressable onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(alert.locationQuery)}`)} style={styles.button}>
               <Text style={styles.buttonText}>Navigate Now</Text>

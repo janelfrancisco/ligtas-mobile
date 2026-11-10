@@ -3,6 +3,8 @@ export type AppLanguage = 'English' | 'Filipino';
 export const LANGUAGE_STORAGE_KEY = 'ligtas:language';
 
 const filipino: Record<string, string> = {
+  'Read more': 'Magbasa pa',
+  'Show less': 'Ipakita ang mas kaunti',
   'Call': 'Tumawag',
   'Show More Numbers': 'Ipakita ang Iba Pang Numero',
   'Show Fewer Numbers': 'Itago ang Ibang Numero',

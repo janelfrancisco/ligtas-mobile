@@ -1,3 +1,4 @@
+import { LocationText } from '@/components/common/LocationText';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors, fontFamily, radius, spacing, typography } from '@/theme';
@@ -32,7 +33,7 @@ export function RoadCard({ id, name, description, status, reason, lastUpdated, l
   const content = (
     <>
       <View style={styles.textBlock}>
-        <Text style={styles.name} numberOfLines={1}>{name}</Text>
+        <LocationText style={styles.name} numberOfLines={1} value={name} />
         <Text style={styles.description} numberOfLines={1}>{description}</Text>
         <Text style={styles.updated} numberOfLines={1}>Updated {lastUpdated}</Text>
         {!path || path.length < 2 ? <Text style={styles.updated}>Road segment not mapped yet</Text> : null}

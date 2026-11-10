@@ -1,3 +1,4 @@
+import { EmergencyModeToggle } from '@/components/common/EmergencyModeToggle';
 import { Image } from 'expo-image';
 import { BrandLogo } from '@/components/common/BrandLogo';
 import { Ionicons } from '@expo/vector-icons';
@@ -60,23 +61,11 @@ export function AppHeader({
 
       <View style={{ flex: 1, minWidth: 0 }}>{title === 'LigTAS' ? <BrandLogo width={44} onDark /> : <Text numberOfLines={1} style={[styles.brand, showModeToggle && styles.brandCompact]}>{title}</Text>}</View>
 
-      {showModeToggle ? (
-        <View style={styles.modeToggle}>
-          <Pressable accessibilityRole="button" accessibilityState={{ selected: !emergencyActive }} accessibilityHint="Changes your view only; the official emergency status is unchanged" style={[styles.modeButton, !emergencyActive && styles.modeButtonActive]} onPress={() => {
-            setViewMode(false);
-            router.replace('/(tabs)/home');
-          }}>
-            <Text style={[styles.modeText, !emergencyActive && styles.modeTextActive]}>Regular</Text>
-          </Pressable>
-          <Pressable accessibilityRole="button" accessibilityState={{ selected: emergencyActive === true }} accessibilityHint="Changes your view only; the official emergency status is unchanged" style={[styles.modeButton, emergencyActive === true && { backgroundColor: '#FEE2E2' }]} onPress={() => {
-            setViewMode(true);
-            router.replace('/emergency/evacuation' as Href);
-          }}>
-            <Text style={[styles.modeText, emergencyActive === true && { color: '#B91C1C' }]}>Emergency</Text>
-          </Pressable>
-        </View>
-      ) : null}
-      {showNotifications ? <Pressable accessibilityRole="button" accessibilityLabel={`Notifications, ${unreadCount} unread`} style={styles.notifyButton} onPress={onNotificationPress ?? (() => router.push('/notifications' as Href))}><Ionicons name="notifications-outline" size={22} color={colors.text.inverse} /><NotificationBadge visible={unreadCount > 0} /></Pressable> : null}
+      {showModeToggle ? <EmergencyModeToggle active={emergencyActive} onSelect={active => {
+        setViewMode(active);
+        router.replace(active ? '/emergency/evacuation' as Href : '/(tabs)/home');
+      }} /> : null}
+      {showNotifications ? <Pressable accessibilityRole="button" accessibilityLabel={`Notifications, ${unreadCount} unread`} style={[styles.notifyButton, showModeToggle && { width: 36, marginLeft: 4 }]} onPress={onNotificationPress ?? (() => router.push('/notifications' as Href))}><Ionicons name="notifications-outline" size={22} color={colors.text.inverse} /><NotificationBadge visible={unreadCount > 0} /></Pressable> : null}
       </View>
       {showModeToggle && emergencyFreshness !== 'verified' ? <Text accessibilityLiveRegion="polite" style={styles.modeSyncText}>{emergencyModeLoading ? 'Checking official Emergency Mode status…' : emergencyFreshness === 'cached' ? 'Showing saved Emergency Mode status. Reconnect to verify the current mode.' : 'Official Emergency Mode status is not verified.'}</Text> : null}
 
