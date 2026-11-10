@@ -8,6 +8,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useNotifications } from '@/contexts/NotificationsContext';
 import { ToggleSettingRow } from '@/components/settings/SettingRow';
 import { disablePushNotifications, getPushRegistrationState, registerForPushNotifications } from '@/services/pushNotifications';
+import { pushErrorMessage } from '@/services/pushNotificationRegistration';
 import { colors, fontFamily, radius, spacing, typography } from '@/theme';
 
 export default function OfficialSettings() {
@@ -24,8 +25,8 @@ export default function OfficialSettings() {
       if (!active) return;
       setPushEnabled(state.enabled);
       setPushStatus(state.enabled ? 'This device is registered for push alerts.' : 'Push notifications are off.');
-    }).catch(() => {
-      if (active) setPushStatus('Unable to check push notification status.');
+    }).catch((error) => {
+      if (active) setPushStatus(pushErrorMessage(error));
     }).finally(() => { if (active) setPushBusy(false); });
     return () => { active = false; };
   }, [user?.id]);
@@ -36,9 +37,9 @@ export default function OfficialSettings() {
     try {
       const result = enabled ? await registerForPushNotifications() : await disablePushNotifications();
       setPushEnabled(result.enabled);
-      setPushStatus(result.enabled ? 'This device is registered for push alerts.' : result.message ?? 'Push notifications are off.');
-    } catch {
-      setPushStatus('Unable to update notifications. Check your connection and try again.');
+      setPushStatus(result.enabled ? 'This device is registered for push alerts.' : 'Push notifications are off.');
+    } catch (error) {
+      setPushStatus(pushErrorMessage(error));
     } finally { setPushBusy(false); }
   };
 

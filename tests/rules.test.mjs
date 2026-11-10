@@ -194,10 +194,20 @@ test('official attendance must update its center in the same operation', async (
   assert.equal((await getDoc(doc(official, 'evacuationCenters/center'))).data().occupied, 0);
   await assertFails(updateDoc(doc(db('resident'), 'evacuationCenters/center'), { occupied: 8 }));
 });
-test('device tokens belong only to their signed-in owner', async () => {
-  await assertSucceeds(setDoc(doc(db('resident'), 'users/resident/devices/phone'), { token: 'ExponentPushToken[test]', enabled: true, platform: 'android' }));
+test('device tokens belong only to their signed-in owner and use the registration fields', async () => {
+  const resident = db('resident');
+  const registration = {
+    token: 'ExponentPushToken[test]', enabled: true, platform: 'android', updatedAt: serverTimestamp(),
+  };
+  await assertSucceeds(setDoc(doc(resident, 'users/resident/devices/phone'), registration));
   await assertFails(getDoc(doc(db('other'), 'users/resident/devices/phone')));
-  await assertFails(setDoc(doc(db('other'), 'users/resident/devices/phone'), { token: 'bad', enabled: true }));
+  await assertFails(setDoc(doc(db('other'), 'users/resident/devices/phone'), registration));
+  await assertFails(setDoc(doc(resident, 'users/resident/devices/extra-field'), {
+    ...registration, nativeDeviceToken: 'must-not-be-stored',
+  }));
+  await assertFails(setDoc(doc(resident, 'users/resident/devices/invalid'), {
+    token: 'bad', enabled: 'true', platform: 'android', updatedAt: serverTimestamp(),
+  }));
 });
 
 test('registered residents and officials can read the single system mode, but cannot list or change it', async () => {

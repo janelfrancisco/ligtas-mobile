@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { router, useRootNavigationState } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
 import { notificationModule, refreshRegisteredPushToken } from '@/services/pushNotifications';
+import { pushErrorMessage } from '@/services/pushNotificationRegistration';
 
 const handled = new Set<string>();
 export function PushNotificationRouting() {
@@ -31,7 +32,7 @@ export function PushNotificationRouting() {
       responseSubscription = notifications.addNotificationResponseReceivedListener(open);
       tokenSubscription = notifications.addPushTokenListener((devicePushToken) => {
         void refreshRegisteredPushToken(devicePushToken).catch((error) => {
-          console.warn('Unable to refresh the registered push token.', error);
+          console.warn('Unable to refresh the registered push token.', pushErrorMessage(error));
         });
       });
       open(await notifications.getLastNotificationResponseAsync());
