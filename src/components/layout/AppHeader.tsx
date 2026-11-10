@@ -32,7 +32,8 @@ export function AppHeader({
   const insets = useSafeAreaInsets();
   const { unreadCount } = useNotifications();
   const { signOut } = useAuth();
-  const { active: emergencyActive, enterEmergencyMode, exitEmergencyMode } = useEmergencyMode();
+  const { active: emergencyActive, loading: emergencyModeLoading } = useEmergencyMode();
+  const emergencyModeConfirmed = emergencyActive !== null;
   const [drawerVisible, setDrawerVisible] = useState(false);
   const navigateTo = (route: '/profile' | '/household' | '/settings' | '/about') => {
     setDrawerVisible(false);
@@ -54,11 +55,11 @@ export function AppHeader({
 
       {showModeToggle ? (
         <View style={styles.modeToggle}>
-          <Pressable accessibilityRole="button" accessibilityState={{ selected: !emergencyActive }} style={[styles.modeButton, !emergencyActive && styles.modeButtonActive]} onPress={() => { exitEmergencyMode(); router.replace('/(tabs)/home'); }}>
-            <Text style={[styles.modeText, !emergencyActive && styles.modeTextActive]}>Regular</Text>
+          <Pressable accessibilityRole="button" accessibilityState={{ selected: emergencyModeConfirmed && !emergencyActive }} accessibilityHint={emergencyModeLoading ? 'Emergency mode status is synchronizing' : undefined} style={[styles.modeButton, emergencyModeConfirmed && !emergencyActive && styles.modeButtonActive]} onPress={() => { router.replace('/(tabs)/home'); }}>
+            <Text style={[styles.modeText, emergencyModeConfirmed && !emergencyActive && styles.modeTextActive]}>Regular</Text>
           </Pressable>
-          <Pressable accessibilityRole="button" accessibilityState={{ selected: emergencyActive }} style={[styles.modeButton, emergencyActive && { backgroundColor: '#FEE2E2' }]} onPress={() => { enterEmergencyMode(); router.replace('/emergency/evacuation' as Href); }}>
-            <Text style={[styles.modeText, emergencyActive && { color: '#B91C1C' }]}>Emergency</Text>
+          <Pressable accessibilityRole="button" accessibilityState={{ selected: emergencyActive === true }} accessibilityHint={emergencyModeLoading ? 'Emergency mode status is synchronizing' : undefined} style={[styles.modeButton, emergencyActive === true && { backgroundColor: '#FEE2E2' }]} onPress={() => { router.replace('/emergency/evacuation' as Href); }}>
+            <Text style={[styles.modeText, emergencyActive === true && { color: '#B91C1C' }]}>Emergency</Text>
           </Pressable>
         </View>
       ) : null}
@@ -113,7 +114,7 @@ function NavigationDrawer({
     <View style={styles.drawerOverlay}>
       <Pressable accessibilityRole="button" accessibilityLabel="Close menu" style={StyleSheet.absoluteFill} onPress={onClose} />
       <View style={styles.drawer} accessibilityViewIsModal>
-        <View style={[styles.drawerBrand, { paddingTop: insets.top + 6, backgroundColor: emergencyActive ? colors.danger : colors.primary }]}>
+        <View style={[styles.drawerBrand, { paddingTop: insets.top + 6, backgroundColor: emergencyActive === true ? colors.danger : colors.primary }]}>
           <View style={styles.drawerLogo}><Ionicons name="shield-checkmark" size={25} color={colors.text.inverse} /></View>
           <Text style={styles.drawerBrandText}>LigTAS</Text>
           <Pressable accessibilityRole="button" accessibilityLabel="Close menu" onPress={onClose} style={styles.drawerClose}><Ionicons name="close" size={24} color={colors.text.inverse} /></Pressable>
