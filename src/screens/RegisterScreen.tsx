@@ -95,7 +95,7 @@ export default function RegisterScreen() {
     <SafeAreaView style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         <View style={styles.topSection}>
-          <BrandLogo width={144} />
+          <BrandLogo width={144} transparentBlue />
         </View>
 
         <View style={styles.card}>

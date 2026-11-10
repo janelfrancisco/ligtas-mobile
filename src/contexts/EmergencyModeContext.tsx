@@ -5,10 +5,12 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 
 import { useAuth } from '@/contexts/AuthContext';
 import { db } from '@/services/firebase';
-import { normalizeEmergencyMode, shouldApplyEmergencyMode, shouldRefreshEmergencyModeOnForeground, type EmergencyModeState } from '@/services/emergencyModeState';
+import { emergencyViewActive, normalizeEmergencyMode, shouldApplyEmergencyMode, shouldRefreshEmergencyModeOnForeground, type EmergencyModeState } from '@/services/emergencyModeState';
 
 type EmergencyModeValue = {
   active: boolean | null;
+  viewActive: boolean;
+  setViewMode: (active: boolean) => void;
   loading: boolean;
   freshness: 'unknown' | 'cached' | 'verified';
 };
@@ -21,6 +23,7 @@ type EmergencyModeSyncState = { uid: string | null; mode: EmergencyModeState | n
 export function EmergencyModeProvider({ children }: { children: ReactNode }) {
   const { user, initializing } = useAuth();
   const [syncState, setSyncState] = useState<EmergencyModeSyncState>({ uid: null, mode: null, loading: true, freshness: 'unknown' });
+  const [viewPreference, setViewPreference] = useState<{ uid: string; active: boolean } | null>(null);
   const modeRef = useRef<EmergencyModeState | null>(null);
   const freshnessRef = useRef<'unknown' | 'cached' | 'verified'>('unknown');
   const lastModeCheckAt = useRef(0);
@@ -108,6 +111,12 @@ export function EmergencyModeProvider({ children }: { children: ReactNode }) {
 
   const currentSync = user?.id === syncState.uid ? syncState : null;
   const loading = initializing || (Boolean(user?.id) && (!currentSync || currentSync.loading));
-  return <EmergencyModeContext.Provider value={{ active: currentSync?.mode?.active ?? null, loading, freshness: currentSync?.freshness ?? 'unknown' }}>{children}</EmergencyModeContext.Provider>;
+  const officialActive = currentSync?.mode?.active ?? null;
+  const personalChoice = user?.id && viewPreference?.uid === user.id ? viewPreference.active : null;
+  const viewActive = emergencyViewActive(officialActive, personalChoice);
+  const setViewMode = (active: boolean) => {
+    if (user?.id) setViewPreference({ uid: user.id, active });
+  };
+  return <EmergencyModeContext.Provider value={{ active: officialActive, viewActive, setViewMode, loading, freshness: currentSync?.freshness ?? 'unknown' }}>{children}</EmergencyModeContext.Provider>;
 }
 export function useEmergencyMode() { const context = useContext(EmergencyModeContext); if (!context) throw new Error('useEmergencyMode must be used within EmergencyModeProvider'); return context; }

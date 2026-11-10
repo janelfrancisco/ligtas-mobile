@@ -53,7 +53,7 @@ export default function ForgotPasswordScreen() {
         </View>
 
         <View style={styles.topSection}>
-          <BrandLogo width={144} />
+          <BrandLogo width={144} transparentBlue />
         </View>
 
         <View style={styles.card}>

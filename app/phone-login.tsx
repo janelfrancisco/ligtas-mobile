@@ -1,3 +1,4 @@
+import { BrandLogo } from '@/components/common/BrandLogo';
 import { useEffect, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { StyleSheet, View } from 'react-native';
@@ -50,6 +51,7 @@ export default function PhoneLoginScreen() {
     finally { busy.current = false; setLoading(false); }
   };
   return <ScreenContainer scrollable contentContainerStyle={styles.container}><View style={styles.card}>
+      <View style={{ alignItems: 'center', marginBottom: 12 }}><BrandLogo width={96} transparentBlue /></View>
     <Text style={styles.title}>Sign in with SMS</Text>
     <Text>Use the mobile number you registered with. Google processes this number for verification and abuse prevention. SMS charges may apply.</Text>
     <InputField style={{ fontSize: 14, lineHeight: 21 }} label="Mobile number" placeholder="0912 345 6789" value={phone} onChangeText={setPhone} keyboardType="phone-pad" editable={!challenge && !loading} />

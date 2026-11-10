@@ -1,3 +1,4 @@
+import { BrandLogo } from '@/components/common/BrandLogo';
 import { SafeAreaView, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -12,6 +13,7 @@ export default function SuccessScreen() {
     <SafeAreaView style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         <View style={styles.content}>
+          <View style={{ alignItems: 'center', marginBottom: 12 }}><BrandLogo width={96} transparentBlue /></View>
           <View style={styles.iconContainer}>
             <Ionicons name="checkmark-circle" size={92} color={colors.primary} />
           </View>

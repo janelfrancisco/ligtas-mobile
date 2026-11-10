@@ -1,3 +1,4 @@
+import { BrandLogo } from '@/components/common/BrandLogo';
 import { useEffect, useRef, useState } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -58,6 +59,7 @@ export default function VerifyEmailScreen() {
   };
   return <ScreenContainer scrollable contentContainerStyle={styles.container}>
     <View style={styles.card}>
+      <View style={{ alignItems: 'center', marginBottom: 12 }}><BrandLogo width={96} transparentBlue /></View>
       <Ionicons name="mail-unread-outline" size={52} color={colors.primary} />
       <Text style={styles.title}>Verify your email</Text>
       <Text style={styles.email}>{user?.email || 'Your registered email'}</Text>

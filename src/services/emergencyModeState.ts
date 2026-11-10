@@ -72,3 +72,8 @@ export function shouldRefreshEmergencyModeOnForeground(
 ): boolean {
   return previousState !== 'active' && nextState === 'active' && now - lastServerSyncAt >= minIntervalMs;
 }
+
+/** Personal navigation preference never changes the official emergency setting. */
+export function emergencyViewActive(officialActive: boolean | null, personalChoice: boolean | null) {
+  return personalChoice ?? officialActive === true;
+}

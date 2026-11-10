@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Alert, Pressable, Share, StyleSheet, View } from 'react-native';
 
 import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { AlertStatusBadge, type AlertStatus } from '@/components/alerts/AlertStatusBadge';
@@ -11,6 +11,8 @@ import { PrimaryButton } from '@/components/buttons/PrimaryButton';
 import { BaseCard } from '@/components/cards/BaseCard';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { ScreenContainer } from '@/components/layout/ScreenContainer';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { alertShareMessage } from '@/services/alertSharing';
 import { getAlertDetails } from '@/services/alerts';
 import { colors, fontFamily, radius, spacing, typography } from '@/theme';
 
@@ -34,6 +36,9 @@ const severityStyles = {
 } as const;
 
 export function AlertDetailsScreen() {
+  const { t } = useLanguage();
+  const [sharing, setSharing] = useState(false);
+  const shareBusy = useRef(false);
   const { alertId } = useLocalSearchParams<{ alertId?: string }>();
   const [alert, setAlert] = useState<AlertDetails | null>(null);
   const [loadedAlertId, setLoadedAlertId] = useState<string | null>(null);
@@ -59,6 +64,20 @@ export function AlertDetailsScreen() {
     return () => { mounted = false; };
   }, [alertId]);
   const currentAlert = loadedAlertId === alertId ? alert : null;
+
+  const shareAlert = async () => {
+    if (!currentAlert || shareBusy.current) return;
+    shareBusy.current = true;
+    setSharing(true);
+    try {
+      await Share.share({ title: currentAlert.title, message: alertShareMessage(currentAlert, t) });
+    } catch {
+      Alert.alert(t('Sharing unavailable'), t('Could not open the share menu. Please try again.'));
+    } finally {
+      shareBusy.current = false;
+      setSharing(false);
+    }
+  };
 
   return (
     <ScreenContainer header={<AppHeader />} scrollable contentContainerStyle={styles.content} backgroundColor={colors.background.default}>
@@ -104,7 +123,7 @@ export function AlertDetailsScreen() {
         <RecommendationCard recommendations={currentAlert.recommendations.length ? currentAlert.recommendations : ['Monitor official LGU and MDRRMO updates.']} />
       </View>
 
-      <PrimaryButton title="Share Alert" leftIcon={<Ionicons name="share-social-outline" size={19} color={colors.text.inverse} />} fullWidth />
+      <PrimaryButton title={sharing ? 'Opening share menu...' : 'Share Alert'} onPress={() => void shareAlert()} disabled={sharing} leftIcon={<Ionicons name="share-social-outline" size={19} color={colors.text.inverse} />} fullWidth />
         </>
       )}
     </ScreenContainer>

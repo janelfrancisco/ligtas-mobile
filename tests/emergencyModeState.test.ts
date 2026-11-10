@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { normalizeEmergencyMode, shouldApplyEmergencyMode, shouldRefreshEmergencyModeOnForeground } from '../src/services/emergencyModeState';
+import { emergencyViewActive, normalizeEmergencyMode, shouldApplyEmergencyMode, shouldRefreshEmergencyModeOnForeground } from '../src/services/emergencyModeState';
 
 test('normalizes Regular and Emergency values without inventing a change timestamp', () => {
   assert.deepEqual(normalizeEmergencyMode({ active: false, revision: 2 }), {
@@ -45,4 +45,14 @@ test('foreground reconciliation is throttled and only runs when the app returns 
   assert.equal(shouldRefreshEmergencyModeOnForeground('inactive', 'active', 100_000, 159_999, interval), false);
   assert.equal(shouldRefreshEmergencyModeOnForeground('active', 'active', 0, 500_000, interval), false);
   assert.equal(shouldRefreshEmergencyModeOnForeground('background', 'background', 0, 500_000, interval), false);
+});
+
+test('personal viewing works independently of official or unavailable mode status', () => {
+  for (const official of [true, false, null]) {
+    assert.equal(emergencyViewActive(official, true), true);
+    assert.equal(emergencyViewActive(official, false), false);
+  }
+  assert.equal(emergencyViewActive(true, null), true);
+  assert.equal(emergencyViewActive(false, null), false);
+  assert.equal(emergencyViewActive(null, null), false);
 });

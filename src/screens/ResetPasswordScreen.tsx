@@ -1,3 +1,4 @@
+import { BrandLogo } from '@/components/common/BrandLogo';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -48,6 +49,7 @@ export default function ResetPasswordScreen() {
           <Ionicons name="arrow-back" size={20} color={colors.text.primary} />
         </Pressable>
         <View style={styles.card}>
+      <View style={{ alignItems: 'center', marginBottom: 12 }}><BrandLogo width={96} transparentBlue /></View>
           <Text style={styles.title}>Change Password</Text>
           {!user ? <TextButton title="Return to Login" onPress={() => router.replace('/')} /> : <>
             <PasswordInput style={{ fontSize: 14, lineHeight: 21 }} label="Current Password" value={current} onChangeText={setCurrent} />

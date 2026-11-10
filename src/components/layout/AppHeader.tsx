@@ -34,15 +34,14 @@ export function AppHeader({
   const insets = useSafeAreaInsets();
   const { unreadCount } = useNotifications();
   const { signOut } = useAuth();
-  const { active: emergencyActive, loading: emergencyModeLoading, freshness: emergencyFreshness } = useEmergencyMode();
-  const emergencyModeConfirmed = emergencyActive !== null;
+  const { viewActive: emergencyActive, setViewMode, loading: emergencyModeLoading, freshness: emergencyFreshness } = useEmergencyMode();
   const pathname = usePathname();
   const [drawerVisible, setDrawerVisible] = useState(false);
   useEffect(() => {
-    if (!showModeToggle || emergencyModeLoading || emergencyActive === null) return;
+    if (!showModeToggle) return;
     if (emergencyActive && !pathname.startsWith('/emergency/')) router.replace('/emergency/evacuation' as Href);
     else if (!emergencyActive && pathname.startsWith('/emergency/')) router.replace('/(tabs)/home');
-  }, [emergencyActive, emergencyModeLoading, pathname, showModeToggle]);
+  }, [emergencyActive, pathname, showModeToggle]);
   const navigateTo = (route: '/profile' | '/household' | '/settings' | '/about') => {
     setDrawerVisible(false);
     router.push(route);
@@ -63,16 +62,15 @@ export function AppHeader({
 
       {showModeToggle ? (
         <View style={styles.modeToggle}>
-          <Pressable accessibilityRole="button" accessibilityState={{ selected: emergencyModeConfirmed && !emergencyActive }} accessibilityHint={emergencyModeLoading || emergencyFreshness !== 'verified' ? 'Emergency mode status is not currently verified' : undefined} style={[styles.modeButton, emergencyModeConfirmed && !emergencyActive && styles.modeButtonActive]} onPress={() => {
-            if (emergencyActive === true) Alert.alert('Emergency Mode is active', 'The municipality-wide Emergency Mode is active. Emergency information remains the primary view.');
-            else router.replace('/(tabs)/home');
+          <Pressable accessibilityRole="button" accessibilityState={{ selected: !emergencyActive }} accessibilityHint="Changes your view only; the official emergency status is unchanged" style={[styles.modeButton, !emergencyActive && styles.modeButtonActive]} onPress={() => {
+            setViewMode(false);
+            router.replace('/(tabs)/home');
           }}>
-            <Text style={[styles.modeText, emergencyModeConfirmed && !emergencyActive && styles.modeTextActive]}>Regular</Text>
+            <Text style={[styles.modeText, !emergencyActive && styles.modeTextActive]}>Regular</Text>
           </Pressable>
-          <Pressable accessibilityRole="button" accessibilityState={{ selected: emergencyActive === true }} accessibilityHint={emergencyModeLoading || emergencyFreshness !== 'verified' ? 'Emergency mode status is not currently verified' : undefined} style={[styles.modeButton, emergencyActive === true && { backgroundColor: '#FEE2E2' }]} onPress={() => {
-            if (emergencyModeLoading || emergencyActive === null) Alert.alert('Emergency Mode status unavailable', 'Connect to verify the official system-wide mode before switching views.');
-            else if (!emergencyActive) Alert.alert('Emergency Mode is not active', 'Only authorized municipality administrators can activate system-wide Emergency Mode.');
-            else router.replace('/emergency/evacuation' as Href);
+          <Pressable accessibilityRole="button" accessibilityState={{ selected: emergencyActive === true }} accessibilityHint="Changes your view only; the official emergency status is unchanged" style={[styles.modeButton, emergencyActive === true && { backgroundColor: '#FEE2E2' }]} onPress={() => {
+            setViewMode(true);
+            router.replace('/emergency/evacuation' as Href);
           }}>
             <Text style={[styles.modeText, emergencyActive === true && { color: '#B91C1C' }]}>Emergency</Text>
           </Pressable>
@@ -101,7 +99,7 @@ function NavigationDrawer({
 }) {
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
-  const { active: emergencyActive } = useEmergencyMode();
+  const { viewActive: emergencyActive } = useEmergencyMode();
   const pathname = usePathname();
   const items = [
     { label: 'Profile', icon: 'person-outline' as const, onPress: () => onNavigate('/profile') },
