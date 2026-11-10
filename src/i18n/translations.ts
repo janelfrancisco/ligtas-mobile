@@ -3,6 +3,21 @@ export type AppLanguage = 'English' | 'Filipino';
 export const LANGUAGE_STORAGE_KEY = 'ligtas:language';
 
 const filipino: Record<string, string> = {
+  'Call': 'Tumawag',
+  'Show More Numbers': 'Ipakita ang Iba Pang Numero',
+  'Show Fewer Numbers': 'Itago ang Ibang Numero',
+  'Other Emergency Contacts': 'Iba Pang Kontak sa Emergency',
+  'Primary number': 'Pangunahing numero',
+  'No saved number available.': 'Walang naka-save na numero.',
+  'Search agency or number': 'Maghanap ng ahensiya o numero',
+  'Search emergency contacts': 'Maghanap ng kontak sa emergency',
+  'Clear search': 'Burahin ang paghahanap',
+  'No contacts match your search.': 'Walang kontak na tumutugma sa paghahanap.',
+  'Emergency Response': 'Pagtugon sa Emergency',
+  'Police Assistance': 'Tulong ng Pulisya',
+  'Medical Assistance': 'Tulong Medikal',
+  'Disaster Coordination': 'Koordinasyon sa Sakuna',
+  'Other Services': 'Iba Pang Serbisyo',
   'View account details and personal information': 'Tingnan ang account at personal na impormasyon',
   'Manage available app preferences': 'Pamahalaan ang mga kagustuhan sa app',
   'View system information': 'Tingnan ang impormasyon ng sistema',

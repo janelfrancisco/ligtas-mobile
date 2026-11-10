@@ -6,11 +6,8 @@ import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { ScreenContainer } from '@/components/layout/ScreenContainer';
 import { watchEmergencyContacts, type EmergencyContact } from '@/services/emergency';
+import { groupPreparednessHotlines, hotlineCategories } from '@/components/common/preparednessHotlines';
 import { colors, fontFamily, radius, spacing, typography } from '@/theme';
-
-function contactColor(type: string) {
-  return type.toLowerCase().includes('red cross') ? colors.primary : '#DC2626';
-}
 
 export default function HotlinesScreen() {
   const [contacts, setContacts] = useState<EmergencyContact[]>([]);
@@ -18,14 +15,18 @@ export default function HotlinesScreen() {
 
   useEffect(() => watchEmergencyContacts(setContacts, () => setError('Unable to load emergency contacts.')), []);
 
+  const primaryContacts = groupPreparednessHotlines(contacts).primary.flatMap(group =>
+    group.contacts.slice(0, 1).map(contact => ({ ...contact, name: group.name, category: group.category }))
+  );
+
   return (
     <ScreenContainer header={<AppHeader />} scrollable contentContainerStyle={styles.content} backgroundColor="#FFF">
       <View style={styles.inner}>
         <Text style={styles.title}>Emergency Hotlines</Text>
 
         <View style={styles.card}>
-          {contacts.length ? contacts.map((contact, index) => (
-            <View key={contact.id} style={[styles.row, index < contacts.length - 1 && styles.divider]}>
+          {primaryContacts.length ? primaryContacts.map((contact, index) => (
+            <View key={contact.id} style={[styles.row, index < primaryContacts.length - 1 && styles.divider]}>
               <View style={styles.copy}>
                 <Text style={styles.name}>{contact.name}</Text>
                 <Text style={styles.number}>{contact.number || 'No number set'}</Text>
@@ -35,7 +36,7 @@ export default function HotlinesScreen() {
                 accessibilityLabel={`Call ${contact.name}`}
                 disabled={!contact.number}
                 onPress={() => Linking.openURL(`tel:${contact.number.replace(/[^0-9+]/g, '')}`)}
-                style={[styles.call, { backgroundColor: contactColor(contact.type) }, !contact.number && styles.callDisabled]}
+                style={[styles.call, { backgroundColor: hotlineCategories[contact.category].color }, !contact.number && styles.callDisabled]}
               >
                 <Ionicons name="call" size={20} color="#FFF" />
               </Pressable>

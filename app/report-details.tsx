@@ -10,6 +10,7 @@ import { VerificationBadge, type VerificationStatus } from '@/components/reports
 import { useAuth } from '@/contexts/AuthContext';
 import { db } from '@/services/firebase';
 import { timestampText } from '@/services/firestoreMappers';
+import { reportLocationLabel } from '@/services/reportPresentation';
 import { colors, fontFamily, radius, spacing, typography } from '@/theme';
 
 export default function ReportDetails() {
@@ -40,6 +41,10 @@ export default function ReportDetails() {
   const rawStatus = report?.verification ?? report?.status;
   const status: VerificationStatus = ['Verified', 'Pending', 'Rejected', 'Resolved'].includes(rawStatus) ? rawStatus : 'Pending';
   const condition = report?.waterLevel ?? report?.roadStatus ?? report?.condition;
+  const rawLocation = String(report?.location ?? '');
+  const coordinates = rawLocation.match(/[\(\[]?\s*[+-]?\d{1,2}\.\d+\s*,\s*[+-]?\d{1,3}\.\d+\s*[\)\]]?/g) ?? [];
+  const pinLabel = rawLocation.match(/^(?:pinned|pin)\s+location/i)?.[0];
+  const locationMetadata = [pinLabel, ...coordinates.map(value => value.trim())].filter(Boolean).join(' \u00b7 ');
   const closeDetails = () => router.canGoBack() ? router.back() : router.replace('/(tabs)/reports');
   return <View style={[styles.overlay, { paddingTop: insets.top }]}>
     <Pressable accessibilityRole="button" accessibilityLabel="Close report details" style={StyleSheet.absoluteFill} onPress={closeDetails} />
@@ -61,7 +66,8 @@ export default function ReportDetails() {
           <View style={[styles.typeBadge, isRoad && styles.roadBadge]}><Ionicons name={isRoad ? 'car-outline' : 'water-outline'} size={14} color={isRoad ? '#EA580C' : colors.primary} /><Text style={[styles.typeText, isRoad && styles.roadText]}>{isRoad ? 'Road Update' : 'Flooding'}</Text></View>
           <VerificationBadge status={status} />
         </View>
-        <Text style={styles.title}>{report.location}</Text>
+        <Text style={styles.title} translate={false}>{reportLocationLabel(report.location)}</Text>
+        {locationMetadata ? <Text style={styles.locationMetadata} translate={false} selectable>{locationMetadata}</Text> : null}
         {report.barangay ? <Text style={styles.meta}>{report.barangay}</Text> : null}
         <View style={styles.detailRow}><Text style={styles.detailLabel}>Description</Text><Text style={styles.detailValue}>{report.description || 'No description provided.'}</Text></View>
         {condition ? <View style={styles.detailRow}><Text style={styles.detailLabel}>{isRoad ? 'Road Status' : 'Water Level'}</Text><Text style={styles.detailValue}>{condition}</Text></View> : null}
@@ -107,6 +113,7 @@ const styles = StyleSheet.create({
   location: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
   title: { ...typography.styles.title, fontFamily: fontFamily.semibold, fontSize: 21, lineHeight: 28, color: colors.text.primary, marginTop: 10, marginBottom: 4 },
   date: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  locationMetadata: { ...typography.styles.caption, fontFamily: fontFamily.regular, fontSize: 12, lineHeight: 18, color: colors.text.secondary, marginBottom: 6 },
   meta: { ...typography.styles.caption, color: colors.text.disabled, flexShrink: 1 },
   body: { ...typography.styles.body, fontSize: 14, lineHeight: 22, color: colors.text.secondary },
   condition: { backgroundColor: colors.surface.card, borderRadius: radius.sm, padding: spacing.md, gap: 5 },

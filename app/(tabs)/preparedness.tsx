@@ -1,3 +1,4 @@
+import { EmergencyHotlines } from '@/components/common/EmergencyHotlines';
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -9,7 +10,6 @@ import { floodSafetyGuidance } from '@/constants/floodSafetyGuidance';
 import { watchSavedContacts } from '@/services/operationalCache';
 import type { EmergencyContact } from '@/services/emergency';
 import {
-  Linking,
   Alert,
   Image,
   Pressable,
@@ -89,8 +89,7 @@ export default function PreparednessTabScreen() {
   const [contactError, setContactError] = useState('');
   const [checklistReady, setChecklistReady] = useState(false);
   const checklistKey = `ligtas:go-bag:${user?.id ?? 'guest'}`;
-  const hotlines = contacts.filter((contact) => !contact.barangayId || contact.barangayId === user?.barangayId)
-    .map((contact) => ({ ...contact, emergency: contact.type.toLowerCase() !== 'support' }));
+  const hotlines = contacts.filter((contact) => !contact.barangayId || contact.barangayId === user?.barangayId);
   useEffect(() => watchSavedContacts(setContacts, () => setContactError('Unable to refresh contacts. Showing saved numbers.')), []);
   useEffect(() => {
     let active = true;
@@ -204,17 +203,7 @@ export default function PreparednessTabScreen() {
         ) : null}
       </View>
 
-      <View style={styles.hotlineHeader}><Ionicons name="call-outline" size={19} color="#C81E1E" /><Text style={styles.sectionTitle}>Emergency Hotlines</Text></View>
-      {contactError ? <Text style={styles.introduction}>{contactError}</Text> : null}
-      {!hotlines.length ? <Text style={styles.introduction}>No saved emergency contacts available.</Text> : null}
-      <View style={styles.hotlineList}>
-        {hotlines.map((hotline) => (
-          <View key={hotline.name} style={[styles.hotlineCard, hotline.emergency ? styles.emergencyHotline : styles.redCrossHotline]}>
-            <View><Text style={[styles.hotlineName, hotline.emergency ? styles.emergencyText : styles.redCrossText]}>{hotline.name}</Text><Text style={[styles.hotlineNumber, hotline.emergency ? styles.emergencyText : styles.redCrossText]}>{hotline.number}</Text></View>
-            <Pressable style={[styles.callButton, hotline.emergency ? styles.emergencyCall : styles.redCrossCall]} onPress={() => Linking.openURL(`tel:${hotline.number.replace(/[^+\d]/g, '')}`).catch(() => Alert.alert(t('Unable to open phone'), t('Dial the displayed number using your phone.')))} accessibilityLabel={t(`Call ${hotline.name}`)}><Ionicons name="call" size={18} color="#FFFFFF" /></Pressable>
-          </View>
-        ))}
-      </View>
+      <EmergencyHotlines contacts={hotlines} error={contactError} />
 
       <View style={styles.safetyImage}>
         <Image source={require('../../assets/images/flood-safety/preparedness-background.jpg')} style={styles.safetyFullImage} resizeMode="contain" accessible={false} />
@@ -270,7 +259,6 @@ const styles = StyleSheet.create({
   manualIllustration: { height: 125, alignItems: 'center', justifyContent: 'center', backgroundColor: '#DCEBF0' }, cardPhaseBadge: { position: 'absolute', top: 10, left: 12, paddingHorizontal: 9, paddingVertical: 4, borderRadius: radius.full, backgroundColor: '#0755A4' }, cardPhaseBadgeText: { ...typography.styles.caption, fontFamily: fontFamily.bold, fontSize: 11, lineHeight: 14, color: '#FFFFFF' }, illustrationLabel: { ...typography.styles.caption, fontFamily: fontFamily.semibold, fontSize: 12, lineHeight: 15, color: '#0755A4', marginTop: 1 },
   manualCardBody: { padding: 16 }, manualCardTitle: { ...typography.styles.body, fontFamily: fontFamily.medium, fontSize: 17, lineHeight: 23, color: colors.text.primary, marginBottom: 12 }, cardGuideRow: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', marginBottom: 10 }, cardGuideText: { ...typography.styles.caption, fontSize: 13, lineHeight: 18, color: colors.text.secondary, flex: 1 }, learnMoreButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 12, marginTop: 6, borderRadius: radius.md, backgroundColor: '#E5E7EB' }, learnMoreText: { ...typography.styles.caption, fontFamily: fontFamily.medium, fontSize: 14, lineHeight: 19, color: '#0755A4' },
   checklistCard: { borderRadius: radius.lg, backgroundColor: '#FFFFFF', padding: 18, marginBottom: 32, shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 2 }, checklistHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 }, bagIcon: { width: 34, height: 34, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: '#E7F0FA' }, checklistHeading: { flex: 1 }, checklistTitle: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 17, lineHeight: 23, color: colors.text.primary }, checklistSubtitle: { ...typography.styles.caption, fontSize: 13, lineHeight: 18, color: colors.text.secondary }, counter: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: radius.full, backgroundColor: '#E6F0FF' }, counterText: { ...typography.styles.caption, fontFamily: fontFamily.semibold, fontSize: 13, lineHeight: 17, color: '#0755A4' }, checklistItems: { paddingTop: 18, gap: 10 }, categoryGroup: { borderTopWidth: 1, borderTopColor: '#E5E7EB', paddingTop: 10 }, categoryHeader: { minHeight: 34, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, categoryTitle: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 15, lineHeight: 21, color: '#0755A4' }, checklistItem: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 7, paddingLeft: 10 }, checkbox: { width: 19, height: 19, borderRadius: 5, borderWidth: 1.5, borderColor: '#9DBDE7', alignItems: 'center', justifyContent: 'center' }, checkboxChecked: { backgroundColor: colors.primary, borderColor: colors.primary }, checklistItemText: { ...typography.styles.caption, fontSize: 15, lineHeight: 21, color: colors.text.primary, flex: 1 },
-  hotlineHeader: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 12 }, hotlineList: { gap: 10 }, hotlineCard: { minHeight: 62, borderWidth: 1, borderRadius: radius.md, paddingLeft: 13, paddingRight: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, emergencyHotline: { backgroundColor: '#FEF0F0', borderColor: '#FECACA' }, redCrossHotline: { backgroundColor: '#F1F5F9', borderColor: '#CBD5E1' }, hotlineName: { ...typography.styles.caption, fontFamily: fontFamily.bold, fontSize: 13, lineHeight: 17 }, hotlineNumber: { ...typography.styles.body, fontFamily: fontFamily.medium, fontSize: 16, lineHeight: 21, marginTop: 1 }, emergencyText: { color: '#C81E1E' }, redCrossText: { color: '#334155' }, callButton: { width: 34, height: 34, borderRadius: 17, justifyContent: 'center', alignItems: 'center' }, emergencyCall: { backgroundColor: '#C81E1E' }, redCrossCall: { backgroundColor: '#0755A4' },
   safetyImage: { height: 240, marginTop: 32, borderRadius: radius.lg, backgroundColor: '#DCEBF0', justifyContent: 'flex-end', overflow: 'hidden' }, safetyCaption: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 15, lineHeight: 21, color: colors.text.inverse, textAlign: 'center' },
   manualContent: { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 34, backgroundColor: '#F8FAFC' }, backButton: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 20 }, backText: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 17, lineHeight: 23, color: colors.text.primary }, tabs: { flexDirection: 'row', borderRadius: radius.md, backgroundColor: '#E7EEF7', padding: 4, marginBottom: 26 }, tab: { flex: 1, alignItems: 'center', paddingVertical: 11, borderRadius: 6 }, tabActive: { backgroundColor: colors.primary }, tabText: { ...typography.styles.caption, fontFamily: fontFamily.semibold, fontSize: 12, lineHeight: 16, color: '#4B5563', includeFontPadding: false }, tabTextActive: { color: '#FFFFFF' }, manualTitle: { ...typography.styles.screenTitle, color: colors.text.primary, marginBottom: 9 }, manualSectionTitle: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 18, lineHeight: 24, color: '#0755A4', marginBottom: 18 }, guideList: { gap: 16 }, guideItem: { flexDirection: 'row', gap: 12, borderRadius: radius.md, padding: 16, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E2E8F0' }, guideNumber: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: '#DBEAFE' }, guideNumberText: { ...typography.styles.caption, fontFamily: fontFamily.bold, fontSize: 13, lineHeight: 17, color: '#0755A4' }, guideBody: { flex: 1 }, guideTitle: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 16, lineHeight: 22, color: colors.text.primary, marginBottom: 5 }, guideDescription: { ...typography.styles.caption, fontSize: 14, lineHeight: 21, color: colors.text.secondary }, tipCard: { flexDirection: 'row', gap: 10, padding: 16, marginTop: 22, borderRadius: radius.md, backgroundColor: '#FEF3C7' }, tipBody: { flex: 1 }, tipLabel: { ...typography.styles.caption, fontFamily: fontFamily.bold, fontSize: 14, lineHeight: 19, color: '#92400E', marginBottom: 5 }, tipText: { ...typography.styles.caption, fontSize: 14, lineHeight: 21, color: '#78350F' }, nextButton: { alignItems: 'center', backgroundColor: colors.primary, borderRadius: radius.md, paddingVertical: 16, marginTop: 24 }, nextButtonText: { ...typography.styles.button, fontSize: 15, lineHeight: 21, color: '#FFFFFF' },
 });
