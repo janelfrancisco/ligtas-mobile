@@ -1,3 +1,5 @@
+import { Image } from 'expo-image';
+import { BrandLogo } from '@/components/common/BrandLogo';
 import { Ionicons } from '@expo/vector-icons';
 import { router, usePathname, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -57,7 +59,7 @@ export function AppHeader({
         <View style={styles.placeholder} />
       )}
 
-      <Text numberOfLines={1} style={[styles.brand, showModeToggle && styles.brandCompact]}>{title}</Text>
+      <View style={{ flex: 1, minWidth: 0 }}>{title === 'LigTAS' ? <BrandLogo width={44} onDark /> : <Text numberOfLines={1} style={[styles.brand, showModeToggle && styles.brandCompact]}>{title}</Text>}</View>
 
       {showModeToggle ? (
         <View style={styles.modeToggle}>
@@ -129,8 +131,9 @@ function NavigationDrawer({
       <Pressable accessibilityRole="button" accessibilityLabel="Close menu" style={StyleSheet.absoluteFill} onPress={onClose} />
       <View style={styles.drawer} accessibilityViewIsModal>
         <View style={[styles.drawerBrand, { paddingTop: insets.top + 6, backgroundColor: emergencyActive === true ? colors.danger : colors.primary }]}>
-          <View style={styles.drawerLogo}><Ionicons name="shield-checkmark" size={25} color={colors.text.inverse} /></View>
-          <Text style={styles.drawerBrandText}>LigTAS</Text>
+          <View style={StyleSheet.absoluteFill} pointerEvents="none"><Image source={require('../../../assets/images/balagtas-municipal-hall.jpg')} style={{ width: '100%', height: '100%', opacity: 0.22 }} contentFit="cover" contentPosition={{ top: '30%', left: '50%' }} accessible={false} /></View>
+          <BrandLogo width={54} onDark />
+          <View style={{ flex: 1 }} />
           <Pressable accessibilityRole="button" accessibilityLabel="Close menu" onPress={onClose} style={styles.drawerClose}><Ionicons name="close" size={24} color={colors.text.inverse} /></Pressable>
         </View>
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[styles.drawerContent, { paddingBottom: insets.bottom + 20 }]}>
@@ -247,6 +250,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background.muted,
   },
   drawerBrand: {
+    overflow: 'hidden',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,

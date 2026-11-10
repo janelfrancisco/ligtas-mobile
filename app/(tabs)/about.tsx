@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import { BrandLogo } from '@/components/common/BrandLogo';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -11,7 +11,7 @@ import { colors, fontFamily, spacing, typography } from '@/theme';
 export default function AboutScreen({ header }: { header?: ReactNode } = {}) {
   return <ScreenContainer header={header ?? <AppHeader />} scrollable contentContainerStyle={styles.content} backgroundColor={colors.background.default}><View style={styles.inner}>
     <Text style={styles.title}>About LigTAS</Text>
-    <BaseCard style={styles.hero}><View style={styles.logo}><Ionicons name="shield-checkmark" size={32} color={colors.text.inverse} /></View><Text style={styles.appName}>LigTAS</Text><Text style={styles.tagline}>Flood Alert & Emergency Response</Text></BaseCard>
+    <BaseCard style={styles.hero}><BrandLogo width={156} /><Text style={styles.tagline}>Flood Alert & Emergency Response</Text></BaseCard>
     <BaseCard style={styles.card}><Text style={styles.description}>An emergency preparedness and flood information system designed to help residents stay informed, prepared, and connected during flood situations.</Text></BaseCard>
     <BaseCard style={styles.card}><InfoRow label="App Version" value="1.0.0" /><View style={styles.divider} /><InfoRow label="Development" value="LigTAS Capstone Project" /></BaseCard>
   </View></ScreenContainer>;

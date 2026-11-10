@@ -1,3 +1,4 @@
+import { BrandLogo } from '@/components/common/BrandLogo';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, SafeAreaView, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -94,11 +95,7 @@ export default function RegisterScreen() {
     <SafeAreaView style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         <View style={styles.topSection}>
-          <View style={styles.logoContainer}>
-            <Ionicons name="shield-checkmark" size={28} color={colors.text.inverse} />
-          </View>
-          <Text style={styles.appName}>LIGTAS</Text>
-          <View style={styles.logoDivider} />
+          <BrandLogo width={144} />
         </View>
 
         <View style={styles.card}>

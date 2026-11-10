@@ -1,3 +1,4 @@
+import { BrandLogo } from '@/components/common/BrandLogo';
 import { useState } from 'react';
 import { SafeAreaView, ScrollView, StyleSheet, View, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -52,11 +53,7 @@ export default function ForgotPasswordScreen() {
         </View>
 
         <View style={styles.topSection}>
-          <View style={styles.logoContainer}>
-            <Ionicons name="shield-checkmark" size={28} color={colors.text.inverse} />
-          </View>
-          <Text style={styles.appName}>LIGTAS</Text>
-          <View style={styles.logoDivider} />
+          <BrandLogo width={144} />
         </View>
 
         <View style={styles.card}>

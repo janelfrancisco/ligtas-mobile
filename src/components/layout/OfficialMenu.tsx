@@ -1,3 +1,5 @@
+import { Image } from 'expo-image';
+import { BrandLogo } from '@/components/common/BrandLogo';
 import { Ionicons } from '@expo/vector-icons';
 import { router, usePathname } from 'expo-router';
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -33,8 +35,9 @@ export function OfficialMenu({ visible, onClose }: { visible: boolean; onClose: 
       <Pressable accessibilityRole="button" accessibilityLabel={t('Close menu')} style={StyleSheet.absoluteFill} onPress={onClose} />
       <View style={styles.drawer} accessibilityViewIsModal>
         <View style={[styles.header, { paddingTop: insets.top + 6 }]}>
-          <Ionicons name="shield-checkmark" size={26} color={colors.text.inverse} />
-          <View style={styles.copy}><Text translate={false} style={styles.brand}>LigTAS</Text><Text style={styles.role}>Barangay Official</Text></View>
+          <View style={StyleSheet.absoluteFill} pointerEvents="none"><Image source={require('../../../assets/images/balagtas-municipal-hall.jpg')} style={{ width: '100%', height: '100%', opacity: 0.22 }} contentFit="cover" contentPosition={{ top: '30%', left: '50%' }} accessible={false} /></View>
+          <BrandLogo width={54} onDark />
+          <View style={styles.copy}><Text style={styles.role}>Barangay Official</Text></View>
           <Pressable accessibilityRole="button" accessibilityLabel={t('Close menu')} style={styles.close} onPress={onClose}><Ionicons name="close" size={24} color={colors.text.inverse} /></Pressable>
         </View>
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 20 }]}>
@@ -57,7 +60,7 @@ export function OfficialMenu({ visible, onClose }: { visible: boolean; onClose: 
 const styles = StyleSheet.create({
   overlay: { flex: 1, flexDirection: 'row', backgroundColor: 'rgba(15,23,42,0.38)' },
   drawer: { width: '86%', maxWidth: 360, backgroundColor: colors.background.muted },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingBottom: 8, backgroundColor: colors.primary },
+  header: { overflow: 'hidden', flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingBottom: 8, backgroundColor: colors.primary },
   copy: { flex: 1, minWidth: 0 },
   brand: { ...typography.styles.title, fontFamily: fontFamily.bold, fontSize: 22, color: colors.text.inverse },
   role: { ...typography.styles.caption, color: '#DBEAFE' },

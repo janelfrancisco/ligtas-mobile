@@ -1,3 +1,4 @@
+import { WeatherArtwork } from '@/components/common/WeatherArtwork';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -11,7 +12,7 @@ import { FloatingActionButton } from '@/components/layout/FloatingActionButton';
 import { ScreenContainer } from '@/components/layout/ScreenContainer';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { watchAlerts } from '@/services/alerts';
-import { readCachedBalagtasWeather, refreshBalagtasWeather, type BalagtasWeather } from '@/services/weather';
+import { describeWeather, readCachedBalagtasWeather, refreshBalagtasWeather, type BalagtasWeather } from '@/services/weather';
 import { colors, fontFamily, typography } from '@/theme';
 
 const quickActions = [
@@ -112,7 +113,7 @@ export default function HomeTabScreen() {
       <BaseCard style={styles.weatherBanner} backgroundColor={colors.primary}>
         <View style={styles.weatherHeader}>
           <View style={styles.weatherIconCircle}>
-            <Ionicons name={(weather?.icon ?? 'cloud-outline') as any} size={30} color={colors.primary} />
+            <WeatherArtwork icon={weather ? describeWeather(weather.weatherCode).icon : undefined} fog={weather?.weatherCode === 45 || weather?.weatherCode === 48} />
           </View>
           <View style={styles.weatherCopy}>
             <Text style={styles.weatherPlace}>Balagtas, Bulacan</Text>
@@ -219,8 +220,8 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   weatherHeader: { flexDirection: 'row', alignItems: 'center' },
-  weatherIconCircle: { width: 58, height: 58, borderRadius: 29, backgroundColor: '#EAF3FF', alignItems: 'center', justifyContent: 'center' },
-  weatherCopy: { flex: 1, marginLeft: 14 },
+  weatherIconCircle: { width: 68, height: 68, flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
+  weatherCopy: { flex: 1, minWidth: 0, marginLeft: 10 },
   weatherPlace: { ...typography.styles.body, fontFamily: fontFamily.semibold, color: colors.text.inverse },
   weatherCondition: { ...typography.styles.title, fontFamily: fontFamily.bold, fontSize: 20, lineHeight: 28, color: colors.text.inverse, marginTop: 2 },
   weatherMeta: { ...typography.styles.caption, fontSize: 12, color: '#DCEBFF', marginTop: 4 },
