@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors, fontFamily, radius, spacing, typography } from '@/theme';
 
-export type EvacuationCenterStatus = 'OPEN' | 'NEARLY FULL' | 'FULL' | 'CLOSED';
+export type EvacuationCenterStatus = 'OPEN' | 'NEARLY FULL' | 'FULL' | 'CLOSED' | 'UNAVAILABLE';
 
 export type EvacuationCenter = {
   id: string;
@@ -30,6 +30,7 @@ const statusColors: Record<EvacuationCenterStatus, { background: string; text: s
   'NEARLY FULL': { background: '#FFF4E5', text: '#B45309' },
   FULL: { background: '#FDEEEE', text: colors.danger },
   CLOSED: { background: '#F3F4F6', text: colors.text.secondary },
+  UNAVAILABLE: { background: '#F3F4F6', text: colors.text.secondary },
 };
 
 export function EvacuationCenterCard({ id, displayId, name, occupancy, status, occupied, capacity, availableSpace, barangay, facilities, contactPerson, contactNumber, description, address, latitude, longitude, onPress }: EvacuationCenterCardProps) {

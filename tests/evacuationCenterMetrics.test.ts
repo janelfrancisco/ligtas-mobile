@@ -25,5 +25,7 @@ test('invalid and over-capacity readings do not produce negative availability or
   assert.equal(availableCenterSpace(100, 120), 0);
   assert.equal(centerOccupancyPercentage(100, 120), 100);
   assert.equal(centerOccupancyPercentage(0, 0), 0);
-  assert.equal(evacuationCenterStatus({ capacity: 100, occupied: -1 }), 'OPEN');
+  assert.equal(evacuationCenterStatus({ capacity: 100, occupied: -1, status: 'OPEN' }), 'UNAVAILABLE');
+  assert.equal(evacuationCenterStatus({ capacity: 100, occupied: 20, status: 'MAINTENANCE' }), 'UNAVAILABLE');
+  assert.equal(availableCenterSpace(100, 20, true), 0);
 });

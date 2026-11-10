@@ -47,10 +47,13 @@ function resolvedCoordinates(data: any) {
   );
 }
 
-export function watchEvacuationCenters(onChange: (centers: EvacuationCenter[]) => void, onError?: () => void): Unsubscribe {
+export function watchEvacuationCenters(onChange: (centers: EvacuationCenter[]) => void, onError?: () => void, onSyncState?: (state: 'cached' | 'verified') => void): Unsubscribe {
   return onSnapshot(
     collection(db, 'evacuationCenters'),
-    (snapshot) => onChange(snapshot.docs.map((item) => {
+    { includeMetadataChanges: true },
+    (snapshot) => {
+      onSyncState?.(snapshot.metadata.fromCache ? 'cached' : 'verified');
+      onChange(snapshot.docs.map((item) => {
       const data = item.data();
       const occupied = Number(data.occupied ?? data.currentOccupancy ?? data.occupancyCount ?? 0);
       const capacity = Number(data.capacity ?? data.maxCapacity ?? 0);
@@ -65,7 +68,7 @@ export function watchEvacuationCenters(onChange: (centers: EvacuationCenter[]) =
         status,
         occupied,
         capacity,
-        availableSpace: availableCenterSpace(capacity, occupied, status === 'CLOSED'),
+        availableSpace: availableCenterSpace(capacity, occupied, status === 'CLOSED' || status === 'UNAVAILABLE'),
         barangay: String(data.barangayName ?? data.barangay ?? data.barangayId ?? ''),
         facilities: Array.isArray(data.facilities) ? data.facilities.filter((item: unknown): item is string => typeof item === 'string') : [],
         contactPerson: String(data.contactPerson ?? ''),
@@ -75,7 +78,8 @@ export function watchEvacuationCenters(onChange: (centers: EvacuationCenter[]) =
         latitude: mapPoint?.latitude,
         longitude: mapPoint?.longitude,
       };
-    })),
+      }));
+    },
     () => onError?.(),
   );
 }

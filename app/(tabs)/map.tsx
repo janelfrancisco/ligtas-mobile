@@ -1,7 +1,7 @@
-import * as Location from "expo-location";
 import { useEffect, useMemo, useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { LatLng } from 'react-native-maps';
+import { Ionicons } from '@expo/vector-icons';
 import { BalagtasStreetMap } from '@/components/map/BalagtasStreetMap';
 
 import { AppHeader } from "@/components/layout/AppHeader";
@@ -23,6 +23,8 @@ import {
   getBalagtasRoadSegmentsPolygon,
 } from "@/services/balagtasBoundary";
 import { watchEvacuationCenters, watchRoads } from "@/services/mapData";
+import { useDeviceLocation } from '@/hooks/useDeviceLocation';
+import { locationStatusMessage } from '@/services/deviceLocation';
 import { colors, fontFamily, spacing, typography } from "@/theme";
 
 function roadSegments(road: Road): LatLng[][] {
@@ -36,7 +38,8 @@ export default function MapTabScreen() {
     EvacuationCenter[]
   >([]);
   const [roads, setRoads] = useState<Road[]>([]);
-  const [currentLocation, setCurrentLocation] = useState<LatLng | null>(null);
+  const { location: currentLocation, accuracy, status: locationStatus } = useDeviceLocation();
+  const [recenterRevision, setRecenterRevision] = useState(0);
   const [selectedCenter, setSelectedCenter] = useState<EvacuationCenter | null>(
     null,
   );
@@ -49,39 +52,6 @@ export default function MapTabScreen() {
     return () => {
       unsubscribeCenters();
       unsubscribeRoads();
-    };
-  }, []);
-
-  useEffect(() => {
-    let subscription: Location.LocationSubscription | null = null;
-
-    async function startLocationUpdates() {
-      const permission = await Location.requestForegroundPermissionsAsync();
-      if (permission.status !== "granted") return;
-
-      const location = await Location.getCurrentPositionAsync({
-        accuracy: Location.Accuracy.Balanced,
-      });
-      setCurrentLocation({
-        latitude: location.coords.latitude,
-        longitude: location.coords.longitude,
-      });
-
-      subscription = await Location.watchPositionAsync(
-        { accuracy: Location.Accuracy.Balanced, distanceInterval: 10 },
-        (nextLocation) => {
-          setCurrentLocation({
-            latitude: nextLocation.coords.latitude,
-            longitude: nextLocation.coords.longitude,
-          });
-        },
-      );
-    }
-
-    startLocationUpdates().catch(() => undefined);
-
-    return () => {
-      subscription?.remove();
     };
   }, []);
 
@@ -127,8 +97,12 @@ export default function MapTabScreen() {
         style={styles.map}
         accessibilityLabel="Live Balagtas map"
       >
-        <BalagtasStreetMap data={mapData} selectedCenterId={selectedCenter?.id} selectedRoadId={selectedRoad?.id} onCenter={showCenterDetails} onRoad={showRoadDetails} />
+        <BalagtasStreetMap data={mapData} selectedCenterId={selectedCenter?.id} selectedRoadId={selectedRoad?.id} recenterLocationRequest={recenterRevision} onCenter={showCenterDetails} onRoad={showRoadDetails} />
         <MapLegend />
+        <View pointerEvents="none" style={styles.locationMessage}><Text style={styles.locationMessageText}>{locationStatusMessage(locationStatus, accuracy)}</Text></View>
+        <Pressable accessibilityRole="button" accessibilityLabel="Recenter map on my current location" accessibilityState={{ disabled: !currentLocation }} disabled={!currentLocation} style={[styles.recenterButton, !currentLocation && styles.recenterButtonDisabled]} onPress={() => setRecenterRevision(value => value + 1)}>
+          <Ionicons name="locate" size={21} color={currentLocation ? colors.primary : colors.text.disabled} />
+        </Pressable>
       </View>
       <MapBottomSheet
         collapsedHeight={64}
@@ -174,6 +148,10 @@ const styles = StyleSheet.create({
     backgroundColor: "#B7CCCE",
     position: "relative",
   },
+  locationMessage: { position: 'absolute', top: spacing.md, left: spacing.md, right: 68, zIndex: 4, alignSelf: 'flex-start', maxWidth: 310, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.94)' },
+  locationMessageText: { ...typography.styles.caption, fontSize: 12, lineHeight: 16, color: colors.text.secondary },
+  recenterButton: { position: 'absolute', top: 62, right: spacing.md, width: 44, height: 44, zIndex: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background.elevated, borderRadius: 22, elevation: 3 },
+  recenterButtonDisabled: { opacity: 0.7 },
   swipeHint: {
     ...typography.styles.caption,
     fontFamily: fontFamily.medium,

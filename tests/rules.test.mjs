@@ -160,7 +160,12 @@ test('household creation and membership approval are atomic and private', async 
   const head = db('head');
   const approval = writeBatch(head);
   approval.update(doc(head, 'householdRequests/H-12345_resident'), { status: 'Approved', decidedBy: 'head' });
-  approval.update(doc(head, 'households/H-12345'), { memberUids: ['head', 'resident'], members: [{ id: 'head' }, { id: 'resident' }] });
+  approval.update(doc(head, 'households/H-12345'), {
+    memberUids: ['head', 'resident'],
+    // Match decideHouseholdRequest(): preserve the legacy head entry and add
+    // the linked resident with the account and display fields it writes.
+    members: [{ id: 'head', name: 'Head' }, { id: 'resident', userId: 'resident', name: 'Resident', relationship: 'Child' }],
+  });
   approval.update(doc(head, 'users/resident'), { householdId: 'H-12345', pendingHouseholdId: null });
   await assertSucceeds(approval.commit());
   await assertSucceeds(getDoc(doc(resident, 'households/H-12345')));
@@ -225,6 +230,101 @@ test('rejecting membership cannot silently link a resident to another household'
   await assertFails(reject({ householdId: 'H-OTHER' }));
   await assertSucceeds(reject({}));
   assert.equal((await getDoc(doc(resident, 'users/resident'))).data().householdId, null);
+});
+
+test('household heads can edit supported details but cannot edit members or change active evacuation records', async () => {
+  const activeRecord = { householdId: 'H-12345', evacuationCenterId: 'center', barangayId: 'borol_1st', memberIds: ['head'], lastAttendanceId: 'attendance-1' };
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'activeEvacuations/H-12345'), activeRecord);
+  });
+  const head = db('head');
+  await assertSucceeds(updateDoc(doc(head, 'households/H-12345'), {
+    name: 'Updated household', street: '12 Rizal Street', contact: '9171234567', updatedAt: serverTimestamp(),
+  }));
+  await assertFails(updateDoc(doc(head, 'households/H-12345'), {
+    members: [{ id: 'head', name: 'Changed without an approved request' }], updatedAt: serverTimestamp(),
+  }));
+  await assertFails(updateDoc(doc(db('official'), 'households/H-12345'), { name: 'Unauthorized edit' }));
+  const unchanged = await getDoc(doc(head, 'activeEvacuations/H-12345'));
+  assert.deepEqual(unchanged.data(), activeRecord);
+});
+
+test('household membership approval requires a pending request and no active evacuation', async () => {
+  const head = db('head');
+  const addWithoutRequest = writeBatch(head);
+  addWithoutRequest.update(doc(head, 'households/H-12345'), {
+    memberUids: ['head', 'resident'],
+    members: [{ id: 'head', name: 'Head' }, { id: 'resident', userId: 'resident', name: 'Resident', relationship: 'Child' }],
+    updatedAt: serverTimestamp(),
+  });
+  addWithoutRequest.update(doc(head, 'users/resident'), { householdId: 'H-12345', updatedAt: serverTimestamp() });
+  await assertFails(addWithoutRequest.commit());
+
+  const member = db('other');
+  const request = writeBatch(member);
+  request.set(doc(member, 'householdRequests/H-12345_other'), {
+    householdId: 'H-12345', userId: 'other', name: 'Other', relationship: 'Resident', status: 'Pending',
+  });
+  request.update(doc(member, 'users/other'), { pendingHouseholdId: 'H-12345' });
+  await assertSucceeds(request.commit());
+
+  const approve = () => {
+    const batch = writeBatch(head);
+    batch.update(doc(head, 'households/H-12345'), {
+      memberUids: ['head', 'other'],
+      members: [{ id: 'head', name: 'Head' }, { id: 'other', userId: 'other', name: 'Other', relationship: 'Resident' }],
+      updatedAt: serverTimestamp(),
+    });
+    batch.update(doc(head, 'householdRequests/H-12345_other'), { status: 'Approved', decidedBy: 'head', updatedAt: serverTimestamp() });
+    batch.update(doc(head, 'users/other'), { householdId: 'H-12345', pendingHouseholdId: null, updatedAt: serverTimestamp() });
+    return batch.commit();
+  };
+
+  const malformedApproval = writeBatch(head);
+  malformedApproval.update(doc(head, 'households/H-12345'), {
+    memberUids: ['head', 'other'],
+    members: [{ id: 'head', name: 'Head' }, { id: 'other', name: 'Other', relationship: 'Resident' }],
+    updatedAt: serverTimestamp(),
+  });
+  malformedApproval.update(doc(head, 'householdRequests/H-12345_other'), { status: 'Approved', decidedBy: 'head', updatedAt: serverTimestamp() });
+  malformedApproval.update(doc(head, 'users/other'), { householdId: 'H-12345', pendingHouseholdId: null, updatedAt: serverTimestamp() });
+  await assertFails(malformedApproval.commit());
+
+  await env.withSecurityRulesDisabled(async (context) => {
+    const store = context.firestore();
+    await setDoc(doc(context.firestore(), 'activeEvacuations/H-12345'), {
+      householdId: 'H-12345', evacuationCenterId: 'center', barangayId: 'borol_1st', memberIds: ['head'], lastAttendanceId: 'active-checkin',
+    });
+    await setDoc(doc(store, 'evacuationRecords/active-checkin'), {
+      householdId: 'H-12345', evacuationCenterId: 'center', barangayId: 'borol_1st',
+      memberIds: ['head'], peopleCount: 1, recordedBy: 'official', status: 'checked_in',
+    });
+    await updateDoc(doc(store, 'evacuationCenters/center'), {
+      occupied: 1, currentOccupancy: 1, occupancyCount: 1, lastAttendanceId: 'active-checkin',
+    });
+  });
+  await assertFails(approve());
+  const official = db('official');
+  const checkout = writeBatch(official);
+  checkout.update(doc(official, 'evacuationRecords/active-checkin'), {
+    status: 'checked_out', checkedOutBy: 'official',
+  });
+  checkout.update(doc(official, 'activeEvacuations/H-12345'), {
+    memberIds: [], lastAttendanceId: 'active-checkin',
+  });
+  checkout.update(doc(official, 'evacuationCenters/center'), {
+    occupied: 0, currentOccupancy: 0, occupancyCount: 0, lastAttendanceId: 'active-checkin',
+  });
+  await assertSucceeds(checkout.commit());
+  assert.deepEqual((await getDoc(doc(official, 'activeEvacuations/H-12345'))).data().memberIds, []);
+  await env.withSecurityRulesDisabled(async (context) => {
+    // The checkout flow leaves its activeEvacuations document in place.
+    assert.equal((await getDoc(doc(context.firestore(), 'activeEvacuations/H-12345'))).exists(), true);
+  });
+  await assertSucceeds(approve());
+  await assertFails(updateDoc(doc(head, 'households/H-12345'), {
+    members: [{ id: 'head', name: 'Head' }], memberUids: ['head'], updatedAt: serverTimestamp(),
+  }));
 });
 
 test('duplicate, cross-area, over-capacity, and closed-center attendance is denied', async () => {

@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, usePathname, type Href } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -32,9 +32,15 @@ export function AppHeader({
   const insets = useSafeAreaInsets();
   const { unreadCount } = useNotifications();
   const { signOut } = useAuth();
-  const { active: emergencyActive, loading: emergencyModeLoading } = useEmergencyMode();
+  const { active: emergencyActive, loading: emergencyModeLoading, freshness: emergencyFreshness } = useEmergencyMode();
   const emergencyModeConfirmed = emergencyActive !== null;
+  const pathname = usePathname();
   const [drawerVisible, setDrawerVisible] = useState(false);
+  useEffect(() => {
+    if (!showModeToggle || emergencyModeLoading || emergencyActive === null) return;
+    if (emergencyActive && !pathname.startsWith('/emergency/')) router.replace('/emergency/evacuation' as Href);
+    else if (!emergencyActive && pathname.startsWith('/emergency/')) router.replace('/(tabs)/home');
+  }, [emergencyActive, emergencyModeLoading, pathname, showModeToggle]);
   const navigateTo = (route: '/profile' | '/household' | '/settings' | '/about') => {
     setDrawerVisible(false);
     router.push(route);
@@ -55,16 +61,24 @@ export function AppHeader({
 
       {showModeToggle ? (
         <View style={styles.modeToggle}>
-          <Pressable accessibilityRole="button" accessibilityState={{ selected: emergencyModeConfirmed && !emergencyActive }} accessibilityHint={emergencyModeLoading ? 'Emergency mode status is synchronizing' : undefined} style={[styles.modeButton, emergencyModeConfirmed && !emergencyActive && styles.modeButtonActive]} onPress={() => { router.replace('/(tabs)/home'); }}>
+          <Pressable accessibilityRole="button" accessibilityState={{ selected: emergencyModeConfirmed && !emergencyActive }} accessibilityHint={emergencyModeLoading || emergencyFreshness !== 'verified' ? 'Emergency mode status is not currently verified' : undefined} style={[styles.modeButton, emergencyModeConfirmed && !emergencyActive && styles.modeButtonActive]} onPress={() => {
+            if (emergencyActive === true) Alert.alert('Emergency Mode is active', 'The municipality-wide Emergency Mode is active. Emergency information remains the primary view.');
+            else router.replace('/(tabs)/home');
+          }}>
             <Text style={[styles.modeText, emergencyModeConfirmed && !emergencyActive && styles.modeTextActive]}>Regular</Text>
           </Pressable>
-          <Pressable accessibilityRole="button" accessibilityState={{ selected: emergencyActive === true }} accessibilityHint={emergencyModeLoading ? 'Emergency mode status is synchronizing' : undefined} style={[styles.modeButton, emergencyActive === true && { backgroundColor: '#FEE2E2' }]} onPress={() => { router.replace('/emergency/evacuation' as Href); }}>
+          <Pressable accessibilityRole="button" accessibilityState={{ selected: emergencyActive === true }} accessibilityHint={emergencyModeLoading || emergencyFreshness !== 'verified' ? 'Emergency mode status is not currently verified' : undefined} style={[styles.modeButton, emergencyActive === true && { backgroundColor: '#FEE2E2' }]} onPress={() => {
+            if (emergencyModeLoading || emergencyActive === null) Alert.alert('Emergency Mode status unavailable', 'Connect to verify the official system-wide mode before switching views.');
+            else if (!emergencyActive) Alert.alert('Emergency Mode is not active', 'Only authorized municipality administrators can activate system-wide Emergency Mode.');
+            else router.replace('/emergency/evacuation' as Href);
+          }}>
             <Text style={[styles.modeText, emergencyActive === true && { color: '#B91C1C' }]}>Emergency</Text>
           </Pressable>
         </View>
       ) : null}
       {showNotifications ? <Pressable accessibilityRole="button" accessibilityLabel={`Notifications, ${unreadCount} unread`} style={styles.notifyButton} onPress={onNotificationPress ?? (() => router.push('/notifications' as Href))}><Ionicons name="notifications-outline" size={22} color={colors.text.inverse} /><NotificationBadge visible={unreadCount > 0} /></Pressable> : null}
       </View>
+      {showModeToggle && emergencyFreshness !== 'verified' ? <Text accessibilityLiveRegion="polite" style={styles.modeSyncText}>{emergencyModeLoading ? 'Checking official Emergency Mode status…' : emergencyFreshness === 'cached' ? 'Showing saved Emergency Mode status. Reconnect to verify the current mode.' : 'Official Emergency Mode status is not verified.'}</Text> : null}
 
 
       <NavigationDrawer visible={drawerVisible} onClose={() => setDrawerVisible(false)} onNavigate={navigateTo} onLogout={signOut} />
@@ -144,6 +158,7 @@ function NavigationDrawer({
 
 const styles = StyleSheet.create({
   topRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  modeSyncText: { ...typography.styles.caption, fontSize: 11, lineHeight: 14, color: 'rgba(255,255,255,0.9)', paddingLeft: 46, paddingRight: 8, paddingTop: 2 },
   header: {
     backgroundColor: colors.primary,
     paddingHorizontal: 8,

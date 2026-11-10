@@ -78,6 +78,7 @@ data.roads.forEach(function(road){const lines=[];const paths=road.segments.filte
 highlight();
 };
 window.clearSelection=function(){selectedKey=null;highlight();};
+window.recenterOnMe=function(){if(location)map.setView(location,Math.max(map.getZoom(),15));};
 window.focusRecord=function(kind,id){selectedKey=kind+':'+id;highlight();const target=markers.get(selectedKey);if(!target)return;if(kind==='road')map.fitBounds(target,{paddingTopLeft:[35,35],paddingBottomRight:[35,Math.max(140,Math.round(map.getSize().y*0.55))],maxZoom:17});else {map.setView(target.getLatLng(),Math.min(17,map.getMaxZoom()));map.panBy([0,Math.round(map.getSize().y*0.25)],{animate:false});}};
 ${options.reportPicker ? reportPickerScript : ''}
 window.addEventListener('resize',function(){map.invalidateSize();});send({type:'ready'});

@@ -27,7 +27,7 @@ export function EvacuationCenterDetails({ center }: EvacuationCenterDetailsProps
       </View>
       <View style={styles.detailBlock}>
         <Text style={styles.meta}>Available Space</Text>
-        <Text style={styles.body}>{center.availableSpace ?? availableCenterSpace(center.capacity, center.occupied, center.status === 'CLOSED')}</Text>
+        <Text style={styles.body}>{center.availableSpace ?? availableCenterSpace(center.capacity, center.occupied, center.status === 'CLOSED' || center.status === 'UNAVAILABLE')}</Text>
       </View>
       <CapacityIndicator occupied={center.occupied} capacity={center.capacity} />
       {center.barangay ? <View style={styles.detailBlock}><Text style={styles.meta}>Barangay</Text><Text style={styles.body}>{center.barangay}</Text></View> : null}

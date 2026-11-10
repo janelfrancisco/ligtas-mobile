@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Modal, Pressable, Share, StyleSheet, View } from 'react-native';
 
 import { PrimaryButton } from '@/components/buttons/PrimaryButton';
 import { LocalizedText as Text } from '@/components/common/LocalizedText';
@@ -10,7 +10,7 @@ import { BaseCard } from '@/components/cards/BaseCard';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { ScreenContainer } from '@/components/layout/ScreenContainer';
 import QRCode from 'react-native-qrcode-svg';
-import { createHousehold, watchHousehold, requestHouseholdMembership, watchHouseholdRequests, decideHouseholdRequest, type HouseholdRequest, type HouseholdRecord } from '@/services/households';
+import { createHousehold, watchHousehold, requestHouseholdMembership, watchHouseholdRequests, decideHouseholdRequest, updateHouseholdDetails, type HouseholdRequest, type HouseholdRecord } from '@/services/households';
 import { useAuth } from '@/contexts/AuthContext';
 import { householdQr } from '@/services/validation';
 import { colors, fontFamily, radius, spacing, typography } from '@/theme';
@@ -21,23 +21,27 @@ type ViewState = 'landing' | 'join' | 'create' | 'dashboard';
 
 export function HouseholdScreen() {
   const { user } = useAuth();
+  return <HouseholdScreenContent key={`${user?.id ?? ''}:${user?.householdId ?? ''}`} />;
+}
+
+function HouseholdScreenContent() {
+  const { user } = useAuth();
   const [error, setError] = useState('');
   const [view, setView] = useState<ViewState>('landing');
   const [household, setHousehold] = useState<Household | null>(null);
   const showDashboard = (nextHousehold: Household) => { setHousehold(nextHousehold); setView('dashboard'); };
 
   useEffect(() => {
-    setHousehold(null); setView('landing'); setError('');
     if (!user?.householdId) return;
     return watchHousehold(user.householdId, (record) => {
       setHousehold(record); setView(record ? 'dashboard' : 'landing');
     }, setError);
-  }, [user?.id, user?.householdId]);
+  }, [user?.householdId]);
 
   return (
     <ScreenContainer header={<AppHeader />} scrollable contentContainerStyle={styles.content} backgroundColor="#F8FAFC">
       {error ? <Text style={styles.error}>{error}</Text> : null}
-      {!user?.householdId ? <MembershipRequests /> : null}
+      {!user?.householdId ? <MembershipRequests key={user?.id ?? 'guest'} /> : null}
       {view === 'landing' ? <Landing onCreate={() => setView('create')} onJoin={() => setView('join')} /> : null}
       {view === 'join' ? <JoinHousehold onBack={() => setView('landing')} /> : null}
       {view === 'create' ? <CreateHousehold onBack={() => setView('landing')} onCreate={showDashboard} /> : null}
@@ -56,7 +60,6 @@ function MembershipRequests({ householdId }: { householdId?: string }) {
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   useEffect(() => {
-    setRequests([]);
     if (!user?.id) return;
     return watchHouseholdRequests(householdId ?? null, setRequests, () => setError('Unable to load membership requests.'));
   }, [householdId, user?.id]);
@@ -124,7 +127,87 @@ function CreateHousehold({ onBack, onCreate }: { onBack: () => void; onCreate: (
 function HouseholdDashboard({ household }: { household: Household }) {
   const { user } = useAuth();
   const [qrVisible, setQrVisible] = useState(false);
-  return <View><Text style={styles.pageTitle}>Household</Text><BaseCard style={styles.summaryCard}><View style={styles.summaryIcon}><Ionicons name="home" size={25} color={colors.primary} /></View><View style={styles.summaryCopy}><Text style={styles.householdName}>{household.name}</Text><Text style={styles.householdId}>Household ID: {household.id}</Text><Text style={styles.memberCount}>{household.members.length} household member{household.members.length === 1 ? '' : 's'}</Text></View></BaseCard><Text style={styles.sectionTitle}>Household QR Code</Text><BaseCard style={styles.qrCard}><HouseholdQr value={householdQr(household.id)} size={132} /><Text style={styles.qrDescription}>Show this Household QR code to Barangay Officials during evacuation check-in.</Text><Pressable style={styles.enlargeButton} onPress={() => setQrVisible(true)}><Ionicons name="expand-outline" size={18} color={colors.primary} /><Text style={styles.enlargeText}>Enlarge QR Code</Text></Pressable></BaseCard>{household.createdBy === user?.id ? <MembershipRequests householdId={household.id} /> : null}<Text style={styles.sectionTitle}>Household Members</Text><BaseCard style={styles.membersCard}>{household.members.map((member) => <MemberRow key={member.id} member={member} />)}</BaseCard><Text style={styles.sectionTitle}>Household Information</Text><BaseCard style={styles.infoCard}><InfoRow icon="location-outline" label="Address" value={`${household.street}, ${household.barangay}`} /><InfoRow icon="call-outline" label="Contact Number" value={household.contact} /><InfoRow icon="person-outline" label="Head of Household" value={household.head} /></BaseCard><Modal transparent visible={qrVisible} animationType="fade" onRequestClose={() => setQrVisible(false)}><Pressable style={styles.modalOverlay} onPress={() => setQrVisible(false)}><Pressable style={styles.qrModal} onPress={() => {}}><Text style={styles.modalTitle}>{household.name}</Text><HouseholdQr value={householdQr(household.id)} size={228} /><Text style={styles.modalId}>{household.id}</Text><PrimaryButton title="Close" onPress={() => setQrVisible(false)} style={styles.closeButton} /></Pressable></Pressable></Modal></View>;
+  const isHead = household.createdBy === user?.id;
+  const [editVisible, setEditVisible] = useState(false);
+  const shareHousehold = async () => {
+    try {
+      await Share.share({
+        title: 'Join my LigTAS household',
+        message: `Join ${household.name} in LigTAS. Open Household > Join Household and enter ${household.id}, or scan this QR value: ${householdQr(household.id)}. Your request must be approved by the household head.`,
+      });
+    } catch {
+      Alert.alert('Sharing unavailable', 'Could not open the device share sheet. You can share the Household ID manually.');
+    }
+  };
+
+  return <View>
+    <Text style={styles.pageTitle}>Household</Text>
+    <BaseCard style={styles.summaryCard}>
+      <View style={styles.summaryIcon}><Ionicons name="home" size={25} color={colors.primary} /></View>
+      <View style={styles.summaryCopy}>
+        <Text style={styles.householdName}>{household.name}</Text>
+        <Text style={styles.householdId}>Household ID: {household.id}</Text>
+        <Text style={styles.memberCount}>{household.members.length} household member{household.members.length === 1 ? '' : 's'}</Text>
+      </View>
+    </BaseCard>
+    {isHead ? <View style={styles.householdActions}>
+      <SecondaryButton title="Edit Household" onPress={() => setEditVisible(true)} style={styles.householdActionButton} textStyle={styles.secondaryActionText} />
+      <SecondaryButton title="Add Household Member" onPress={() => void shareHousehold()} style={styles.householdActionButton} textStyle={styles.secondaryActionText} />
+    </View> : null}
+    <Text style={styles.sectionTitle}>Household QR Code</Text>
+    <BaseCard style={styles.qrCard}>
+      <HouseholdQr value={householdQr(household.id)} size={132} />
+      <Text style={styles.qrDescription}>Show this Household QR code to Barangay Officials during evacuation check-in.</Text>
+      <Pressable style={styles.enlargeButton} onPress={() => setQrVisible(true)}><Ionicons name="expand-outline" size={18} color={colors.primary} /><Text style={styles.enlargeText}>Enlarge QR Code</Text></Pressable>
+    </BaseCard>
+    {isHead ? <MembershipRequests householdId={household.id} /> : null}
+    <Text style={styles.sectionTitle}>Household Members</Text>
+    <BaseCard style={styles.membersCard}>{household.members.map((member) => <MemberRow key={member.id} member={member} />)}</BaseCard>
+    <Text style={styles.sectionTitle}>Household Information</Text>
+    <BaseCard style={styles.infoCard}><InfoRow icon="location-outline" label="Address" value={`${household.street}, ${household.barangay}`} /><InfoRow icon="call-outline" label="Contact Number" value={household.contact} /><InfoRow icon="person-outline" label="Head of Household" value={household.head} /></BaseCard>
+    <Modal transparent visible={qrVisible} animationType="fade" onRequestClose={() => setQrVisible(false)}>
+      <Pressable style={styles.modalOverlay} onPress={() => setQrVisible(false)}>
+        <Pressable style={styles.qrModal} onPress={() => {}}>
+          <Text style={styles.modalTitle}>{household.name}</Text><HouseholdQr value={householdQr(household.id)} size={228} /><Text style={styles.modalId}>{household.id}</Text>
+          <PrimaryButton title="Close" onPress={() => setQrVisible(false)} style={styles.closeButton} />
+        </Pressable>
+      </Pressable>
+    </Modal>
+    {editVisible ? <EditHouseholdModal household={household} onClose={() => setEditVisible(false)} /> : null}
+  </View>;
+}
+
+function EditHouseholdModal({ household, onClose }: { household: Household; onClose: () => void }) {
+  const [name, setName] = useState(household.name);
+  const [street, setStreet] = useState(household.street);
+  const [contact, setContact] = useState(household.contact);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const save = async () => {
+    if (busy) return;
+    setBusy(true); setError('');
+    try {
+      await updateHouseholdDetails(household.id, { name, street, contact });
+      onClose();
+      Alert.alert('Household updated', 'The saved household details have been refreshed.');
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : 'Unable to save household details.');
+    } finally { setBusy(false); }
+  };
+  return <Modal transparent visible animationType="fade" onRequestClose={() => { if (!busy) onClose(); }}>
+    <View style={styles.modalOverlay}>
+      <View style={styles.editModal}>
+        <Text style={styles.modalTitle}>Edit Household</Text>
+        <FormField label="Household Name" value={name} setValue={setName} placeholder="Household name" />
+        <FormField label="House No. / Street" value={street} setValue={setStreet} placeholder="Street address" />
+        <FormField label="Contact Number" value={contact} setValue={setContact} placeholder="09XX XXX XXXX" keyboardType="phone-pad" />
+        <Text style={styles.helper}>Household ID, barangay, head, members, and evacuation records are not changed here.</Text>
+        {error ? <Text style={styles.error}>{error}</Text> : null}
+        <PrimaryButton title={busy ? 'Saving…' : 'Save Changes'} disabled={busy} onPress={() => void save()} style={styles.closeButton} />
+        <SecondaryButton title="Cancel" disabled={busy} onPress={onClose} style={styles.closeButton} textStyle={styles.secondaryActionText} />
+      </View>
+    </View>
+  </Modal>;
 }
 
 function BackButton({ onPress }: { onPress: () => void }) { return <Pressable style={styles.backButton} onPress={onPress}><Ionicons name="arrow-back" size={21} color={colors.text.primary} /><Text style={styles.backText}>Back</Text></Pressable>; }
@@ -134,5 +217,5 @@ function InfoRow({ icon, label, value }: { icon: 'location-outline' | 'call-outl
 function HouseholdQr({ size, value }: { size: number; value: string }) { return <QRCode value={value} size={size} quietZone={12} />; }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 24, paddingTop: spacing.md, paddingBottom: spacing.xl, backgroundColor: '#F8FAFC' }, landing: { alignItems: 'center', paddingTop: 40 }, heroIcon: { width: 124, height: 124, borderRadius: 62, backgroundColor: '#EAF3FF', alignItems: 'center', justifyContent: 'center', marginBottom: 20 }, pageTitle: { ...typography.styles.screenTitle, color: colors.text.primary, marginBottom: 7 }, landingText: { ...typography.styles.body, fontSize: 15, lineHeight: 22, color: colors.text.secondary, textAlign: 'center', maxWidth: 315 }, primaryAction: { alignSelf: 'stretch', minHeight: 52, marginTop: 26 }, secondaryAction: { alignSelf: 'stretch', minHeight: 52, marginTop: 12, borderColor: colors.primary, backgroundColor: colors.background.default }, actionText: { fontSize: 15, lineHeight: 21 }, secondaryActionText: { fontSize: 15, lineHeight: 21, color: colors.primary }, backButton: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginBottom: 18 }, backText: { ...typography.styles.body, fontFamily: fontFamily.medium, fontSize: 15, lineHeight: 21, color: colors.text.primary }, pageSubtitle: { ...typography.styles.body, fontSize: 14, lineHeight: 21, color: colors.text.secondary, marginBottom: 20 }, sectionTitle: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 17, lineHeight: 23, color: colors.text.primary, marginTop: 20, marginBottom: 10 }, formCard: { padding: 16 }, label: { ...typography.styles.caption, fontFamily: fontFamily.semibold, fontSize: 13, lineHeight: 18, color: colors.text.primary, marginBottom: 6 }, input: { minHeight: 48, borderRadius: radius.md, borderWidth: 1, borderColor: '#CBD5E1', paddingHorizontal: 12, ...typography.styles.body, fontSize: 14, lineHeight: 20, color: colors.text.primary, backgroundColor: colors.background.default }, inputError: { borderColor: colors.danger }, helper: { ...typography.styles.caption, fontSize: 13, lineHeight: 18, color: colors.text.secondary, marginTop: 8 }, error: { ...typography.styles.caption, fontFamily: fontFamily.medium, fontSize: 13, lineHeight: 18, color: colors.danger, marginTop: 10 }, bottomAction: { minHeight: 52, marginTop: 22 }, field: { marginBottom: 13 }, emptyMembers: { ...typography.styles.body, fontSize: 14, lineHeight: 20, color: colors.text.secondary }, addMemberForm: { gap: 9, marginTop: 14 }, addMemberButton: { minHeight: 42, borderRadius: radius.md, borderWidth: 1, borderColor: '#BFDBFE', backgroundColor: '#EAF3FF', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 }, addMemberText: { ...typography.styles.button, fontSize: 14, lineHeight: 20, color: colors.primary }, summaryCard: { flexDirection: 'row', alignItems: 'center', padding: 17 }, summaryIcon: { width: 50, height: 50, borderRadius: 25, backgroundColor: '#EAF3FF', alignItems: 'center', justifyContent: 'center', marginRight: 13 }, summaryCopy: { flex: 1 }, householdName: { ...typography.styles.body, fontFamily: fontFamily.bold, fontSize: 18, lineHeight: 24, color: colors.text.primary }, householdId: { ...typography.styles.caption, fontFamily: fontFamily.medium, fontSize: 13, lineHeight: 18, color: colors.primary, marginTop: 2 }, memberCount: { ...typography.styles.caption, fontSize: 13, lineHeight: 18, color: colors.text.secondary, marginTop: 2 }, qrCard: { alignItems: 'center', paddingVertical: 20 }, qrCode: { flexDirection: 'row', flexWrap: 'wrap', padding: 7, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#CBD5E1' }, qrCell: { backgroundColor: '#FFFFFF' }, qrCellDark: { backgroundColor: '#111827' }, qrDescription: { ...typography.styles.body, fontSize: 14, lineHeight: 20, color: colors.text.secondary, textAlign: 'center', marginTop: 14 }, enlargeButton: { flexDirection: 'row', gap: 7, alignItems: 'center', paddingVertical: 10, paddingHorizontal: 14, borderRadius: radius.md, backgroundColor: '#EAF3FF', marginTop: 13 }, enlargeText: { ...typography.styles.button, fontSize: 14, lineHeight: 20, color: colors.primary }, membersCard: { paddingVertical: 4 }, memberRow: { minHeight: 60, flexDirection: 'row', alignItems: 'center', paddingVertical: 10 }, memberAvatar: { width: 35, height: 35, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: '#EAF3FF', marginRight: 11 }, memberCopy: { flex: 1 }, memberName: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 15, lineHeight: 21, color: colors.text.primary }, memberRelationship: { ...typography.styles.caption, fontSize: 13, lineHeight: 18, color: colors.text.secondary, marginTop: 1 }, infoCard: { paddingVertical: 4 }, infoRow: { flexDirection: 'row', alignItems: 'flex-start', paddingVertical: 12 }, infoCopy: { flex: 1, marginLeft: 11 }, infoLabel: { ...typography.styles.caption, fontFamily: fontFamily.medium, fontSize: 13, lineHeight: 18, color: colors.text.secondary }, infoValue: { ...typography.styles.body, fontSize: 15, lineHeight: 21, color: colors.text.primary, marginTop: 2 }, modalOverlay: { flex: 1, backgroundColor: 'rgba(15,23,42,0.55)', alignItems: 'center', justifyContent: 'center', padding: 24 }, qrModal: { width: '100%', maxWidth: 330, alignItems: 'center', backgroundColor: colors.background.elevated, borderRadius: radius.lg, padding: 24 }, modalTitle: { ...typography.styles.body, fontFamily: fontFamily.bold, fontSize: 18, lineHeight: 24, color: colors.text.primary, textAlign: 'center', marginBottom: 18 }, modalId: { ...typography.styles.body, fontFamily: fontFamily.medium, fontSize: 14, lineHeight: 20, color: colors.primary, marginTop: 14 }, closeButton: { alignSelf: 'stretch', marginTop: 20 },
+  content: { paddingHorizontal: 24, paddingTop: spacing.md, paddingBottom: spacing.xl, backgroundColor: '#F8FAFC' }, landing: { alignItems: 'center', paddingTop: 40 }, heroIcon: { width: 124, height: 124, borderRadius: 62, backgroundColor: '#EAF3FF', alignItems: 'center', justifyContent: 'center', marginBottom: 20 }, pageTitle: { ...typography.styles.screenTitle, color: colors.text.primary, marginBottom: 7 }, landingText: { ...typography.styles.body, fontSize: 15, lineHeight: 22, color: colors.text.secondary, textAlign: 'center', maxWidth: 315 }, primaryAction: { alignSelf: 'stretch', minHeight: 52, marginTop: 26 }, secondaryAction: { alignSelf: 'stretch', minHeight: 52, marginTop: 12, borderColor: colors.primary, backgroundColor: colors.background.default }, actionText: { fontSize: 15, lineHeight: 21 }, secondaryActionText: { fontSize: 15, lineHeight: 21, color: colors.primary }, backButton: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginBottom: 18 }, backText: { ...typography.styles.body, fontFamily: fontFamily.medium, fontSize: 15, lineHeight: 21, color: colors.text.primary }, pageSubtitle: { ...typography.styles.body, fontSize: 14, lineHeight: 21, color: colors.text.secondary, marginBottom: 20 }, sectionTitle: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 17, lineHeight: 23, color: colors.text.primary, marginTop: 20, marginBottom: 10 }, formCard: { padding: 16 }, label: { ...typography.styles.caption, fontFamily: fontFamily.semibold, fontSize: 13, lineHeight: 18, color: colors.text.primary, marginBottom: 6 }, input: { minHeight: 48, borderRadius: radius.md, borderWidth: 1, borderColor: '#CBD5E1', paddingHorizontal: 12, ...typography.styles.body, fontSize: 14, lineHeight: 20, color: colors.text.primary, backgroundColor: colors.background.default }, inputError: { borderColor: colors.danger }, helper: { ...typography.styles.caption, fontSize: 13, lineHeight: 18, color: colors.text.secondary, marginTop: 8 }, error: { ...typography.styles.caption, fontFamily: fontFamily.medium, fontSize: 13, lineHeight: 18, color: colors.danger, marginTop: 10 }, bottomAction: { minHeight: 52, marginTop: 22 }, field: { marginBottom: 13 }, emptyMembers: { ...typography.styles.body, fontSize: 14, lineHeight: 20, color: colors.text.secondary }, addMemberForm: { gap: 9, marginTop: 14 }, addMemberButton: { minHeight: 42, borderRadius: radius.md, borderWidth: 1, borderColor: '#BFDBFE', backgroundColor: '#EAF3FF', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 }, addMemberText: { ...typography.styles.button, fontSize: 14, lineHeight: 20, color: colors.primary }, summaryCard: { flexDirection: 'row', alignItems: 'center', padding: 17 }, householdActions: { gap: 9, marginTop: 12 }, householdActionButton: { minHeight: 44, borderColor: '#BFDBFE', backgroundColor: colors.background.default }, editModal: { width: '100%', maxWidth: 390, backgroundColor: colors.background.elevated, borderRadius: radius.lg, padding: 22 }, summaryIcon: { width: 50, height: 50, borderRadius: 25, backgroundColor: '#EAF3FF', alignItems: 'center', justifyContent: 'center', marginRight: 13 }, summaryCopy: { flex: 1 }, householdName: { ...typography.styles.body, fontFamily: fontFamily.bold, fontSize: 18, lineHeight: 24, color: colors.text.primary }, householdId: { ...typography.styles.caption, fontFamily: fontFamily.medium, fontSize: 13, lineHeight: 18, color: colors.primary, marginTop: 2 }, memberCount: { ...typography.styles.caption, fontSize: 13, lineHeight: 18, color: colors.text.secondary, marginTop: 2 }, qrCard: { alignItems: 'center', paddingVertical: 20 }, qrCode: { flexDirection: 'row', flexWrap: 'wrap', padding: 7, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#CBD5E1' }, qrCell: { backgroundColor: '#FFFFFF' }, qrCellDark: { backgroundColor: '#111827' }, qrDescription: { ...typography.styles.body, fontSize: 14, lineHeight: 20, color: colors.text.secondary, textAlign: 'center', marginTop: 14 }, enlargeButton: { flexDirection: 'row', gap: 7, alignItems: 'center', paddingVertical: 10, paddingHorizontal: 14, borderRadius: radius.md, backgroundColor: '#EAF3FF', marginTop: 13 }, enlargeText: { ...typography.styles.button, fontSize: 14, lineHeight: 20, color: colors.primary }, membersCard: { paddingVertical: 4 }, memberRow: { minHeight: 60, flexDirection: 'row', alignItems: 'center', paddingVertical: 10 }, memberAvatar: { width: 35, height: 35, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: '#EAF3FF', marginRight: 11 }, memberCopy: { flex: 1 }, memberName: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 15, lineHeight: 21, color: colors.text.primary }, memberRelationship: { ...typography.styles.caption, fontSize: 13, lineHeight: 18, color: colors.text.secondary, marginTop: 1 }, infoCard: { paddingVertical: 4 }, infoRow: { flexDirection: 'row', alignItems: 'flex-start', paddingVertical: 12 }, infoCopy: { flex: 1, marginLeft: 11 }, infoLabel: { ...typography.styles.caption, fontFamily: fontFamily.medium, fontSize: 13, lineHeight: 18, color: colors.text.secondary }, infoValue: { ...typography.styles.body, fontSize: 15, lineHeight: 21, color: colors.text.primary, marginTop: 2 }, modalOverlay: { flex: 1, backgroundColor: 'rgba(15,23,42,0.55)', alignItems: 'center', justifyContent: 'center', padding: 24 }, qrModal: { width: '100%', maxWidth: 330, alignItems: 'center', backgroundColor: colors.background.elevated, borderRadius: radius.lg, padding: 24 }, modalTitle: { ...typography.styles.body, fontFamily: fontFamily.bold, fontSize: 18, lineHeight: 24, color: colors.text.primary, textAlign: 'center', marginBottom: 18 }, modalId: { ...typography.styles.body, fontFamily: fontFamily.medium, fontSize: 14, lineHeight: 20, color: colors.primary, marginTop: 14 }, closeButton: { alignSelf: 'stretch', marginTop: 20 },
 });
