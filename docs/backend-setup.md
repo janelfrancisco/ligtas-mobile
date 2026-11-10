@@ -73,7 +73,7 @@ npm run test:rules
 
 ## Remaining operational work
 
-- Cross-platform account activity uses `EXPO_PUBLIC_API_URL` as the backend base URL. Set it to the same deployed backend origin already used by the website's `REACT_APP_API_URL`; it is a public URL, not a secret. If it is unset, the existing Firebase mobile flows continue, but activity timestamps are not sent to the backend. A new mobile build with this variable is required to enable the integration on devices.
+- Cross-platform account activity uses `EXPO_PUBLIC_API_URL` as the backend base URL. Set it in the EAS environment used by the build profile (the `preview` environment for `eas build --profile preview`) to the deployed backend origin already used by the website's `REACT_APP_API_URL`; it is a public URL, not a secret. Interactive sign-in posts to `/users/login`; restored sessions and foreground returns post to `/users/activity`. If the URL is unset, the existing Firebase mobile flows continue, but activity timestamps are not sent to the backend. A new mobile build with this variable is required to enable the integration on devices.
 - Use the updated mobile checkout/build with the new verified-only query. An older build that downloads the entire road collection will receive a permission error.
 - Existing road entries with a missing or inconsistent source link require administrator reconciliation before review. No records were bulk rewritten or deleted.
 - Existing attendance supports one active evacuation center per household. Moving a household requires checkout followed by a new check-in. Split households, per-person transfers and duplicate manual identities need a separately designed workflow.

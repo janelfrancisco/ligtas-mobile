@@ -18,42 +18,69 @@ export function createAccountActivityReporter(
   intervalMs = ACCOUNT_ACTIVITY_MIN_INTERVAL_MS,
 ) {
   const baseUrl = String(apiUrl ?? '').trim().replace(/\/+$/, '');
-  const lastSuccessfulWrite = new Map<string, number>();
-  const pending = new Map<string, Promise<boolean>>();
+  const lastSuccessfulActivity = new Map<string, number>();
+  const pendingActivity = new Map<string, Promise<boolean>>();
+  const pendingLogin = new Map<string, Promise<boolean>>();
 
-  return async (user: AuthenticatedFirebaseUser | null | undefined): Promise<boolean> => {
-    if (!baseUrl || !/^https?:\/\//i.test(baseUrl) || !user?.uid) return false;
-    const now = clock();
-    const lastSentAt = lastSuccessfulWrite.get(user.uid);
-    if (lastSentAt !== undefined && now - lastSentAt < intervalMs) return false;
-    const existing = pending.get(user.uid);
+  const send = async (route: 'activity' | 'login', user: AuthenticatedFirebaseUser): Promise<boolean> => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8_000);
+    try {
+      const token = await user.getIdToken();
+      if (!token) return false;
+      const response = await fetcher(`${baseUrl}/users/${route}`, {
+        method: 'POST',
+        signal: controller.signal,
+        headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
+      });
+      return response.ok;
+    } catch {
+      return false;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  const isConfiguredFor = (user: AuthenticatedFirebaseUser | null | undefined): user is AuthenticatedFirebaseUser =>
+    Boolean(baseUrl && /^https?:\/\//i.test(baseUrl) && user?.uid);
+
+  const recordActivity = async (user: AuthenticatedFirebaseUser | null | undefined): Promise<boolean> => {
+    if (!isConfiguredFor(user)) return false;
+
+    const loginInFlight = pendingLogin.get(user.uid);
+    if (loginInFlight && await loginInFlight) return false;
+
+    const lastSentAt = lastSuccessfulActivity.get(user.uid);
+    if (lastSentAt !== undefined && clock() - lastSentAt < intervalMs) return false;
+    const existing = pendingActivity.get(user.uid);
     if (existing) return existing;
 
-    const request = (async () => {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 8_000);
-      try {
-        const token = await user.getIdToken();
-        if (!token) return false;
-        const response = await fetcher(`${baseUrl}/users/activity`, {
-          method: 'POST',
-          signal: controller.signal,
-          headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
-        });
-        if (!response.ok) return false;
-        lastSuccessfulWrite.set(user.uid, clock());
-        return true;
-      } catch {
-        return false;
-      } finally {
-        clearTimeout(timer);
-      }
-    })();
-
-    pending.set(user.uid, request);
+    const request = send('activity', user).then(success => {
+      if (success) lastSuccessfulActivity.set(user.uid, clock());
+      return success;
+    });
+    pendingActivity.set(user.uid, request);
     try { return await request; }
-    finally { if (pending.get(user.uid) === request) pending.delete(user.uid); }
+    finally { if (pendingActivity.get(user.uid) === request) pendingActivity.delete(user.uid); }
   };
+
+  const recordLogin = async (user: AuthenticatedFirebaseUser | null | undefined): Promise<boolean> => {
+    if (!isConfiguredFor(user)) return false;
+    const existing = pendingLogin.get(user.uid);
+    if (existing) return existing;
+
+    const request = send('login', user).then(success => {
+      if (success) lastSuccessfulActivity.set(user.uid, clock());
+      return success;
+    });
+    pendingLogin.set(user.uid, request);
+    try { return await request; }
+    finally { if (pendingLogin.get(user.uid) === request) pendingLogin.delete(user.uid); }
+  };
+
+  return { recordActivity, recordLogin };
 }
 
-export const recordAuthenticatedActivity = createAccountActivityReporter(process.env.EXPO_PUBLIC_API_URL);
+const reporter = createAccountActivityReporter(process.env.EXPO_PUBLIC_API_URL);
+export const recordAuthenticatedActivity = reporter.recordActivity;
+export const recordAuthenticatedLogin = reporter.recordLogin;

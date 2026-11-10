@@ -3,7 +3,7 @@ import { AppState, type AppStateStatus } from 'react-native';
 
 import { loginOfficial, loginResident, logout, registerResident, refreshEmailVerification, setAuthToken, updateUserProfile, watchCurrentAuthUser, type User } from '@/services/api';
 import { auth } from '@/services/firebase';
-import { isForegroundTransition, recordAuthenticatedActivity } from '@/services/accountActivity';
+import { isForegroundTransition, recordAuthenticatedActivity, recordAuthenticatedLogin } from '@/services/accountActivity';
 
 import { confirmResidentSms } from '@/services/phoneAuth';
 import type { PhoneResidentInput } from '@/services/phoneRegistration';
@@ -25,6 +25,11 @@ type AuthContextValue = {
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
+
+function reportInteractiveLogin(expectedUid: string) {
+  const current = auth.currentUser;
+  if (current?.uid === expectedUid) void recordAuthenticatedLogin(current);
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
@@ -80,23 +85,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     hasSessionLogin,
     signInResident: async (phone, password, remember) => {
       const result = await loginResident(phone, password, remember);
+      reportInteractiveLogin(result.user.id);
       setHasSessionLogin(true);
       applyAuth(result.user, result.token);
       return result.user.emailVerified === true;
     },
     signInOfficial: async (email, password, remember) => {
       const result = await loginOfficial(email, password, remember);
+      reportInteractiveLogin(result.user.id);
       setHasSessionLogin(true);
       applyAuth(result.user, result.token);
     },
     signUpResident: async (input) => {
       const result = await registerResident(input);
+      reportInteractiveLogin(result.user.id);
       setHasSessionLogin(true);
       applyAuth(result.user, result.token);
       return { verificationSent: result.verificationSent, verificationError: result.verificationError };
     },
     confirmSms: async (input) => {
       const result = await confirmResidentSms(input);
+      reportInteractiveLogin(result.user.id);
       setHasSessionLogin(true);
       applyAuth(result.user, result.token);
     },
