@@ -7,6 +7,7 @@ import { approvedRoadIssue, incidentRoadPath, affectedReportPath, snapReportPoin
 import { ROAD_NETWORK } from '../src/services/roadNetworkData';
 import { isPointInBalagtas } from '../src/services/balagtasBoundary';
 import { buildMobileMapDocument } from '../src/services/mobileMapDocument';
+import * as evacuationCenterMetrics from '../src/services/evacuationCenterMetrics';
 const road=ROAD_NETWORK.find(road=>road.name==='Bantayan Street'&&road.coordinates.every(isPointInBalagtas))!;
 const pin=road.coordinates[Math.floor(road.coordinates.length/2)];
 const saved={type:'road',location:road.name,...pin,matchedRoadId:road.id,roadStatus:'Not Passable',floodingLevel:'Knee Level',cause:'Flooding',description:'Floodwater across the road',verification:'Verified',status:'Verified'};
@@ -53,6 +54,7 @@ test('the actual mobile listeners add approved lines, deduplicate mirrors and re
   if(name.includes('firebase'))return {db:{}};
   if(name.includes('firestoreMappers'))return {timestampText:()=> 'Now'};
   if(name.includes('balagtasLocations'))return {resolveBalagtasCoordinate:()=>null};
+  if(name.includes('evacuationCenterMetrics'))return evacuationCenterMetrics;
   throw new Error('Unexpected module '+name);
  }});
  const stop=exported.watchRoads((roads:any[])=>{visible=roads;});
