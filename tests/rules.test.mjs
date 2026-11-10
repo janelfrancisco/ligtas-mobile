@@ -21,6 +21,7 @@ beforeEach(async () => {
       'users/resident': profile(), 'users/other': profile(), 'users/head': { ...profile(), householdId: 'H-12345' },
       'users/official': profile('BARANGAY_OFFICIAL'), 'users/outsider': profile('BARANGAY_OFFICIAL', 'wawa'),
       'users/admin': profile('LGU_ADMIN'),
+      'systemSettings/emergencyMode': { active: false, revision: 1, changedAt: new Date('2026-11-01T00:00:00Z') },
       'households/H-12345': { name: 'Household', createdBy: 'head', memberUids: ['head'], barangayId: 'borol_1st', members: [{ id: 'head', name: 'Head' }] },
       'evacuationCenters/center': { name: 'Center', occupied: 0, currentOccupancy: 0, occupancyCount: 0, capacity: 10 },
       'reports/pending': report('resident'),
@@ -192,6 +193,20 @@ test('device tokens belong only to their signed-in owner', async () => {
   await assertSucceeds(setDoc(doc(db('resident'), 'users/resident/devices/phone'), { token: 'ExponentPushToken[test]', enabled: true, platform: 'android' }));
   await assertFails(getDoc(doc(db('other'), 'users/resident/devices/phone')));
   await assertFails(setDoc(doc(db('other'), 'users/resident/devices/phone'), { token: 'bad', enabled: true }));
+});
+
+test('registered residents and officials can read the single system mode, but cannot list or change it', async () => {
+  for (const uid of ['resident', 'official', 'admin']) {
+    const store = db(uid);
+    await assertSucceeds(getDoc(doc(store, 'systemSettings/emergencyMode')));
+    await assertFails(setDoc(doc(store, 'systemSettings/emergencyMode'), { active: true, revision: 2 }));
+    await assertFails(updateDoc(doc(store, 'systemSettings/emergencyMode'), { active: true }));
+    await assertFails(deleteDoc(doc(store, 'systemSettings/emergencyMode')));
+  }
+  const anonymous = env.unauthenticatedContext().firestore();
+  await assertFails(getDoc(doc(anonymous, 'systemSettings/emergencyMode')));
+  await assertFails(getDoc(doc(env.authenticatedContext('missing-profile').firestore(), 'systemSettings/emergencyMode')));
+  await assertFails(getDocs(collection(db('resident'), 'systemSettings')));
 });
 
 test('rejecting membership cannot silently link a resident to another household', async () => {

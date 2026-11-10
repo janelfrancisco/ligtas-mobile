@@ -241,6 +241,10 @@ service cloud.firestore {
           && !exists(path) && data.barangayId == profile().barangayId);
     }
     match /emergencyContacts/{id} { allow read: if true; allow write: if admin(); }
+    match /systemSettings/emergencyMode {
+      allow get: if signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+      allow list, create, update, delete: if false;
+    }
     match /reportTypes/{id} { allow read: if true; allow write: if admin(); }
     match /severities/{id} { allow read: if true; allow write: if admin(); }
     match /notificationDeliveries/{id} { allow read, write: if false; }
