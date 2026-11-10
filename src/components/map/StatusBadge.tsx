@@ -1,5 +1,6 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import type { EvacuationCenterStatus } from '@/components/map/EvacuationCenterCard';
 import type { RoadStatus } from '@/components/map/RoadCard';
 import { colors, fontFamily, radius, spacing, typography } from '@/theme';
@@ -9,8 +10,10 @@ type StatusBadgeProps = { status: EvacuationCenterStatus | RoadStatus };
 
 const appearance: Record<EvacuationCenterStatus | RoadStatus, { background: string; text: string }> = {
   OPEN: { background: '#EAF9EF', text: colors.success },
+  'NEARLY FULL': { background: '#FFF4E5', text: '#B45309' },
   FULL: { background: '#FDEEEE', text: colors.danger },
   CLOSED: { background: '#F3F4F6', text: colors.text.secondary },
+  UNAVAILABLE: { background: '#F3F4F6', text: colors.text.secondary },
   FLOODED: { background: '#E0F2FE', text: '#0284c7' },
   PASSABLE: { background: '#EAF9EF', text: roadStatusColors.PASSABLE },
   LIMITED: { background: '#FFF4E5', text: roadStatusColors.LIMITED },

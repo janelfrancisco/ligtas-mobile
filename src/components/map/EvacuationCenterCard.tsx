@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors, fontFamily, radius, spacing, typography } from '@/theme';
 
-export type EvacuationCenterStatus = 'OPEN' | 'FULL' | 'CLOSED';
+export type EvacuationCenterStatus = 'OPEN' | 'NEARLY FULL' | 'FULL' | 'CLOSED' | 'UNAVAILABLE';
 
 export type EvacuationCenter = {
   id: string;
@@ -12,6 +12,11 @@ export type EvacuationCenter = {
   status: EvacuationCenterStatus;
   occupied: number;
   capacity: number;
+  availableSpace?: number;
+  barangay?: string;
+  facilities?: string[];
+  contactPerson?: string;
+  contactNumber?: string;
   description: string;
   address: string;
   latitude?: number;
@@ -22,11 +27,13 @@ type EvacuationCenterCardProps = EvacuationCenter & { onPress?: (center: Evacuat
 
 const statusColors: Record<EvacuationCenterStatus, { background: string; text: string }> = {
   OPEN: { background: '#EAF9EF', text: colors.success },
+  'NEARLY FULL': { background: '#FFF4E5', text: '#B45309' },
   FULL: { background: '#FDEEEE', text: colors.danger },
   CLOSED: { background: '#F3F4F6', text: colors.text.secondary },
+  UNAVAILABLE: { background: '#F3F4F6', text: colors.text.secondary },
 };
 
-export function EvacuationCenterCard({ id, displayId, name, occupancy, status, occupied, capacity, description, address, latitude, longitude, onPress }: EvacuationCenterCardProps) {
+export function EvacuationCenterCard({ id, displayId, name, occupancy, status, occupied, capacity, availableSpace, barangay, facilities, contactPerson, contactNumber, description, address, latitude, longitude, onPress }: EvacuationCenterCardProps) {
   const statusColor = statusColors[status];
   const content = (
     <>
@@ -43,7 +50,7 @@ export function EvacuationCenterCard({ id, displayId, name, occupancy, status, o
   );
 
   return onPress ? (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${name}, ${displayId || id}, ${status}, occupancy ${occupancy}`} style={({ pressed }) => [styles.card, pressed && { opacity: 0.65 }]} onPress={() => onPress({ id, displayId, name, occupancy, status, occupied, capacity, description, address, latitude, longitude })}>{content}</Pressable>
+    <Pressable accessibilityRole="button" accessibilityLabel={`${name}, ${displayId || id}, ${status}, occupancy ${occupancy}`} style={({ pressed }) => [styles.card, pressed && { opacity: 0.65 }]} onPress={() => onPress({ id, displayId, name, occupancy, status, occupied, capacity, availableSpace, barangay, facilities, contactPerson, contactNumber, description, address, latitude, longitude })}>{content}</Pressable>
   ) : <View style={styles.card}>{content}</View>;
 }
 

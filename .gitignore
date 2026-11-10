@@ -51,3 +51,6 @@ app-example
 # Local Firebase native app configuration
 /google-services.json
 /GoogleService-Info.plist
+
+/credentials.json
+/credentials/

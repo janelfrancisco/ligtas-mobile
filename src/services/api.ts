@@ -20,11 +20,13 @@ import { normalizePhone, validEmail, validatePassword, normalizeUserRole } from 
 import { unregisterPushBeforeLogout } from '@/services/pushNotifications';
 import { completeResidentRegistration, type ResidentRegistrationInput } from '@/services/residentRegistration';
 import { readWithTimeout } from '@/services/readTimeout';
+import { ensureAccountId, isReadableAccountId } from '@/services/accountId';
 
 export type UserRole = 'RESIDENT' | 'BARANGAY_OFFICIAL' | 'LGU_ADMIN';
 
 export type User = {
   id: string;
+  accountId?: string | null;
   name: string;
   email: string;
   emailVerified?: boolean;
@@ -82,6 +84,7 @@ async function userFromAuth(uid: string, email: string | null, photoURL?: string
 
   return {
     id: uid,
+    accountId: isReadableAccountId(data.accountId) ? data.accountId : isReadableAccountId(data.displayId) ? data.displayId : null,
     name: String(data.name ?? data.displayName ?? email?.split('@')[0] ?? 'User'),
     email: String(email ?? data.email ?? ''),
     photoURL: typeof data.photoURL === 'string' && data.photoURL
@@ -96,8 +99,10 @@ async function userFromAuth(uid: string, email: string | null, photoURL?: string
 }
 
 export async function userFromFirebaseUser(firebaseUser: FirebaseUser): Promise<AuthResponse> {
+  const user = await userFromAuth(firebaseUser.uid, firebaseUser.email, firebaseUser.photoURL);
+  if (!user.accountId) void ensureAccountId(firebaseUser);
   return {
-    user: { ...await userFromAuth(firebaseUser.uid, firebaseUser.email, firebaseUser.photoURL), emailVerified: firebaseUser.emailVerified },
+    user: { ...user, emailVerified: firebaseUser.emailVerified },
     token: await firebaseUser.getIdToken(),
   };
 }
@@ -126,7 +131,10 @@ export function watchCurrentAuthUser(
         if (generation !== current) return;
         clearTimeout(profileTimer);
         const data = snapshot.data();
+        const accountId = isReadableAccountId(data.accountId) ? data.accountId : isReadableAccountId(data.displayId) ? data.displayId : null;
+        if (!accountId) void ensureAccountId(firebaseUser);
         onUser({ token, user: { id: firebaseUser.uid, name: String(data.name ?? data.displayName ?? ''),
+          accountId,
           email: firebaseUser.email ?? '', emailVerified: firebaseUser.emailVerified,
           photoURL: typeof data.photoURL === 'string' && data.photoURL
             ? data.photoURL
@@ -142,9 +150,11 @@ export function watchCurrentAuthUser(
 async function authResponseForCurrentUser(): Promise<AuthResponse> {
   const currentUser = auth.currentUser;
   if (!currentUser) throw new Error('No signed-in user.');
+  const user = await userFromAuth(currentUser.uid, currentUser.email, currentUser.photoURL);
+  if (!user.accountId) void ensureAccountId(currentUser);
 
   return {
-    user: { ...await userFromAuth(currentUser.uid, currentUser.email, currentUser.photoURL), emailVerified: currentUser.emailVerified },
+    user: { ...user, emailVerified: currentUser.emailVerified },
     token: await currentUser.getIdToken(),
   };
 }
@@ -192,12 +202,15 @@ export async function registerResident(input: ResidentRegistrationInput) {
       },
       removeNewAccount: (account) => deleteUser(account),
       sendVerification: (account) => sendEmailVerification(account),
-      response: async (account) => ({
-        user: { id: account.uid, name: input.name.trim(), email: account.email || input.email.trim().toLowerCase(),
-          phone: normalizePhone(input.phone), role: 'RESIDENT' as const, barangayId: input.barangayId,
-          emailVerified: account.emailVerified },
-        token: await account.getIdToken(),
-      }),
+      response: async (account) => {
+        void ensureAccountId(account);
+        return {
+          user: { id: account.uid, accountId: null, name: input.name.trim(), email: account.email || input.email.trim().toLowerCase(),
+            phone: normalizePhone(input.phone), role: 'RESIDENT' as const, barangayId: input.barangayId,
+            emailVerified: account.emailVerified },
+          token: await account.getIdToken(),
+        };
+      },
       errorMessage: friendlyAuthError,
     });
   } catch (error) { throw new Error(friendlyAuthError(error)); }

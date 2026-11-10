@@ -6,6 +6,7 @@ import type { Road } from '@/components/map/RoadCard';
 import { resolveBalagtasCoordinate } from '@/services/balagtasLocations';
 import { db } from '@/services/firebase';
 import { timestampText } from '@/services/firestoreMappers';
+import { availableCenterSpace, evacuationCenterStatus } from '@/services/evacuationCenterMetrics';
 
 export type MapReport = {
   id: string;
@@ -18,14 +19,7 @@ export type MapReport = {
 };
 
 function centerStatus(data: any): EvacuationCenterStatus {
-  const raw = String(data.status ?? '').toUpperCase();
-  if (raw === 'FULL' || raw === 'CLOSED') return raw;
-
-  const occupied = Number(data.occupied ?? data.currentOccupancy ?? data.occupancyCount ?? 0);
-  const capacity = Number(data.capacity ?? data.maxCapacity ?? 0);
-  if (capacity > 0 && occupied >= capacity) return 'FULL';
-
-  return 'OPEN';
+  return evacuationCenterStatus(data);
 }
 
 function coordinate(data: any, key: 'latitude' | 'longitude') {
@@ -53,29 +47,39 @@ function resolvedCoordinates(data: any) {
   );
 }
 
-export function watchEvacuationCenters(onChange: (centers: EvacuationCenter[]) => void, onError?: () => void): Unsubscribe {
+export function watchEvacuationCenters(onChange: (centers: EvacuationCenter[]) => void, onError?: () => void, onSyncState?: (state: 'cached' | 'verified') => void): Unsubscribe {
   return onSnapshot(
     collection(db, 'evacuationCenters'),
-    (snapshot) => onChange(snapshot.docs.map((item) => {
+    { includeMetadataChanges: true },
+    (snapshot) => {
+      onSyncState?.(snapshot.metadata.fromCache ? 'cached' : 'verified');
+      onChange(snapshot.docs.map((item) => {
       const data = item.data();
       const occupied = Number(data.occupied ?? data.currentOccupancy ?? data.occupancyCount ?? 0);
       const capacity = Number(data.capacity ?? data.maxCapacity ?? 0);
       const mapPoint = resolvedCoordinates(data);
+      const status = centerStatus(data);
 
       return {
         id: item.id,
         displayId: String(data.displayId ?? item.id),
         name: String(data.name ?? data.centerName ?? 'Evacuation Center'),
         occupancy: `${occupied}/${capacity}`,
-        status: centerStatus(data),
+        status,
         occupied,
         capacity,
+        availableSpace: availableCenterSpace(capacity, occupied, status === 'CLOSED' || status === 'UNAVAILABLE'),
+        barangay: String(data.barangayName ?? data.barangay ?? data.barangayId ?? ''),
+        facilities: Array.isArray(data.facilities) ? data.facilities.filter((item: unknown): item is string => typeof item === 'string') : [],
+        contactPerson: String(data.contactPerson ?? ''),
+        contactNumber: String(data.contactNumber ?? ''),
         description: String(data.description ?? data.notes ?? 'No description provided.'),
         address: String(data.address ?? data.location ?? 'No address provided.'),
         latitude: mapPoint?.latitude,
         longitude: mapPoint?.longitude,
       };
-    })),
+      }));
+    },
     () => onError?.(),
   );
 }

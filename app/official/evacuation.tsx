@@ -11,6 +11,7 @@ import { useEvacuationCheckins } from '@/contexts/EvacuationCheckinsContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { watchAttendanceCenters } from '@/services/operationalCache';
 import { checkoutAttendance } from '@/services/attendance';
+import { availableCenterSpace, centerOccupancyPercentage } from '@/services/evacuationCenterMetrics';
 import { SyncStatus } from '@/components/common/SyncStatus';
 import { colors, fontFamily, radius, spacing, typography } from '@/theme';
 
@@ -94,7 +95,7 @@ function Summary({ label, value, icon }: { label: string; value: number | string
 }
 
 function CenterCard({ center }: { center: EvacuationCenter }) {
-  const fill = center.capacity ? Math.min(center.occupied / center.capacity, 1) : 0;
+  const fill = centerOccupancyPercentage(center.capacity, center.occupied) / 100;
   return (
     <Pressable accessibilityRole="button" style={({ pressed }) => [styles.centerCard, pressed && styles.pressed]}>
       <View style={styles.centerTop}>
@@ -103,10 +104,10 @@ function CenterCard({ center }: { center: EvacuationCenter }) {
           <Text style={styles.centerName}>{center.name}</Text>
           <Text style={styles.centerAddress}>{center.address}</Text>
         </View>
-        <Text style={[styles.status, center.status === 'FULL' && styles.full]}>{center.status}</Text>
+      <Text style={[styles.status, center.status === 'FULL' && styles.full, center.status === 'NEARLY FULL' && styles.nearlyFull]}>{center.status}</Text>
       </View>
       <View style={styles.capacityBar}><View style={[styles.capacityFill, { width: `${fill * 100}%` }]} /></View>
-      <Text style={styles.capacityText}>{center.occupancy} occupied</Text>
+    <Text style={styles.capacityText}>{center.occupied}/{center.capacity} <Text>occupied</Text> · {center.availableSpace ?? availableCenterSpace(center.capacity, center.occupied, center.status === 'CLOSED')} <Text>available</Text></Text>
     </Pressable>
   );
 }
@@ -135,6 +136,7 @@ const styles = StyleSheet.create({
   centerAddress: { ...typography.styles.body, fontSize: 13, lineHeight: 18, color: colors.text.secondary, marginTop: 2 },
   status: { ...typography.styles.caption, fontFamily: fontFamily.bold, fontSize: 10, color: '#15803D', backgroundColor: '#DCFCE7', borderRadius: radius.full, paddingHorizontal: 8, paddingVertical: 4 },
   full: { color: '#B91C1C', backgroundColor: '#FEE2E2' },
+  nearlyFull: { color: '#B45309', backgroundColor: '#FFF4E5' },
   capacityBar: { height: 8, borderRadius: radius.full, backgroundColor: colors.neutral[100], marginTop: 13, overflow: 'hidden' },
   capacityFill: { height: '100%', borderRadius: radius.full, backgroundColor: colors.primary },
   capacityText: { ...typography.styles.caption, fontFamily: fontFamily.medium, fontSize: 12, color: colors.text.secondary, marginTop: 7 },

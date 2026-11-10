@@ -1,11 +1,12 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import { colors, fontFamily, radius, spacing, typography } from '@/theme';
+import { centerOccupancyPercentage } from '@/services/evacuationCenterMetrics';
 
 type CapacityIndicatorProps = { occupied: number; capacity: number };
 
 export function CapacityIndicator({ occupied, capacity }: CapacityIndicatorProps) {
-  const percentage = capacity > 0 ? Math.round((occupied / capacity) * 100) : 0;
+  const percentage = centerOccupancyPercentage(capacity, occupied);
   const fillColor = percentage >= 100 ? colors.danger : percentage >= 75 ? colors.warning : colors.success;
   return (
     <View>

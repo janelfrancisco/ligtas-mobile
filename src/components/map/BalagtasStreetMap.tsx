@@ -5,8 +5,8 @@ import { BALAGTAS_BOUNDARY } from '@/services/balagtasBoundary';
 import { buildMobileMapDocument, mapScriptData, type StreetMapData } from '@/services/mobileMapDocument';
 
 const baseUrl = 'https://ligtas-d7a4c.firebaseapp.com/';
-export function BalagtasStreetMap({ data, selectedCenterId, selectedRoadId, evacuationCenterMap = false, evacuationCenterOnly = false, onCenter, onRoad }: {
-  data: StreetMapData; selectedCenterId?: string; selectedRoadId?: string; evacuationCenterMap?: boolean; evacuationCenterOnly?: boolean; onCenter: (id: string) => void; onRoad: (id: string) => void;
+export function BalagtasStreetMap({ data, selectedCenterId, selectedRoadId, recenterLocationRequest, evacuationCenterMap = false, evacuationCenterOnly = false, onCenter, onRoad }: {
+  data: StreetMapData; selectedCenterId?: string; selectedRoadId?: string; recenterLocationRequest?: number; evacuationCenterMap?: boolean; evacuationCenterOnly?: boolean; onCenter: (id: string) => void; onRoad: (id: string) => void;
 }) {
   const centerOnly = evacuationCenterMap || evacuationCenterOnly;
   const webview = useRef<WebView>(null);
@@ -25,6 +25,9 @@ export function BalagtasStreetMap({ data, selectedCenterId, selectedRoadId, evac
     if (id) webview.current?.injectJavaScript('window.focusRecord(' + mapScriptData(kind) + ',' + mapScriptData(id) + ');true;');
     else webview.current?.injectJavaScript('window.clearSelection();true;');
   }, [ready, selectedCenterId, selectedRoadId]);
+  useEffect(() => {
+    if (ready && recenterLocationRequest) webview.current?.injectJavaScript('window.recenterOnMe();true;');
+  }, [ready, recenterLocationRequest]);
   return <View style={StyleSheet.absoluteFill}>
     <WebView key={`${revision}-${centerOnly}`} ref={webview} source={source} style={styles.map} originWhitelist={['https://*']} javaScriptEnabled domStorageEnabled applicationNameForUserAgent="LigTAS/1.0" setSupportMultipleWindows={false}
       onShouldStartLoadWithRequest={request => {

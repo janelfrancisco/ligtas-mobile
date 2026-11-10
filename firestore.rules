@@ -168,7 +168,10 @@ service cloud.firestore {
       allow update: if admin() || (head(id)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'street', 'contact', 'members', 'memberUids', 'updatedAt'])
         && request.resource.data.members.size() <= 100
-        && validMemberAddition(id));
+        && ((request.resource.data.members == resource.data.members
+          && request.resource.data.memberUids == resource.data.memberUids)
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'memberUids', 'updatedAt'])
+            && validMemberAddition(id))));
       allow delete: if admin();
     }
     function validMemberAddition(id) {
@@ -176,9 +179,20 @@ service cloud.firestore {
       let after = request.resource.data.memberUids.toSet();
       let added = after.difference(before);
       let last = request.resource.data.memberUids[request.resource.data.memberUids.size() - 1];
-      return after.hasAll(before) && (added.size() == 0 || (added.size() == 1 && added.hasOnly([last])
+      let beforeMembers = resource.data.members.toSet();
+      let afterMembers = request.resource.data.members.toSet();
+      let newMember = request.resource.data.members[request.resource.data.members.size() - 1];
+      return after.hasAll(before) && (added.size() == 1 && added.hasOnly([last])
+        && afterMembers.hasAll(beforeMembers) && afterMembers.difference(beforeMembers).size() == 1
+        && newMember.id == last && newMember.userId == last
         && getAfter(/databases/$(database)/documents/householdRequests/$(id + '_' + last)).data.status == 'Approved'
-        && getAfter(/databases/$(database)/documents/users/$(last)).data.householdId == id));
+        && getAfter(/databases/$(database)/documents/users/$(last)).data.householdId == id
+        && noActiveEvacuation(id));
+    }
+    function noActiveEvacuation(id) {
+      let path = /databases/$(database)/documents/activeEvacuations/$(id);
+      return !exists(path)
+        || (get(path).data.memberIds is list && get(path).data.memberIds.size() == 0);
     }
     match /householdRequests/{id} {
       allow read: if owner(resource.data.userId) || head(resource.data.householdId);
@@ -193,7 +207,11 @@ service cloud.firestore {
         && (request.resource.data.status != 'Approved' || (resource.data.userId in getAfter(/databases/$(database)/documents/households/$(resource.data.householdId)).data.memberUids));
     }
     match /activeEvacuations/{id} {
-      allow get: if signedIn() && (resource == null || inArea(resource.data));
+      allow get: if signedIn() && (
+        resource == null
+        || inArea(resource.data)
+        || (resource.data.householdId == id && head(id))
+      );
       allow list: if inArea(resource.data);
       allow create, update: if inArea(request.resource.data) && request.resource.data.householdId == id
         && request.resource.data.memberIds is list && request.resource.data.memberIds.size() <= 100
@@ -241,6 +259,10 @@ service cloud.firestore {
           && !exists(path) && data.barangayId == profile().barangayId);
     }
     match /emergencyContacts/{id} { allow read: if true; allow write: if admin(); }
+    match /systemSettings/emergencyMode {
+      allow get: if signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+      allow list, create, update, delete: if false;
+    }
     match /reportTypes/{id} { allow read: if true; allow write: if admin(); }
     match /severities/{id} { allow read: if true; allow write: if admin(); }
     match /notificationDeliveries/{id} { allow read, write: if false; }

@@ -75,6 +75,25 @@ export async function createHousehold(input: Omit<HouseholdRecord, 'id'>) {
   });
   return { ...input, id, contact, createdBy: user.uid, memberUids: [user.uid] };
 }
+
+export async function updateHouseholdDetails(id: string, input: { name: string; street: string; contact: string }) {
+  const user = currentUser();
+  const householdId = parseHouseholdQr(id);
+  const name = input.name.trim();
+  const street = input.street.trim();
+  if (!name || name.length > 120) throw new Error('Enter a household name up to 120 characters.');
+  if (!street || street.length > 250) throw new Error('Enter a street address up to 250 characters.');
+  const contact = normalizePhone(input.contact);
+  const householdRef = doc(db, 'households', householdId);
+
+  await runTransaction(db, async (transaction) => {
+    const snapshot = await transaction.get(householdRef);
+    if (!snapshot.exists()) throw new Error('This household is no longer available.');
+    if (snapshot.data().createdBy !== user.uid) throw new Error('Only the household head can edit these details.');
+    transaction.update(householdRef, { name, street, contact, updatedAt: serverTimestamp() });
+  });
+}
+
 export async function requestHouseholdMembership(value: string, relationship: string) {
   const user = currentUser();
   const householdId = parseHouseholdQr(value);
@@ -98,15 +117,18 @@ export function watchHouseholdRequests(householdId: string | null, onChange: (re
 export async function decideHouseholdRequest(request: HouseholdRequest, approve: boolean) {
   const user = currentUser();
   const householdRef = doc(db, 'households', request.householdId);
+  const activeEvacuationRef = doc(db, 'activeEvacuations', request.householdId);
   const requestRef = doc(db, 'householdRequests', request.id);
   const applicantRef = doc(db, 'users', request.userId);
   await runTransaction(db, async (transaction) => {
     const household = (await transaction.get(householdRef)).data();
     const pending = (await transaction.get(requestRef)).data();
     const applicant = (await transaction.get(applicantRef)).data();
+    const activeEvacuation = approve ? await transaction.get(activeEvacuationRef) : null;
     if (household?.createdBy !== user.uid || pending?.status !== 'Pending') throw new Error('This request is no longer available for approval.');
     if (applicant?.householdId) throw new Error('This resident already belongs to a household.');
     if (approve) {
+      if (activeEvacuation?.exists()) throw new Error('Household membership cannot change while there are active evacuation check-ins.');
       transaction.update(householdRef, {
         memberUids: Array.from(new Set([...(household.memberUids ?? [household.createdBy]), request.userId])),
         members: [...household.members, { id: request.userId, userId: request.userId, name: pending.name, relationship: pending.relationship }],
