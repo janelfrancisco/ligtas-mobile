@@ -7,14 +7,19 @@ export function alertCacheKey(barangayId?: string | null) {
   return `${ALERT_CACHE_PREFIX}:${encodeURIComponent(barangayId || 'municipality')}`;
 }
 
-export function filterCachedAlerts(value: unknown, now = Date.now()): AlertCardData[] | null {
+export type AlertCacheEntry = { alert: AlertCardData; expiresAt: number | null };
+
+export function readAlertCache(value: unknown, now = Date.now()): AlertCacheEntry[] | null {
   try {
     const cache = typeof value === 'string' ? JSON.parse(value) : value as any;
     if (!cache || typeof cache.cachedAt !== 'number' || cache.cachedAt > now || now - cache.cachedAt > ALERT_CACHE_TTL_MS || !Array.isArray(cache.entries)) return null;
-    return cache.entries
-      .filter((entry: any) => entry?.alert?.id && (entry.expiresAt === null || (typeof entry.expiresAt === 'number' && entry.expiresAt > now)))
-      .map((entry: any) => entry.alert as AlertCardData);
+    return cache.entries.filter((entry: AlertCacheEntry) => entry?.alert?.id
+      && (entry.expiresAt === null || (typeof entry.expiresAt === 'number' && entry.expiresAt > now)));
   } catch {
     return null;
   }
+}
+
+export function filterCachedAlerts(value: unknown, now = Date.now()): AlertCardData[] | null {
+  return readAlertCache(value, now)?.map(entry => entry.alert) ?? null;
 }

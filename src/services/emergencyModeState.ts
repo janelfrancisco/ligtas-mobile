@@ -97,8 +97,6 @@ export function shouldRefreshEmergencyModeOnForeground(
   return previousState !== 'active' && nextState === 'active' && now - lastServerSyncAt >= minIntervalMs;
 }
 
-/** Residents default to Regular; official synchronization never forces a view change. */
 export function emergencyViewActive(officialActive: boolean | null, personalChoice: boolean | null) {
-  void officialActive;
-  return personalChoice ?? false;
+  return officialActive === true || personalChoice === true;
 }

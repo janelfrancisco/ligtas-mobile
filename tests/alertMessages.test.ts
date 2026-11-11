@@ -3,31 +3,100 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
-import { alertInArea, isPublished } from '../src/services/validation';
-import { alertCacheKey, filterCachedAlerts } from '../src/services/alertCache';
+import * as validation from '../src/services/validation';
+import * as alertCache from '../src/services/alertCache';
 
-test('website messages reach resident alerts intact and follow published edits and withdrawal', async () => {
- const source=readFileSync(new URL('../src/services/alerts.ts',import.meta.url),'utf8');
- const code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
- const exported:any={};let callback:Function=()=>{};let stopped=false;let visible:any[]=[];
- let data:any={status:'active',title:'Flood warning',message:'LGU message\n'+('Stay alert. '.repeat(100)),source:'LGU',severityLevel:'Critical',locationScope:{type:'barangay',barangayIds:['barangay_borol_1st']}};
- const record={id:'web-alert',data:()=>data,exists:()=>true};
- vm.runInNewContext(code,{exports:exported,require:(name:string)=>{
-  if(name==='@react-native-async-storage/async-storage')return {getItem:async()=>null,setItem:async()=>undefined};
-  if(name==='firebase/firestore')return {collection:()=>({}),query:()=>({}),where:()=>({}),doc:()=>({}),getDoc:async()=>record,onSnapshot:(_:any,options:any,cb?:Function)=>{callback=typeof options==='function'?options:cb!;return()=>{stopped=true;};}};
-  if(name.includes('validation'))return {alertInArea,isPublished};
-  if(name.includes('alertCache'))return {alertCacheKey,filterCachedAlerts};
-  if(name.includes('firebase'))return {db:{}};
-  throw new Error(name);
- }});
- const stop=exported.watchAlerts((items:any[])=>{visible=items;},()=>{},'barangay_borol_1st');
- const snapshot=()=>({docs:[record],metadata:{fromCache:false}});
- callback(snapshot());assert.equal(visible[0].description,data.message);assert.equal(visible[0].category,'Critical');
- assert.equal((await exported.getAlertDetails('web-alert')).description,data.message);
- data={...data,message:'Updated LGU instructions'};callback(snapshot());assert.equal(visible[0].description,data.message);
- data={...data,locationScope:{type:'barangay',barangayIds:['barangay_wawa']}};callback(snapshot());assert.equal(visible.length,0);
- data={...data,status:'draft'};callback(snapshot());assert.equal(visible.length,0);assert.equal(await exported.getAlertDetails('web-alert'),null);
- data={...data,status:'active',coverageArea:'municipality'};callback(snapshot());assert.equal(visible.length,1);
- data={...data,status:'resolved'};callback(snapshot());assert.equal(visible.length,0);
- stop();assert.equal(stopped,true);
+test('published alerts update in the resident feed and open details, with scope and expiry enforced', () => {
+  const source = readFileSync(new URL('../src/services/alerts.ts', import.meta.url), 'utf8');
+  const code = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  const exported: any = {};
+  const listeners = new Map<string, (snapshot: any) => void>();
+  const timers = new Map<number, { at: number; run: () => void }>();
+  let nextTimer = 0;
+  let now = 1_800_000_000_000;
+
+  vm.runInNewContext(code, {
+    exports: exported,
+    Date: class extends Date { static now() { return now; } },
+    setTimeout: (run: () => void, delay: number) => {
+      const id = ++nextTimer;
+      timers.set(id, { at: now + delay, run });
+      return id;
+    },
+    clearTimeout: (id: number) => timers.delete(id),
+    require: (name: string) => {
+      if (name === '@react-native-async-storage/async-storage') {
+        return { getItem: async () => null, setItem: async () => undefined };
+      }
+      if (name === 'react-native') return { AppState: { addEventListener: () => ({ remove() {} }) } };
+      if (name === 'firebase/firestore') return {
+        collection: () => 'collection',
+        query: () => 'feed',
+        where: () => ({}),
+        doc: (_db: unknown, _collection: string, id: string) => id,
+        onSnapshot: (key: string, _options: unknown, onNext: (snapshot: any) => void) => {
+          listeners.set(key, onNext);
+          return () => listeners.delete(key);
+        },
+      };
+      if (name.includes('validation')) return validation;
+      if (name.includes('alertCache')) return alertCache;
+      if (name.includes('firebase')) return { db: {} };
+      throw new Error(name);
+    },
+  });
+
+  let visible: any[] = [];
+  let detail: any;
+  const stopFeed = exported.watchAlerts((items: any[]) => { visible = items; }, (error: unknown) => { throw error; }, 'barangay_borol_1st');
+  const stopDetail = exported.watchAlertDetails('web-alert', 'barangay_borol_1st', (item: any) => { detail = item; }, (error: unknown) => { throw error; });
+  const metadata = { fromCache: false };
+  const data = {
+    status: 'active', title: 'Flood warning', message: 'LGU message\n' + 'Stay alert. '.repeat(100),
+    source: 'LGU', severityLevel: 'Critical',
+    locationScope: { type: 'barangay', barangayIds: ['Borol First'] },
+  };
+  const update = (value: Record<string, unknown>) => {
+    const record = { id: 'web-alert', data: () => value, exists: () => true, metadata };
+    listeners.get('feed')?.({ docs: [record], metadata });
+    listeners.get('web-alert')?.(record);
+  };
+
+  update(data);
+  assert.equal(visible[0].description, data.message);
+  assert.equal(visible[0].category, 'Critical');
+  assert.equal(detail.description, data.message);
+
+  update({ ...data, message: 'Updated LGU instructions' });
+  assert.equal(visible[0].description, 'Updated LGU instructions');
+  assert.equal(detail.description, 'Updated LGU instructions');
+
+  update({ ...data, locationScope: { type: 'barangay', barangayIds: ['barangay_wawa'] } });
+  assert.equal(visible.length, 0);
+  assert.equal(detail, null);
+  update({ ...data, coverageArea: 'municipality' });
+  assert.equal(visible.length, 1);
+
+  for (const status of ['draft', 'cancelled', 'resolved']) {
+    update({ ...data, status });
+    assert.equal(visible.length, 0);
+    assert.equal(detail, null);
+  }
+
+  const expiresAt = now + 1000;
+  update({ ...data, expiresAt: { toMillis: () => expiresAt } });
+  assert.equal(visible.length, 1);
+  const due = [...timers.values()];
+  assert.equal(due.length, 2);
+  now += 1000;
+  for (const timer of due) timer.run();
+  assert.equal(visible.length, 0);
+  assert.equal(detail, null);
+
+  stopFeed();
+  stopDetail();
+  assert.equal(listeners.size, 0);
+  assert.equal(timers.size, 0);
 });

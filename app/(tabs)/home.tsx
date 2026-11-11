@@ -11,9 +11,8 @@ import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { FloatingActionButton } from '@/components/layout/FloatingActionButton';
 import { ScreenContainer } from '@/components/layout/ScreenContainer';
-import { useAuth } from '@/contexts/AuthContext';
+import { useResidentAlerts } from '@/contexts/ResidentAlertsContext';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { watchAlerts } from '@/services/alerts';
 import { describeWeather, readCachedBalagtasWeather, refreshBalagtasWeather, type BalagtasWeather } from '@/services/weather';
 import { colors, fontFamily, typography } from '@/theme';
 
@@ -24,36 +23,16 @@ const quickActions = [
   { id: 'readiness', label: 'Preparedness', icon: 'shield-checkmark-outline', tint: '#EAF5EA', iconColor: '#2E7D32' },
 ];
 
-type HomeAlert = {
-  id: string;
-  displayId: string;
-  title: string;
-  description: string;
-  meta: string;
-  accent: string;
-  icon: string;
-  iconColor: string;
-};
-
 export default function HomeTabScreen() {
   const { t } = useLanguage();
-  const { user } = useAuth();
-  const [alertState, setAlertState] = useState<{ owner?: string; scope?: string | null; attempt: number; alerts: HomeAlert[]; error: boolean; stale: boolean } | null>(null);
-  const [attempt, setAttempt] = useState(0);
+  const { alerts: publishedAlerts, loading, error, stale, retry } = useResidentAlerts();
   const [weather, setWeather] = useState<BalagtasWeather | null>(null);
   const [weatherLoading, setWeatherLoading] = useState(true);
   const [weatherAttempt, setWeatherAttempt] = useState(0);
   const weatherLoaded = useRef(false);
   const lastManualWeatherRefresh = useRef(0);
 
-  const currentAlerts = alertState?.owner === user?.id && alertState?.scope === user?.barangayId && alertState?.attempt === attempt ? alertState : null;
-  const alerts = currentAlerts?.alerts ?? [];
-  const loading = !currentAlerts;
-  const error = currentAlerts?.error ?? false;
-
-  useEffect(() => {
-    return watchAlerts((items, info) => {
-    setAlertState({ owner: user?.id, scope: user?.barangayId, attempt, error: false, stale: info?.stale ?? false, alerts: items.slice(0, 3).map((alert) => ({
+  const alerts = publishedAlerts.slice(0, 3).map(alert => ({
       id: alert.id,
       displayId: alert.displayId || alert.id,
       title: alert.title,
@@ -62,12 +41,7 @@ export default function HomeTabScreen() {
       accent: alert.category === 'Critical' ? '#F9D9D5' : alert.category === 'Weather' ? '#F7E2CE' : '#DDEFD8',
       icon: alert.category === 'Critical' ? 'alert-circle-outline' : alert.category === 'Weather' ? 'rainy-outline' : 'megaphone-outline',
       iconColor: alert.category === 'Critical' ? '#DC2626' : alert.category === 'Weather' ? '#D97706' : '#2E7D32',
-    })) });
-  }, () => { setAlertState((previous) => {
-    const sameScope = previous?.owner === user?.id && previous?.scope === user?.barangayId && previous?.attempt === attempt;
-    return { owner: user?.id, scope: user?.barangayId, attempt, alerts: sameScope ? previous.alerts : [], error: true, stale: true };
-  }); }, user?.barangayId);
-  }, [attempt, user?.id, user?.barangayId]);
+  }));
 
   useEffect(() => {
     let active = true;
@@ -158,9 +132,9 @@ export default function HomeTabScreen() {
       </View>
 
       {loading || alerts.length === 0 ? (
-        <View style={styles.feedState}><FeedState loading={loading} error={error} onRetry={() => { setAttempt(value => value + 1); }} /></View>
+        <View style={styles.feedState}><FeedState loading={loading} error={error} onRetry={retry} /></View>
       ) : <>
-      {currentAlerts?.stale ? <Text style={{ ...typography.styles.caption, color: colors.text.secondary, marginTop: 8 }}>Saved alerts may be out of date. Reconnect to refresh.</Text> : null}
+      {stale ? <Text style={{ ...typography.styles.caption, color: colors.text.secondary, marginTop: 8 }}>Saved alerts may be out of date. Reconnect to refresh.</Text> : null}
       {alerts.map((alert) => (
         <Pressable key={alert.id} accessibilityRole="button" accessibilityLabel={alert.title} onPress={() => router.push({ pathname: '/alert-details', params: { alertId: alert.id } })} style={({ pressed }) => pressed && { opacity: 0.75 }}><BaseCard style={[styles.alertItem, { backgroundColor: alert.accent }]} backgroundColor={alert.accent}>
           <View style={styles.alertItemHeader}>

@@ -1,22 +1,23 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { collection, doc, getDoc, onSnapshot, where, query, type Unsubscribe } from 'firebase/firestore';
+import { AppState } from 'react-native';
+import { collection, doc, onSnapshot, where, query, type Unsubscribe } from 'firebase/firestore';
 
-import { isPublished, alertInArea } from '@/services/validation';
-import { alertCacheKey, filterCachedAlerts } from '@/services/alertCache';
+import { alertTimestampMillis, isPublished, alertInArea } from '@/services/validation';
+import { alertCacheKey, readAlertCache, type AlertCacheEntry } from '@/services/alertCache';
 import { db } from '@/services/firebase';
 import type { AlertCardData } from '@/components/alerts/AlertCard';
 import type { AlertStatus } from '@/components/alerts/AlertStatusBadge';
 
 function toDateText(value: any) {
-  const date = value?.toDate ? value.toDate() : value ? new Date(value) : null;
-  if (!date || Number.isNaN(date.getTime())) return 'Draft';
+  const millis = alertTimestampMillis(value);
+  if (millis === null) return 'Draft';
 
   return new Intl.DateTimeFormat('en-US', {
     month: 'short',
     day: 'numeric',
     hour: 'numeric',
     minute: '2-digit',
-  }).format(date);
+  }).format(millis);
 }
 
 function toCategory(data: any): AlertCardData['category'] {
@@ -35,15 +36,27 @@ function alertStatus(data: any): AlertStatus {
   return 'Active';
 }
 
-function isPublishedAlert(data: any) {
-  return isPublished(data);
-}
-
 export type AlertSnapshotInfo = { fromCache: boolean; stale: boolean };
 
-function timestampMillis(value: any): number | null {
-  const millis = value?.toMillis?.() ?? value?.toDate?.()?.getTime() ?? (value ? new Date(value).getTime() : null);
-  return typeof millis === 'number' && Number.isFinite(millis) ? millis : null;
+function watchExpiry(publish: () => number | null) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const refresh = () => {
+    clearTimeout(timer);
+    const nextExpiry = publish();
+    if (nextExpiry !== null) {
+      timer = setTimeout(refresh, Math.min(2_147_483_647, Math.max(0, nextExpiry - Date.now())));
+    }
+  };
+  const foreground = AppState.addEventListener('change', state => {
+    if (state === 'active') refresh();
+  });
+  return {
+    refresh,
+    stop() {
+      clearTimeout(timer);
+      foreground.remove();
+    },
+  };
 }
 
 function alertCardFromDoc(id: string, data: any): AlertCardData {
@@ -53,7 +66,7 @@ function alertCardFromDoc(id: string, data: any): AlertCardData {
     category: toCategory(data),
     title: data.title ?? data.alertType ?? 'Flood alert',
     description: data.message ?? data.description ?? 'No details provided.',
-    source: data.createdBy?.includes('lgu') ? 'LGU' : data.source ?? 'MDRRMO',
+    source: (typeof data.createdBy === 'string' && data.createdBy.includes('lgu')) ? 'LGU' : data.source ?? 'MDRRMO',
     timestamp: data.status === 'draft' ? 'Draft' : toDateText(data.publishedAt ?? data.createdAt),
   };
 }
@@ -84,7 +97,7 @@ function alertDetailsFromDoc(id: string, data: any): SavedAlertDetails {
     displayId: typeof data.displayId === 'string' && data.displayId ? data.displayId : id,
     severity: toCategory(data),
     title: data.title ?? data.alertType ?? 'Flood alert',
-    issuedBy: data.createdBy?.includes('lgu') ? 'LGU' : data.source ?? 'MDRRMO',
+    issuedBy: (typeof data.createdBy === 'string' && data.createdBy.includes('lgu')) ? 'LGU' : data.source ?? 'MDRRMO',
     timestamp: data.status === 'draft' ? 'Draft' : toDateText(data.publishedAt ?? data.createdAt),
     description: data.message ?? data.description ?? 'No details provided.',
     affectedAreas,
@@ -93,46 +106,87 @@ function alertDetailsFromDoc(id: string, data: any): SavedAlertDetails {
   };
 }
 
-export async function getAlertDetails(id: string) {
-  const snapshot = await getDoc(doc(db, 'alerts', id));
-  if (!snapshot.exists()) return null;
-  if (!isPublishedAlert(snapshot.data())) return null;
-  return alertDetailsFromDoc(snapshot.id, snapshot.data());
+export function watchAlertDetails(
+  id: string,
+  barangayId: string | null | undefined,
+  onChange: (alert: SavedAlertDetails | null) => void,
+  onError: (error: unknown) => void,
+): Unsubscribe {
+  let data: Record<string, any> | undefined;
+  let receivedSnapshot = false;
+  const expiry = watchExpiry(() => {
+    if (!receivedSnapshot) return null;
+    if (!data || !isPublished(data, Date.now()) || !alertInArea(data, barangayId)) {
+      onChange(null);
+      return null;
+    }
+    onChange(alertDetailsFromDoc(id, data));
+    return alertTimestampMillis(data.expiresAt);
+  });
+  const stop = onSnapshot(doc(db, 'alerts', id), { includeMetadataChanges: true }, snapshot => {
+    if (snapshot.metadata.fromCache && !snapshot.exists()) return;
+    data = snapshot.data();
+    receivedSnapshot = true;
+    expiry.refresh();
+  }, error => {
+    expiry.stop();
+    onError(error);
+  });
+  return () => {
+    expiry.stop();
+    stop();
+  };
 }
 
-export function watchAlerts(onChange: (alerts: AlertCardData[], info?: AlertSnapshotInfo) => void, onError?: (error?: unknown) => void, barangayId?: string | null): Unsubscribe {
+export function watchAlerts(
+  onChange: (alerts: AlertCardData[], info: AlertSnapshotInfo) => void,
+  onError: (error: unknown) => void,
+  barangayId?: string | null,
+): Unsubscribe {
   const alertsQuery = query(collection(db, 'alerts'), where('status', 'in', ['active', 'published', 'monitoring', 'Active', 'Published', 'Monitoring']));
   const key = alertCacheKey(barangayId);
   let active = true;
   let serverSnapshotDelivered = false;
-  let snapshotCacheHasAlerts = false;
-  void AsyncStorage.getItem(key).then((cached) => {
-    if (!active || serverSnapshotDelivered || snapshotCacheHasAlerts || !cached) return;
-    const savedAlerts = filterCachedAlerts(cached);
-    if (savedAlerts) onChange(savedAlerts, { fromCache: true, stale: true });
-  }).catch(() => undefined);
-  const unsubscribe = onSnapshot(
-    alertsQuery,
-    { includeMetadataChanges: true },
-    (snapshot) => {
-      const docs = snapshot.docs.filter((item) => isPublishedAlert(item.data()) && alertInArea(item.data(), barangayId)).sort((a, b) => {
-      const time = (data: any) => (data.publishedAt ?? data.createdAt)?.toMillis?.() ?? 0;
-      return time(b.data()) - time(a.data());
-      });
-      const alerts = docs.map((item) => alertCardFromDoc(item.id, item.data()));
-      const fromCache = snapshot.metadata.fromCache;
-      serverSnapshotDelivered = !fromCache;
-      snapshotCacheHasAlerts = fromCache && alerts.length > 0;
-      onChange(alerts, { fromCache, stale: fromCache });
-      if (!fromCache) {
-        const entries = docs.map((item, index) => ({ alert: alerts[index], expiresAt: timestampMillis(item.data().expiresAt) }));
-        void AsyncStorage.setItem(key, JSON.stringify({ cachedAt: Date.now(), entries })).catch(() => undefined);
-      }
-    },
-    (error) => onError?.(error),
-  );
+  let fromCache = true;
+  let entries: AlertCacheEntry[] | null = null;
+  const expiry = watchExpiry(() => {
+    if (entries === null) return null;
+    const now = Date.now();
+    entries = entries.filter(entry => entry.expiresAt === null || entry.expiresAt > now);
+    onChange(entries.map(entry => entry.alert), { fromCache, stale: fromCache });
+    return entries.reduce<number | null>((next, entry) => {
+      if (entry.expiresAt === null) return next;
+      return next === null ? entry.expiresAt : Math.min(next, entry.expiresAt);
+    }, null);
+  });
+
+  void AsyncStorage.getItem(key).then(readAlertCache).catch(() => null).then(cached => {
+    if (!active || entries !== null) return;
+    entries = cached ?? [];
+    expiry.refresh();
+  });
+  const unsubscribe = onSnapshot(alertsQuery, { includeMetadataChanges: true }, snapshot => {
+    if (snapshot.metadata.fromCache && !serverSnapshotDelivered && snapshot.empty) return;
+    fromCache = snapshot.metadata.fromCache;
+    const now = Date.now();
+    entries = snapshot.docs
+      .map(item => ({ id: item.id, data: item.data() }))
+      .filter(({ data }) => isPublished(data, now) && alertInArea(data, barangayId))
+      .sort((a, b) => (alertTimestampMillis(b.data.publishedAt ?? b.data.createdAt) ?? 0)
+        - (alertTimestampMillis(a.data.publishedAt ?? a.data.createdAt) ?? 0))
+      .map(({ id, data }) => ({ alert: alertCardFromDoc(id, data), expiresAt: alertTimestampMillis(data.expiresAt) }));
+    expiry.refresh();
+    if (!fromCache) {
+      serverSnapshotDelivered = true;
+      void AsyncStorage.setItem(key, JSON.stringify({ cachedAt: now, entries })).catch(() => undefined);
+    }
+  }, error => {
+    fromCache = true;
+    onError(error);
+  });
   return () => {
     active = false;
+    expiry.stop();
     unsubscribe();
   };
 }

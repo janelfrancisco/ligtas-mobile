@@ -45,7 +45,7 @@ export function AppHeader({
   const pathname = usePathname();
   const [drawerVisible, setDrawerVisible] = useState(false);
   const chooseMode = (active: boolean) => {
-    setViewMode(active);
+    if (officialEmergencyActive !== true) setViewMode(active);
     const nextRoute = active ? '/emergency/evacuation' as Href : '/(tabs)/home';
     if ((active && !pathname.startsWith('/emergency/')) || (!active && pathname.startsWith('/emergency/'))) {
       router.replace(nextRoute);
@@ -69,7 +69,7 @@ export function AppHeader({
 
       <View style={{ flex: 1, minWidth: 0 }}>{title === 'LigTAS' ? <BrandLogo width={44} onDark /> : <Text numberOfLines={1} style={[styles.brand, showModeToggle && styles.brandCompact]}>{title}</Text>}</View>
 
-      {showModeToggle ? <EmergencyModeToggle active={viewActive} onSelect={chooseMode} /> : null}
+      {showModeToggle ? <EmergencyModeToggle active={viewActive} officialActive={officialEmergencyActive === true} onSelect={chooseMode} /> : null}
       {showNotifications ? <Pressable accessibilityRole="button" accessibilityLabel={`Notifications, ${unreadCount} unread`} style={[styles.notifyButton, showModeToggle && { width: 36, marginLeft: 4 }]} onPress={onNotificationPress ?? (() => router.push('/notifications' as Href))}><Ionicons name="notifications-outline" size={22} color={colors.text.inverse} /><NotificationBadge visible={unreadCount > 0} /></Pressable> : null}
       </View>
       {showModeToggle && viewActive && officialEmergencyActive !== true ? (
@@ -78,6 +78,8 @@ export function AppHeader({
             ? 'Emergency View preview · system-wide Emergency Mode is inactive.'
             : 'Emergency View preview · official status is not verified.'}
         </Text>
+      ) : showModeToggle && emergencyFreshness === 'verified' && officialEmergencyActive ? (
+        <Text accessibilityLiveRegion="polite" style={styles.modeSyncText}>Official Emergency Mode is active.</Text>
       ) : showModeToggle && emergencyFreshness !== 'verified' ? (
         <Text accessibilityLiveRegion="polite" style={styles.modeSyncText}>
           {emergencyModeLoading ? 'Checking official Emergency Mode status…' : emergencyFreshness === 'cached' ? 'Showing saved Emergency Mode status. Reconnect to verify the current mode.' : 'Official Emergency Mode status is not verified.'}

@@ -1,33 +1,21 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Pressable, Share, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, Share, StyleSheet, View } from 'react-native';
 
 import { LocalizedText as Text } from '@/components/common/LocalizedText';
-import { AlertStatusBadge, type AlertStatus } from '@/components/alerts/AlertStatusBadge';
+import { AlertStatusBadge } from '@/components/alerts/AlertStatusBadge';
 import { InfoRow } from '@/components/alerts/InfoRow';
 import { RecommendationCard } from '@/components/alerts/RecommendationCard';
 import { PrimaryButton } from '@/components/buttons/PrimaryButton';
 import { BaseCard } from '@/components/cards/BaseCard';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { ScreenContainer } from '@/components/layout/ScreenContainer';
+import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { alertShareMessage } from '@/services/alertSharing';
-import { getAlertDetails } from '@/services/alerts';
+import { openAlertShareSheet } from '@/services/alertSharing';
+import { watchAlertDetails, type SavedAlertDetails } from '@/services/alerts';
 import { colors, fontFamily, radius, spacing, typography } from '@/theme';
-
-type AlertDetails = {
-  id: string;
-  displayId: string;
-  severity: 'Critical' | 'Weather' | 'Community';
-  title: string;
-  issuedBy: string;
-  timestamp: string;
-  description: string;
-  affectedAreas: string[];
-  recommendations: string[];
-  status: AlertStatus;
-};
 
 const severityStyles = {
   Critical: { backgroundColor: '#FDEEEE', color: colors.danger },
@@ -37,42 +25,37 @@ const severityStyles = {
 
 export function AlertDetailsScreen() {
   const { t } = useLanguage();
+  const { user } = useAuth();
+  const barangayId = user?.barangayId;
+  const uid = user?.id;
+  const { alertId } = useLocalSearchParams<{ alertId?: string }>();
+  const [result, setResult] = useState<{ key: string; alert: SavedAlertDetails | null; message: string } | null>(null);
+  const [shareError, setShareError] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
   const shareBusy = useRef(false);
-  const { alertId } = useLocalSearchParams<{ alertId?: string }>();
-  const [alert, setAlert] = useState<AlertDetails | null>(null);
-  const [loadedAlertId, setLoadedAlertId] = useState<string | null>(null);
-  const [loadingText, setLoadingText] = useState('Loading alert...');
+  const key = JSON.stringify([uid, barangayId, alertId]);
 
   useEffect(() => {
-    let mounted = true;
-    if (typeof alertId !== 'string') {
-      return;
-    }
+    if (!uid || typeof alertId !== 'string' || !alertId || alertId.includes('/')) return;
+    return watchAlertDetails(alertId, barangayId, alert => {
+      setResult({ key, alert, message: 'This alert is no longer available.' });
+    }, error => {
+      const unavailable = (error as { code?: string })?.code === 'permission-denied';
+      setResult({ key, alert: null, message: unavailable ? 'This alert is no longer available.' : 'Unable to load alert.' });
+    });
+  }, [alertId, barangayId, key, uid]);
 
-    getAlertDetails(alertId)
-      .then((nextAlert) => {
-        if (!mounted) return;
-        setAlert(nextAlert);
-        setLoadedAlertId(alertId);
-        if (!nextAlert) setLoadingText('Alert not found.');
-      })
-      .catch(() => {
-        if (mounted) { setLoadingText('Unable to load alert.'); setLoadedAlertId(alertId); }
-      });
-
-    return () => { mounted = false; };
-  }, [alertId]);
-  const currentAlert = loadedAlertId === alertId ? alert : null;
-
+  const current = result?.key === key ? result : null;
+  const currentAlert = current?.alert ?? null;
   const shareAlert = async () => {
     if (!currentAlert || shareBusy.current) return;
     shareBusy.current = true;
     setSharing(true);
+    setShareError(null);
     try {
-      await Share.share({ title: currentAlert.title, message: alertShareMessage(currentAlert, t) });
+      await openAlertShareSheet(currentAlert, t, (content, options) => Share.share(content, options), Platform.OS === 'android');
     } catch {
-      Alert.alert(t('Sharing unavailable'), t('Could not open the share menu. Please try again.'));
+      setShareError(key);
     } finally {
       shareBusy.current = false;
       setSharing(false);
@@ -88,7 +71,7 @@ export function AlertDetailsScreen() {
 
       <Text style={styles.screenTitle}>Alert Details</Text>
 
-      {!currentAlert ? <Text style={styles.description}>{typeof alertId !== 'string' ? 'No alert selected.' : loadedAlertId === alertId ? loadingText : 'Loading alert...'}</Text> : (
+      {!currentAlert ? <Text style={styles.description}>{typeof alertId !== 'string' || !alertId || alertId.includes('/') ? 'No alert selected.' : current?.message ?? 'Loading alert...'}</Text> : (
         <>
 
       <View style={[styles.severityBadge, { backgroundColor: severityStyles[currentAlert.severity].backgroundColor }]}>
@@ -123,8 +106,11 @@ export function AlertDetailsScreen() {
         <RecommendationCard recommendations={currentAlert.recommendations.length ? currentAlert.recommendations : ['Monitor official LGU and MDRRMO updates.']} />
       </View>
 
-      <PrimaryButton title={sharing ? 'Opening share menu...' : 'Share Alert'} onPress={() => void shareAlert()} disabled={sharing} leftIcon={<Ionicons name="share-social-outline" size={19} color={colors.text.inverse} />} fullWidth />
-        </>
+      <PrimaryButton title={sharing ? 'Opening share menu...' : 'Share Alert'} onPress={() => void shareAlert()} isLoading={sharing} leftIcon={<Ionicons name="share-social-outline" size={19} color={colors.text.inverse} />} fullWidth />
+        {shareError === key ? (
+        <Text accessibilityLiveRegion="polite" style={styles.shareError}>Could not open the share menu. Please try again.</Text>
+      ) : null}
+      </>
       )}
     </ScreenContainer>
   );
@@ -146,5 +132,6 @@ const styles = StyleSheet.create({
   areasCard: { marginBottom: spacing.lg },
   areaRow: { flexDirection: 'row', alignItems: 'center', marginBottom: spacing.sm },
   areaText: { ...typography.styles.body, fontFamily: fontFamily.regular, color: colors.text.primary, marginLeft: spacing.sm },
+  shareError: { ...typography.styles.body, color: colors.danger, marginTop: spacing.sm },
   recommendationsContainer: { marginBottom: spacing.lg },
 });

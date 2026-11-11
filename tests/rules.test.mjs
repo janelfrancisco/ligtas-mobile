@@ -2,14 +2,14 @@ import { readFileSync } from 'node:fs';
 import { before, after, beforeEach, test } from 'node:test';
 import { strict as assert } from 'node:assert';
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
-import { doc, collection, collectionGroup, query, where, or, getDoc, getDocs, setDoc, updateDoc, deleteDoc, writeBatch, serverTimestamp } from 'firebase/firestore';
+import { doc, collection, collectionGroup, query, where, or, getDoc, getDocs, onSnapshot, setDoc, updateDoc, deleteDoc, writeBatch, serverTimestamp } from 'firebase/firestore';
 
 let env;
 const db = (uid) => env.authenticatedContext(uid, { email: `${uid}@example.org` }).firestore();
 const profile = (role = 'RESIDENT', area = 'borol_1st') => ({ name: 'Test', email: 'test@example.org', role, barangayId: area, householdId: null });
 const report = (uid, area = 'borol_1st') => ({ reporterId: uid, barangayId: area, location: 'Example street', description: 'Observed flooding', status: 'Pending', verification: 'Pending', submittedByOfficial: false, priority: 'High' });
 before(async () => {
-  env = await initializeTestEnvironment({ projectId: 'demo-ligtas-tests', firestore: { rules: readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8') } });
+  env = await initializeTestEnvironment({ projectId: 'demo-ligtas-tests', firestore: { rules: readFileSync(process.env.LIGTAS_TEST_RULES_PATH || new URL('../firestore.rules', import.meta.url), 'utf8') } });
 });
 after(async () => { await env?.cleanup(); });
 beforeEach(async () => {
@@ -438,3 +438,61 @@ test('official public feed tracks web reviews across barangays without exposing 
   });
   for (const read of [officialFeed, residentFeed]) assert.equal((await assertSucceeds(read())).docs.some(item => item.id === 'remote'), false);
 });
+
+test('a resident listener receives municipal Emergency Mode activation and deactivation', { timeout: 10000 }, async () => {
+  const path = 'systemSettings/emergencyMode';
+  const snapshots = watchServerSnapshots(doc(db('resident'), path));
+  try {
+    assert.equal((await snapshots.next()).data().active, false);
+    await env.withSecurityRulesDisabled(async context => {
+      const ref = doc(context.firestore(), path);
+      await updateDoc(ref, { active: true, revision: 2 });
+      assert.equal((await snapshots.next()).data().active, true);
+      await updateDoc(ref, { active: false, revision: 3 });
+      assert.equal((await snapshots.next()).data().revision, 3);
+    });
+  } finally {
+    snapshots.stop();
+  }
+});
+
+test('the resident alert listener observes publish, edit, and cancellation without exposing drafts', { timeout: 10000 }, async () => {
+  const resident = db('resident');
+  const snapshots = watchServerSnapshots(query(collection(resident, 'alerts'), where('status', 'in',
+    ['active', 'published', 'monitoring', 'Active', 'Published', 'Monitoring'])));
+  try {
+    assert.deepEqual((await snapshots.next()).docs.map(item => item.id), ['public']);
+    await env.withSecurityRulesDisabled(async context => {
+      const ref = doc(context.firestore(), 'alerts/draft');
+      await updateDoc(ref, { status: 'active', message: 'LGU advisory' });
+      assert.equal((await snapshots.next()).docs.find(item => item.id === 'draft')?.data().message, 'LGU advisory');
+      await updateDoc(ref, { message: 'LGU update' });
+      assert.equal((await snapshots.next()).docs.find(item => item.id === 'draft')?.data().message, 'LGU update');
+      await updateDoc(ref, { status: 'cancelled' });
+      assert.deepEqual((await snapshots.next()).docs.map(item => item.id), ['public']);
+      await assertFails(getDoc(doc(resident, 'alerts/draft')));
+    });
+  } finally {
+    snapshots.stop();
+  }
+});
+
+function watchServerSnapshots(ref) {
+  const pending = [];
+  const queued = [];
+  let error;
+  const stop = onSnapshot(ref, { includeMetadataChanges: true }, snapshot => {
+    if (snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites) return;
+    const waiter = pending.shift();
+    if (waiter) waiter.resolve(snapshot);
+    else queued.push(snapshot);
+  }, failure => {
+    error = failure;
+    for (const waiter of pending.splice(0)) waiter.reject(error);
+  });
+  return {
+    stop,
+    next: () => queued.length ? Promise.resolve(queued.shift())
+      : error ? Promise.reject(error) : new Promise((resolve, reject) => pending.push({ resolve, reject })),
+  };
+}

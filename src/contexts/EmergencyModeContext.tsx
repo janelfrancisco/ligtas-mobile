@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { doc, getDocFromServer, onSnapshot } from 'firebase/firestore';
+import { doc, getDocFromServer, onSnapshot, type Unsubscribe } from 'firebase/firestore';
 import { AppState, type AppStateStatus } from 'react-native';
 import { createContext, useCallback, useContext, useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
 
@@ -62,6 +62,9 @@ export function EmergencyModeProvider({ children }: { children: ReactNode }) {
     if (initializing) return undefined;
     const uid = user?.id;
     let active = true;
+    let stopListening: Unsubscribe;
+    let listenerFailed = false;
+    lastModeCheckAt.current = 0;
     modeRef.current = null;
     freshnessRef.current = 'unknown';
     if (!uid) {
@@ -99,25 +102,37 @@ export function EmergencyModeProvider({ children }: { children: ReactNode }) {
       try { apply(normalizeEmergencyMode(JSON.parse(cached)), 'persistent-cache'); } catch { /* Ignore a corrupt local cache. */ }
     }).catch(() => undefined);
 
-    const unsubscribe = onSnapshot(settingRef, { includeMetadataChanges: true }, (snapshot) => {
-      const fromCache = snapshot.metadata.fromCache;
-      if (fromCache && !snapshot.exists()) {
+    const listen = () => {
+      listenerFailed = false;
+      stopListening = onSnapshot(settingRef, { includeMetadataChanges: true }, snapshot => {
+        if (snapshot.metadata.hasPendingWrites) return;
+        const fromCache = snapshot.metadata.fromCache;
+        if (fromCache && !snapshot.exists()) {
+          markLoaded();
+          return;
+        }
+        const next = normalizeEmergencyMode(snapshot.data());
+        apply(next, fromCache ? 'firestore-cache' : 'server');
+        if (!fromCache) lastModeCheckAt.current = Date.now();
         markLoaded();
-        return;
-      }
-      const next = normalizeEmergencyMode(snapshot.exists() ? snapshot.data() : { active: false, revision: 0 });
-      apply(next, fromCache ? 'firestore-cache' : 'server');
-      if (!fromCache) lastModeCheckAt.current = Date.now();
-      markLoaded();
-    }, () => {
-      // Keep the last confirmed or cached setting while offline or if rules deny the read.
-      markLoaded();
-    });
+      }, () => {
+        if (!active) return;
+        listenerFailed = true;
+        freshnessRef.current = modeRef.current ? 'cached' : 'unknown';
+        setSyncState({ uid, mode: modeRef.current, loading: false, freshness: freshnessRef.current });
+      });
+    };
+    listen();
 
     appState.current = AppState.currentState;
     const stateSubscription = AppState.addEventListener('change', (nextState) => {
       const previousState = appState.current;
       appState.current = nextState;
+      if (listenerFailed && previousState !== 'active' && nextState === 'active') {
+        stopListening();
+        listen();
+        return;
+      }
       const now = Date.now();
       if (!shouldRefreshEmergencyModeOnForeground(previousState, nextState, lastModeCheckAt.current, now, FOREGROUND_REFRESH_INTERVAL_MS)) return;
       // Throttle failed offline attempts too; the listener will reconcile when connectivity returns.
@@ -133,7 +148,7 @@ export function EmergencyModeProvider({ children }: { children: ReactNode }) {
 
     return () => {
       active = false;
-      unsubscribe();
+      stopListening();
       stateSubscription.remove();
     };
   }, [initializing, user?.id]);

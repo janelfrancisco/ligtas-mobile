@@ -53,14 +53,24 @@ export function parseHouseholdQr(value: string) {
   return id.toUpperCase();
 }
 
+export function alertTimestampMillis(value: any): number | null {
+  const millis = value?.toMillis?.() ?? value?.toDate?.()?.getTime()
+    ?? (value == null ? null : new Date(value).getTime());
+  return typeof millis === 'number' && Number.isFinite(millis) ? millis : null;
+}
+
 export function isPublished(data: Record<string, any>, now = Date.now()) {
-  const expiry = data.expiresAt?.toMillis?.() ?? (data.expiresAt ? new Date(data.expiresAt).getTime() : null);
+  const expiry = alertTimestampMillis(data.expiresAt);
   return ['active', 'published', 'monitoring'].includes(String(data.status ?? '').toLowerCase())
-    && (!expiry || expiry > now);
+    && (expiry === null || expiry > now);
 }
 
 export function alertInArea(data: Record<string, any>, barangayId?: string | null) {
   if (data.coverageArea === 'municipality' || data.locationScope?.type === 'municipality') return true;
-  const areas = data.locationScope?.barangayIds ?? data.barangayIds ?? (data.barangayId ? [data.barangayId] : []);
-  return areas.length === 0 || areas.some((id: string) => normalizeBarangay(id) === normalizeBarangay(barangayId));
+  const areas = [data.locationScope?.barangayIds, data.barangayIds]
+    .find(value => Array.isArray(value) && value.length > 0)
+    ?? (data.barangayId ? [data.barangayId] : []);
+  if (areas.length === 0) return data.locationScope?.type !== 'barangay' && data.coverageArea !== 'barangay';
+  const target = normalizeBarangay(barangayId);
+  return Boolean(target) && areas.some((id: unknown) => typeof id === 'string' && normalizeBarangay(id) === target);
 }

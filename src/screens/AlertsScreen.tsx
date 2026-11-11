@@ -1,6 +1,6 @@
 import { router, type Href } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { AlertCard, type AlertCardData } from '@/components/alerts/AlertCard';
 import { LocalizedText as Text } from '@/components/common/LocalizedText';
@@ -9,38 +9,15 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { ScreenContainer } from '@/components/layout/ScreenContainer';
 import { SearchBar } from '@/components/search/SearchBar';
-import { useAuth } from '@/contexts/AuthContext';
-import { watchAlerts } from '@/services/alerts';
+import { useResidentAlerts } from '@/contexts/ResidentAlertsContext';
 import { colors, spacing, typography } from '@/theme';
 
 const filters: AlertFilter[] = ['All', 'Critical', 'Weather', 'Community'];
 
 export function AlertsScreen() {
-  const { user } = useAuth();
+  const { alerts, loading: isLoading, error: hasError, stale, retry } = useResidentAlerts();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedFilter, setSelectedFilter] = useState<AlertFilter>('All');
-  const [alertState, setAlertState] = useState<{ scope?: string | null; alerts: AlertCardData[]; error: boolean; stale: boolean } | null>(null);
-  const current = alertState?.scope === user?.barangayId ? alertState : null;
-  const alerts = useMemo(() => current?.alerts ?? [], [current]);
-  const isLoading = !current;
-  const hasError = current?.error ?? false;
-
-  useEffect(() => {
-    const unsubscribe = watchAlerts(
-      (nextAlerts, info) => {
-        setAlertState({ scope: user?.barangayId, alerts: nextAlerts, error: false, stale: info?.stale ?? false });
-      },
-      () => {
-        setAlertState((previous) => {
-          const sameScope = previous?.scope === user?.barangayId;
-          return { scope: user?.barangayId, alerts: sameScope ? previous?.alerts ?? [] : [], error: true, stale: true };
-        });
-      },
-      user?.barangayId,
-    );
-
-    return unsubscribe;
-  }, [user?.barangayId]);
 
   const filteredAlerts = useMemo(() => {
     const normalizedQuery = searchQuery.trim().toLowerCase();
@@ -92,11 +69,13 @@ export function AlertsScreen() {
           <EmptyState title="Loading alerts" description="Checking the latest LGU advisories." style={styles.emptyState} />
         ) : filteredAlerts.length > 0 ? (
           <>
-            {current?.stale ? <Text style={styles.staleNotice}>Saved alerts may be out of date. Reconnect to refresh.</Text> : null}
+            {stale ? <Text style={styles.staleNotice}>Saved alerts may be out of date. Reconnect to refresh.</Text> : null}
             {filteredAlerts.map((alert) => <AlertCard key={alert.id} {...alert} onPress={handleAlertPress} />)}
           </>
         ) : hasError ? (
-          <EmptyState title="Unable to load alerts" description="Check your connection and account access." style={styles.emptyState} />
+          <Pressable accessibilityRole="button" accessibilityLabel="Retry loading alerts" onPress={retry}>
+            <EmptyState title="Unable to load alerts" description="Tap to retry." style={styles.emptyState} />
+          </Pressable>
         ) : (
           <EmptyState title="No alerts available" description="You're all caught up." style={styles.emptyState} />
         )}

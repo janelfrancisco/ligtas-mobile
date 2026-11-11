@@ -54,12 +54,12 @@ test('foreground reconciliation is throttled and only runs when the app returns 
   assert.equal(shouldRefreshEmergencyModeOnForeground('background', 'background', 0, 500_000, interval), false);
 });
 
-test('personal viewing works independently of official or unavailable mode status', () => {
-  for (const official of [true, false, null]) {
+test('official activation opens Emergency View regardless of the saved preview choice', () => {
+  for (const choice of [true, false, null]) assert.equal(emergencyViewActive(true, choice), true);
+  for (const official of [false, null]) {
     assert.equal(emergencyViewActive(official, true), true);
     assert.equal(emergencyViewActive(official, false), false);
   }
-  assert.equal(emergencyViewActive(true, null), false);
   assert.equal(emergencyViewActive(false, null), false);
   assert.equal(emergencyViewActive(null, null), false);
 });
