@@ -20,8 +20,11 @@ function fixture() {
   let storageFailure = false;
   let rememberedUid: string | undefined = 'legacy-uid';
   let profileFailure = false;
+  let signInError: string | null = null;
+  let resetError: string | null = null;
   let signOuts = 0;
   const emailAttempts: string[] = [];
+  const resets: string[] = [];
   const cacheWrites: unknown[] = [];
   class RequestError extends Error { constructor(readonly status: number) { super('Phone sign-in failed'); } }
   const snapshot = () => ({ exists: () => true, data: () => profile, metadata: { fromCache: false } });
@@ -35,7 +38,8 @@ function fixture() {
     require: (id: string) => {
       if (id === 'firebase/auth') return {
         onAuthStateChanged: (_auth: unknown, next: typeof authChange) => { authChange = next; return () => {}; },
-        signInWithEmailAndPassword: async (_auth: unknown, email: string) => { emailAttempts.push(email); setUser(firebaseUser); return { user: firebaseUser }; },
+        signInWithEmailAndPassword: async (_auth: unknown, email: string) => { emailAttempts.push(email); if (signInError) throw Object.assign(new Error(`Firebase: Error (${signInError}).`), { code: signInError }); setUser(firebaseUser); return { user: firebaseUser }; },
+        sendPasswordResetEmail: async (_auth: unknown, email: string) => { resets.push(email); if (resetError) throw { code: resetError }; },
         signInWithCustomToken: async () => { setUser(firebaseUser); return { user: firebaseUser }; },
         signOut: async () => { signOuts++; setUser(null); },
       };
@@ -73,6 +77,9 @@ function fixture() {
     respond: (status: number) => { requestStatus = status; },
     rememberUid: (uid?: string) => { rememberedUid = uid; },
     emailAttempts,
+    resets,
+    failSignIn: (code: string) => { signInError = code; },
+    failReset: (code: string) => { resetError = code; },
     get signOuts() { return signOuts; },
   };
 }
@@ -86,6 +93,37 @@ test('an existing unverified email account can sign in and keep its UID if local
   assert.equal(harness.service.requiresEmailVerification(result.user), false);
   assert.equal(harness.service.requiresEmailVerification({ ...result.user, emailVerificationRequired: true }), true);
   assert.equal(harness.signOuts, 0);
+});
+
+test('empty resident and official passwords never call Firebase or restore a saved password', async () => {
+  const harness = fixture();
+  for (const identifier of ['legacy@example.test', '09123456789']) {
+    await assert.rejects(harness.service.loginResident(identifier, '', true), /Please enter your password\./);
+  }
+  await assert.rejects(harness.service.loginOfficial('official@example.test', '', true), /Please enter your password\./);
+  assert.equal(harness.auth.currentUser, null);
+  assert.deepEqual(harness.emailAttempts, []);
+  assert.deepEqual(harness.cacheWrites, []);
+});
+
+test('Firebase missing-password and unknown authentication errors use readable messages', async () => {
+  const harness = fixture();
+  harness.failSignIn('auth/missing-password');
+  await assert.rejects(harness.service.loginResident('legacy@example.test', 'typed-password'), /^Error: Please enter your password\.$/);
+  harness.failSignIn('auth/internal-error');
+  await assert.rejects(harness.service.loginOfficial('official@example.test', 'typed-password'), /^Error: Unable to complete this request\. Please try again\.$/);
+});
+
+test('reset email format is validated before Firebase, with safe confirmation for missing accounts', async () => {
+  const harness = fixture();
+  for (const email of ['', 'user@', 'user@example', 'user@example.c', 'user@example..com', 'user @example.com', 'user@example.com ']) {
+    await assert.rejects(harness.service.sendResetLink(email), /Enter a valid email address\./);
+  }
+  assert.deepEqual(harness.resets, []);
+  await harness.service.sendResetLink('user+alerts@outlook.com');
+  harness.failReset('auth/user-not-found');
+  await assert.doesNotReject(harness.service.sendResetLink('unknown@example.org'));
+  assert.deepEqual(harness.resets, ['user+alerts@outlook.com', 'unknown@example.org']);
 });
 
 test('a profile fetch error keeps the verified Firebase session for retry', async () => {

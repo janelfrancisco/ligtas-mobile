@@ -1,7 +1,8 @@
 import { BrandLogo } from '@/components/common/BrandLogo';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Dimensions, Keyboard, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useEffect, useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { AuthScrollView } from '@/components/layout/AuthScrollView';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { colors, radius, spacing, typography, fontFamily } from '@/theme';
@@ -19,7 +20,6 @@ const registrationBarangays = ['Borol 1st', 'Borol 2nd', 'Dalig', 'Longos', 'Pan
 
 export default function RegisterScreen() {
   const router = useRouter();
-  const { top, bottom } = useSafeAreaInsets();
   const { signUpResident } = useAuth();
   const [isTermsAccepted, setIsTermsAccepted] = useState(false);
   const [barangays, setBarangays] = useState<Barangay[]>([]);
@@ -33,43 +33,9 @@ export default function RegisterScreen() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const [formHeight, setFormHeight] = useState(0);
-  const [keyboardHeight, setKeyboardHeight] = useState(0);
   const busy = useRef(false);
-  const scrollView = useRef<ScrollView>(null);
-  const scrollContent = useRef<View>(null!);
-  const scrollHeight = useRef(0);
-  const scrollFrame = useRef<number | null>(null);
-  // Some edge-to-edge Android windows report the IME without resizing the view.
-  const keyboardOverlap = keyboardHeight && Math.max(0, formHeight + top + bottom + keyboardHeight - Dimensions.get('screen').height);
-  const revealFocusedField = useCallback(() => {
-    if (Platform.OS !== 'android') return;
-    if (scrollFrame.current !== null) cancelAnimationFrame(scrollFrame.current);
-    scrollFrame.current = requestAnimationFrame(() => {
-      scrollFrame.current = null;
-      const field = TextInput.State.currentlyFocusedInput();
-      if (!field || !scrollContent.current || !scrollHeight.current) return;
-      field.measureLayout(scrollContent.current, (_x, y, _width, height) => {
-        if (field !== TextInput.State.currentlyFocusedInput()) return;
-        scrollView.current?.scrollTo({ y: Math.max(0, y + height + spacing.md - scrollHeight.current), animated: true });
-      });
-    });
-  }, []);
 
   useEffect(() => watchBarangays(setBarangays), []);
-  useEffect(() => {
-    if (Platform.OS !== 'android') return;
-    const show = Keyboard.addListener('keyboardDidShow', ({ endCoordinates }) => {
-      setKeyboardHeight(endCoordinates.height);
-      revealFocusedField();
-    });
-    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardHeight(0));
-    return () => {
-      show.remove();
-      hide.remove();
-      if (scrollFrame.current !== null) cancelAnimationFrame(scrollFrame.current);
-    };
-  }, [revealFocusedField]);
 
   const createAccount = async () => {
     if (busy.current) return;
@@ -97,12 +63,7 @@ export default function RegisterScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <View style={styles.keyboardViewport} onLayout={({ nativeEvent }) => setFormHeight(nativeEvent.layout.height)}>
-      <ScrollView ref={scrollView} innerViewRef={scrollContent} onLayout={({ nativeEvent }) => {
-        scrollHeight.current = nativeEvent.layout.height;
-        revealFocusedField();
-      }} contentContainerStyle={styles.container} style={[styles.keyboardViewport, { marginBottom: keyboardOverlap }]}
-        keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}>
+      <AuthScrollView contentContainerStyle={styles.container}>
         <View style={styles.topSection}>
           <BrandLogo width={144} transparentBlue />
         </View>
@@ -111,7 +72,7 @@ export default function RegisterScreen() {
           <Text style={styles.profileLabel}>CREATE ACCOUNT</Text>
 
           <View style={styles.fieldGroup}>
-            <InputField style={{ fontSize: 14, lineHeight: 21 }} editable={!loading} label="Full Name" placeholder="e.g. Juan Dela Cruz" autoCapitalize="words" value={name} onChangeText={setName} onFocus={revealFocusedField} />
+            <InputField style={{ fontSize: 14, lineHeight: 21 }} editable={!loading} label="Full Name" placeholder="e.g. Juan Dela Cruz" autoCapitalize="words" value={name} onChangeText={setName} />
             <View style={styles.inputFieldSpacing}>
               <Text style={styles.dropdownLabel}>Barangay</Text>
               <Pressable accessibilityRole="button" accessibilityLabel="Choose barangay" accessibilityState={{ expanded: barangayOpen, disabled: loading }} disabled={loading} style={styles.dropdownField} onPress={() => setBarangayOpen(open => !open)}>
@@ -132,7 +93,6 @@ export default function RegisterScreen() {
               label="Mobile Number"
               placeholder="912 345 6789"
               keyboardType="phone-pad"
-              onFocus={revealFocusedField}
               value={phone}
               onChangeText={setPhone}
               leftElement={
@@ -142,10 +102,10 @@ export default function RegisterScreen() {
               }
               containerStyle={styles.inputFieldSpacing}
             />
-            <InputField style={{ fontSize: 14, lineHeight: 21 }} label="Email (optional)" placeholder="you@example.com" keyboardType="email-address" autoCapitalize="none" autoCorrect={false} value={email} onChangeText={setEmail} onFocus={revealFocusedField} containerStyle={styles.inputFieldSpacing} />
+            <InputField style={{ fontSize: 14, lineHeight: 21 }} label="Email (optional)" placeholder="you@example.com" keyboardType="email-address" autoCapitalize="none" autoCorrect={false} value={email} onChangeText={setEmail} containerStyle={styles.inputFieldSpacing} />
             <Text style={styles.termsText}>Add an email if you want email sign-in and password recovery.</Text>
-            <PasswordInput style={{ fontSize: 14, lineHeight: 21 }} label="Password" placeholder="••••••••" value={password} onChangeText={setPassword} onFocus={revealFocusedField} containerStyle={styles.inputFieldSpacing} />
-            <PasswordInput style={{ fontSize: 14, lineHeight: 21 }} label="Confirm Password" placeholder="••••••••" value={confirmPassword} onChangeText={setConfirmPassword} onFocus={revealFocusedField} containerStyle={styles.inputFieldSpacing} errorMessage={error} />
+            <PasswordInput style={{ fontSize: 14, lineHeight: 21 }} label="Password" placeholder="••••••••" value={password} onChangeText={setPassword} containerStyle={styles.inputFieldSpacing} />
+            <PasswordInput style={{ fontSize: 14, lineHeight: 21 }} label="Confirm Password" placeholder="••••••••" value={confirmPassword} onChangeText={setConfirmPassword} containerStyle={styles.inputFieldSpacing} errorMessage={error} />
             {error ? <Text accessibilityRole="alert" style={{ color: colors.danger }}>{error}</Text> : null}
           </View>
 
@@ -176,8 +136,7 @@ export default function RegisterScreen() {
             <TextButton title="Log In" onPress={() => router.replace('/')} />
           </View>
         </View>
-      </ScrollView>
-      </View>
+      </AuthScrollView>
     </SafeAreaView>
   );
 }
@@ -192,7 +151,6 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#E7F1FB',
   },
-  keyboardViewport: { flex: 1 },
   container: {
     flexGrow: 1,
     paddingHorizontal: spacing.lg,

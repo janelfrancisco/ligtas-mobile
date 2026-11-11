@@ -1,10 +1,11 @@
-import React, { ReactNode, useState } from 'react';
+import React, { ReactNode, useState, type Ref } from 'react';
 import { StyleProp, StyleSheet, TextInput as RNTextInput, TextInputProps, View, ViewStyle, TextStyle } from 'react-native';
 import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { colors, radius, spacing, typography } from '@/theme';
 
 export interface InputFieldProps extends Omit<TextInputProps, 'style'> {
+  inputRef?: Ref<RNTextInput>;
   label?: string;
   helperText?: string;
   errorMessage?: string;
@@ -18,6 +19,7 @@ export interface InputFieldProps extends Omit<TextInputProps, 'style'> {
 }
 
 export function InputField({
+  inputRef,
   label,
   helperText,
   errorMessage,
@@ -48,6 +50,7 @@ export function InputField({
       <View style={[styles.inputWrapper, { backgroundColor, borderColor }]}> 
         {leftElement ? <View style={styles.sideElement}>{leftElement}</View> : null}
         <RNTextInput
+          ref={inputRef}
           placeholderTextColor={colors.text.secondary}
           style={[styles.input, { color: textColor }, inputStyle, style]}
           {...inputProps}

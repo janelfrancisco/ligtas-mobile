@@ -60,6 +60,7 @@ function roleFromData(value: unknown): UserRole {
 
 function friendlyAuthError(error: unknown) {
   const code = typeof error === 'object' && error && 'code' in error ? String(error.code) : '';
+  if (code === 'auth/missing-password') return 'Please enter your password.';
   if (code === 'auth/invalid-email') return 'Enter a valid email address.';
   if (code === 'auth/weak-password' || code === 'auth/password-does-not-meet-requirements') return 'Choose a stronger password that meets the account requirements.';
   if (code === 'auth/email-already-in-use') return 'That email address is already registered. Log in or use Forgot Password.';
@@ -71,6 +72,7 @@ function friendlyAuthError(error: unknown) {
   if (code === 'auth/too-many-requests') return 'Too many attempts. Please wait and try again.';
   if (code === 'auth/user-disabled') return 'This account is disabled. Contact your administrator.';
   if (code === 'auth/configuration-not-found' || code === 'auth/operation-not-allowed') return 'Account sign-in is not configured. Please contact your administrator.';
+  if (code.startsWith('auth/') || (error instanceof Error && /^Firebase:/i.test(error.message))) return 'Unable to complete this request. Please try again.';
   return error instanceof Error ? error.message : 'Request failed.';
 }
 
@@ -228,12 +230,14 @@ async function finishLogin(
   }
 }
 
-export function loginOfficial(email: string, password: string, remember = false) {
+export async function loginOfficial(email: string, password: string, remember = false) {
+  if (!password) throw new Error('Please enter your password.');
   const identifier = email.trim();
   return finishLogin(identifier, remember, 'official', () => signInWithEmailAndPassword(auth, identifier, password));
 }
 
-export function loginResident(identifier: string, password: string, remember = false) {
+export async function loginResident(identifier: string, password: string, remember = false) {
+  if (!password) throw new Error('Please enter your password.');
   if (identifier.includes('@')) {
     const email = identifier.trim();
     return finishLogin(email, remember, 'resident', () => signInWithEmailAndPassword(auth, email, password));
@@ -348,11 +352,11 @@ export async function logout() {
 }
 
 export async function sendResetLink(emailOrPhone: string) {
+  if (!validEmail(emailOrPhone)) throw new Error('Enter a valid email address.');
   try {
-    const trimmed = emailOrPhone.trim();
-    if (!validEmail(trimmed)) throw new Error('Enter your registered email. For an older mobile-only account, sign in and connect an email under Change Password, or contact your administrator.');
-    await sendPasswordResetEmail(auth, trimmed);
+    await sendPasswordResetEmail(auth, emailOrPhone);
   } catch (error) {
+    if ((error as { code?: string }).code === 'auth/user-not-found') return;
     throw new Error(friendlyAuthError(error));
   }
 }

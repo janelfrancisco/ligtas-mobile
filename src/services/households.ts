@@ -3,6 +3,7 @@ import { collection, doc, getDoc, onSnapshot, query, runTransaction, serverTimes
 import { auth, db } from '@/services/firebase';
 import { normalizePhone, parseHouseholdQr } from '@/services/validation';
 import { readWithTimeout } from '@/services/readTimeout';
+import { reportBarangayLabel } from '@/services/reportPresentation';
 
 export type HouseholdMember = { id: string; name: string; relationship: string; userId?: string };
 export type HouseholdRecord = {
@@ -21,7 +22,7 @@ function currentUser() {
 }
 function fromDoc(id: string, data: any): HouseholdRecord {
   return { id, displayId: householdDisplayId(data.displayId), name: String(data.name ?? data.householdName ?? 'Household'),
-    street: String(data.street ?? data.address ?? ''), barangay: String(data.barangay ?? data.barangayId ?? ''),
+    street: String(data.street ?? data.address ?? ''), barangay: reportBarangayLabel(data.barangay || data.barangayId || ''),
     barangayId: data.barangayId, contact: String(data.contact ?? data.contactNumber ?? ''),
     head: String(data.head ?? data.householdHead ?? ''), createdBy: data.createdBy,
     memberUids: data.memberUids ?? [], members: Array.isArray(data.members) ? data.members : [] };
@@ -72,14 +73,15 @@ export async function getHousehold(value: string) {
     if (!offline) throw error;
     const cached = await AsyncStorage.getItem(key);
     if (!cached) throw new Error('This household is not available offline. Use manual registration.');
-    return JSON.parse(cached) as HouseholdRecord;
+    const saved = JSON.parse(cached) as HouseholdRecord;
+    return fromDoc(saved.id, saved);
   }
 }
 export function watchHousehold(id: string, onChange: (household: HouseholdRecord | null) => void, onError: (message: string) => void) {
   const key = cacheKey(id);
   let live = false;
   let active = true;
-  void AsyncStorage.getItem(key).then((cached) => { if (active && !live && cached) onChange(JSON.parse(cached)); }).catch(() => undefined);
+  void AsyncStorage.getItem(key).then((cached) => { if (active && !live && cached) onChange(fromDoc(id, JSON.parse(cached))); }).catch(() => undefined);
   const stop = onSnapshot(doc(db, 'households', id), (snapshot) => {
     live = true;
     const household = snapshot.exists() ? fromDoc(id, snapshot.data()) : null;
@@ -105,7 +107,7 @@ export async function createHousehold(input: Omit<HouseholdRecord, 'id'>) {
     const area = (await transaction.get(doc(db, 'barangays', profile.barangayId))).data();
     if (!area) throw new Error('Your assigned barangay is unavailable. Update your profile.');
     transaction.set(doc(db, 'households', id), { ...input, contact, householdId: id,
-      barangay: area.name ?? area.displayName ?? profile.barangayId,
+      barangay: area.name || area.displayName || reportBarangayLabel(profile.barangayId),
       barangayId: profile.barangayId, createdBy: user.uid, memberUids: [user.uid],
       createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
     transaction.update(profileRef, { householdId: id, updatedAt: serverTimestamp() });

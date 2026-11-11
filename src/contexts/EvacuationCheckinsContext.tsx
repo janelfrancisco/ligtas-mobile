@@ -16,6 +16,7 @@ export type EvacuationCheckin = {
   id: string;
   householdId: string;
   householdName?: string;
+  householdDisplayId?: string;
   evacuationCenterId?: string;
   evacuationCenter: string;
   memberIds: string[];
@@ -54,6 +55,8 @@ export function EvacuationCheckinsProvider({ children }: { children: ReactNode }
           status: data.status ?? 'checked_in',
           householdId: String(data.householdId ?? ''),
           householdName: typeof data.householdName === 'string' ? data.householdName : undefined,
+          householdDisplayId: typeof data.householdDisplayId === 'string' ? data.householdDisplayId
+            : typeof data.householdReference === 'string' ? data.householdReference : undefined,
           evacuationCenterId: typeof data.evacuationCenterId === 'string' ? data.evacuationCenterId : undefined,
           evacuationCenter: String(data.evacuationCenter ?? data.centerName ?? ''),
           memberIds: Array.isArray(data.memberIds) ? data.memberIds.map(String) : [],
