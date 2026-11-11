@@ -1,25 +1,24 @@
 import { createContext, ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
 
-import { loginOfficial, loginResident, logout, registerResident, refreshEmailVerification, setAuthToken, updateUserProfile, watchCurrentAuthUser, type User } from '@/services/api';
+import { loginOfficial, loginResident, logout, registerResident, refreshEmailVerification, requiresEmailVerification, setAuthToken, updateUserProfile, watchCurrentAuthUser, type User } from '@/services/api';
 import { auth } from '@/services/firebase';
 import { isForegroundTransition, recordAuthenticatedActivity, recordAuthenticatedLogin } from '@/services/accountActivity';
 
-import { confirmResidentSms } from '@/services/phoneAuth';
-import type { PhoneResidentInput } from '@/services/phoneRegistration';
-import type { VerificationDelivery } from '@/services/residentRegistration';
+import { loginSession } from '@/services/loginSession';
+import type { ResidentRegistrationInput, VerificationDelivery } from '@/services/residentRegistration';
 
 type AuthContextValue = {
   user: User | null;
   token: string | null;
   initializing: boolean;
+  sessionError: string | null;
   isSignedIn: boolean;
   hasSessionLogin: boolean;
   signInResident: (phone: string, password: string, remember?: boolean) => Promise<boolean>;
   signInOfficial: (email: string, password: string, remember?: boolean) => Promise<void>;
-  signUpResident: (input: { name: string; phone: string; email: string; password: string; barangayId?: string }) => Promise<VerificationDelivery>;
+  signUpResident: (input: ResidentRegistrationInput) => Promise<VerificationDelivery>;
   refreshVerification: () => Promise<boolean>;
-  confirmSms: (input: { phone: string; verificationId: string; code: string; registration?: PhoneResidentInput; remember?: boolean }) => Promise<void>;
   updateProfile: (input: { name: string; phone?: string; barangayId?: string | null; address?: string }) => Promise<void>;
   signOut: () => Promise<void>;
 };
@@ -35,16 +34,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [initializing, setInitializing] = useState(true);
+  const [sessionError, setSessionError] = useState<string | null>(null);
+  const interactive = useRef(false);
   const [hasSessionLogin, setHasSessionLogin] = useState(false);
   const appState = useRef<AppStateStatus>(AppState.currentState);
 
-  const applyAuth = (nextUser: User, nextToken: string) => {
+  const applyAuth = (nextUser: User, nextToken: string | null) => {
+    setSessionError(null);
     setUser(nextUser);
     setToken(nextToken);
     setAuthToken(nextToken);
   };
 
   useEffect(() => watchCurrentAuthUser((response) => {
+    if (interactive.current) return;
     if (response) {
       // A Firebase-persisted user restored after a cold launch is a real
       // authenticated session, including for notification deep links.
@@ -57,7 +60,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setAuthToken(null);
     }
     setInitializing(false);
-  }, () => setInitializing(false)), []);
+  }, message => {
+    if (!interactive.current) { setSessionError(message); setInitializing(false); }
+  }), []);
 
   useEffect(() => {
     if (initializing || !user?.id) return;
@@ -77,41 +82,45 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => subscription.remove();
   }, [user?.id]);
 
+  const runInteractive = async <T,>(action: () => Promise<T>) => {
+    if (interactive.current) throw new Error('Another sign-in is in progress.');
+    interactive.current = true;
+    try { return await action(); }
+    finally { interactive.current = false; }
+  };
+
   const value = useMemo<AuthContextValue>(() => ({
     user,
     token,
     initializing,
-    isSignedIn: Boolean(user && token),
+    sessionError,
+    isSignedIn: hasSessionLogin && Boolean(user),
     hasSessionLogin,
-    signInResident: async (phone, password, remember) => {
+    signInResident: (phone, password, remember) => runInteractive(async () => {
       const result = await loginResident(phone, password, remember);
       reportInteractiveLogin(result.user.id);
       setHasSessionLogin(true);
       applyAuth(result.user, result.token);
-      return result.user.emailVerified === true;
-    },
-    signInOfficial: async (email, password, remember) => {
+      return !requiresEmailVerification(result.user);
+    }),
+    signInOfficial: (email, password, remember) => runInteractive(async () => {
       const result = await loginOfficial(email, password, remember);
       reportInteractiveLogin(result.user.id);
       setHasSessionLogin(true);
       applyAuth(result.user, result.token);
-    },
-    signUpResident: async (input) => {
-      const result = await registerResident(input);
+    }),
+    signUpResident: input => runInteractive(async () => {
+      const preference = await loginSession.readPreference().catch(() => null);
+      const result = await registerResident(input, preference?.enabled ?? false);
       reportInteractiveLogin(result.user.id);
       setHasSessionLogin(true);
       applyAuth(result.user, result.token);
-      return { verificationSent: result.verificationSent, verificationError: result.verificationError };
-    },
-    confirmSms: async (input) => {
-      const result = await confirmResidentSms(input);
-      reportInteractiveLogin(result.user.id);
-      setHasSessionLogin(true);
-      applyAuth(result.user, result.token);
-    },
+      return { verificationRequired: result.verificationRequired, verificationSent: result.verificationSent, verificationError: result.verificationError };
+    }),
     refreshVerification: async () => {
       const result = await refreshEmailVerification();
       applyAuth(result.user, result.token);
+      void loginSession.updateProfile(result.user).catch(() => undefined);
       return result.user.emailVerified === true;
     },
     updateProfile: async (input) => {
@@ -120,12 +129,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     signOut: async () => {
       await logout();
+      setSessionError(null);
       setHasSessionLogin(false);
       setUser(null);
       setToken(null);
       setAuthToken(null);
     },
-  }), [user, token, initializing, hasSessionLogin]);
+  }), [user, token, initializing, hasSessionLogin, sessionError]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

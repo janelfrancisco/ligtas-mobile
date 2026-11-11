@@ -1,9 +1,8 @@
 import {
-  createUserWithEmailAndPassword,
-  deleteUser,
   onAuthStateChanged,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
+  signInWithCustomToken,
   signOut as firebaseSignOut,
   updateProfile,
   EmailAuthProvider,
@@ -13,12 +12,14 @@ import {
   sendEmailVerification,
   type User as FirebaseUser,
 } from 'firebase/auth';
-import { doc, getDoc, onSnapshot, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
+import { doc, getDoc, onSnapshot, serverTimestamp, updateDoc } from 'firebase/firestore';
 
 import { auth, db, rememberSession } from '@/services/firebase';
 import { normalizePhone, validEmail, validatePassword, normalizeUserRole } from '@/services/validation';
 import { unregisterPushBeforeLogout } from '@/services/pushNotifications';
-import { completeResidentRegistration, type ResidentRegistrationInput } from '@/services/residentRegistration';
+import { validateResidentRegistration, type ResidentRegistrationInput, type VerificationDelivery } from '@/services/residentRegistration';
+import { residentAuthRequest } from '@/services/residentAuthRequest';
+import { loginSession } from '@/services/loginSession';
 import { readWithTimeout } from '@/services/readTimeout';
 import { ensureAccountId, isReadableAccountId } from '@/services/accountId';
 
@@ -40,7 +41,7 @@ export type User = {
 
 export type AuthResponse = {
   user: User;
-  token: string;
+  token: string | null;
 };
 
 export function setAuthToken(_token: string | null) {
@@ -50,10 +51,6 @@ export function setAuthToken(_token: string | null) {
 function residentEmailFromPhone(phone: string) {
   const digits = normalizePhone(phone);
   return `${digits}@ligtas.local`;
-}
-
-export function emailFromResidentPhone(phone: string) {
-  return residentEmailFromPhone(phone);
 }
 
 function roleFromData(value: unknown): UserRole {
@@ -86,7 +83,7 @@ async function userFromAuth(uid: string, email: string | null, photoURL?: string
     id: uid,
     accountId: isReadableAccountId(data.accountId) ? data.accountId : isReadableAccountId(data.displayId) ? data.displayId : null,
     name: String(data.name ?? data.displayName ?? email?.split('@')[0] ?? 'User'),
-    email: String(email ?? data.email ?? ''),
+    email: visibleEmail(email),
     photoURL: typeof data.photoURL === 'string' && data.photoURL
       ? data.photoURL
       : typeof data.photoUrl === 'string' && data.photoUrl ? data.photoUrl : photoURL ?? null,
@@ -98,13 +95,12 @@ async function userFromAuth(uid: string, email: string | null, photoURL?: string
   };
 }
 
-export async function userFromFirebaseUser(firebaseUser: FirebaseUser): Promise<AuthResponse> {
-  const user = await userFromAuth(firebaseUser.uid, firebaseUser.email, firebaseUser.photoURL);
-  if (!user.accountId) void ensureAccountId(firebaseUser);
-  return {
-    user: { ...user, emailVerified: firebaseUser.emailVerified },
-    token: await firebaseUser.getIdToken(),
-  };
+function visibleEmail(email: string | null) {
+  return email && validEmail(email) ? email : '';
+}
+
+export function requiresEmailVerification(user: User) {
+  return user.role === 'RESIDENT' && Boolean(user.email) && user.emailVerified !== true;
 }
 
 export function watchCurrentAuthUser(
@@ -113,36 +109,73 @@ export function watchCurrentAuthUser(
 ) {
   let stopProfile: (() => void) | undefined;
   let generation = 0;
+  let lastUid: string | undefined;
   let profileTimer: ReturnType<typeof setTimeout> | undefined;
-  const stopAuth = onAuthStateChanged(auth, (firebaseUser) => {
+  const stopAuth = onAuthStateChanged(auth, firebaseUser => {
     stopProfile?.();
     clearTimeout(profileTimer);
     const current = ++generation;
+    if (lastUid && lastUid !== firebaseUser?.uid) onUser(null);
+    lastUid = firebaseUser?.uid;
     if (!firebaseUser) { onUser(null); return; }
+    let resolved = false;
+    let profileRevision = 0;
+    const isCurrent = () => current === generation && auth.currentUser?.uid === firebaseUser.uid;
+    void loginSession.readProfile(firebaseUser.uid).then(cached => {
+      if (!cached || resolved || !isCurrent()) return;
+      resolved = true;
+      clearTimeout(profileTimer);
+      const email = visibleEmail(firebaseUser.email);
+      onUser({ user: { ...cached, email, emailVerified: firebaseUser.emailVerified }, token: null });
+    }).catch(() => undefined);
+
     profileTimer = setTimeout(() => {
-      if (generation !== current) return;
-      onUser(null);
-      onError?.('Unable to load your account. Check your connection and try signing in again.');
-    }, 15000);
-    stopProfile = onSnapshot(doc(db, 'users', firebaseUser.uid), async (snapshot) => {
-      try {
-        if (!snapshot.exists()) return;
-        const token = await firebaseUser.getIdToken();
-        if (generation !== current) return;
-        clearTimeout(profileTimer);
-        const data = snapshot.data();
-        const accountId = isReadableAccountId(data.accountId) ? data.accountId : isReadableAccountId(data.displayId) ? data.displayId : null;
-        if (!accountId) void ensureAccountId(firebaseUser);
-        onUser({ token, user: { id: firebaseUser.uid, name: String(data.name ?? data.displayName ?? ''),
-          accountId,
-          email: firebaseUser.email ?? '', emailVerified: firebaseUser.emailVerified,
-          photoURL: typeof data.photoURL === 'string' && data.photoURL
-            ? data.photoURL
-            : typeof data.photoUrl === 'string' && data.photoUrl ? data.photoUrl : firebaseUser.photoURL ?? null,
-          phone: data.phone ?? null, role: roleFromData(data.role),
-          barangayId: data.barangayId ?? null, householdId: data.householdId ?? null, address: data.address ?? null } });
-      } catch (error) { onError?.(friendlyAuthError(error)); }
-    }, (error) => { clearTimeout(profileTimer); onUser(null); onError?.(friendlyAuthError(error)); });
+      if (!isCurrent() || resolved) return;
+      onError?.('Unable to load your account. Check your connection and try again.');
+    }, 15_000);
+
+    stopProfile = onSnapshot(doc(db, 'users', firebaseUser.uid), { includeMetadataChanges: true }, snapshot => {
+      if (!isCurrent()) return;
+      const revision = ++profileRevision;
+      if (!snapshot.exists()) {
+        if (!snapshot.metadata.fromCache) {
+          resolved = true;
+          clearTimeout(profileTimer);
+          void loginSession.clearProfile(firebaseUser.uid).catch(() => undefined);
+          onUser(null);
+          onError?.('Your account profile is missing. Please contact your administrator.');
+        }
+        return;
+      }
+      resolved = true;
+      clearTimeout(profileTimer);
+      const data = snapshot.data();
+      const accountId = isReadableAccountId(data.accountId) ? data.accountId : isReadableAccountId(data.displayId) ? data.displayId : null;
+      if (!accountId && !snapshot.metadata.fromCache) void ensureAccountId(firebaseUser);
+      const user: User = {
+        id: firebaseUser.uid, name: String(data.name ?? data.displayName ?? ''), accountId,
+        email: visibleEmail(firebaseUser.email), emailVerified: firebaseUser.emailVerified,
+        photoURL: typeof data.photoURL === 'string' && data.photoURL
+          ? data.photoURL : typeof data.photoUrl === 'string' && data.photoUrl ? data.photoUrl : firebaseUser.photoURL ?? null,
+        phone: data.phone ?? null, role: roleFromData(data.role),
+        barangayId: data.barangayId ?? null, householdId: data.householdId ?? null, address: data.address ?? null,
+      };
+      onUser({ user, token: null });
+      if (!snapshot.metadata.fromCache) void loginSession.updateProfile(user).catch(() => undefined);
+      void firebaseUser.getIdToken().then(token => {
+        if (isCurrent() && revision === profileRevision) onUser({ user, token });
+      }).catch(() => undefined);
+    }, error => {
+      if (!isCurrent()) return;
+      clearTimeout(profileTimer);
+      if (error.code === 'permission-denied') {
+        profileRevision++;
+        resolved = true;
+        void loginSession.clearProfile(firebaseUser.uid).catch(() => undefined);
+        onUser(null);
+      }
+      if (!resolved || error.code === 'permission-denied') onError?.(friendlyAuthError(error));
+    });
   });
   return () => { generation++; clearTimeout(profileTimer); stopProfile?.(); stopAuth(); };
 }
@@ -152,68 +185,69 @@ async function authResponseForCurrentUser(): Promise<AuthResponse> {
   if (!currentUser) throw new Error('No signed-in user.');
   const user = await userFromAuth(currentUser.uid, currentUser.email, currentUser.photoURL);
   if (!user.accountId) void ensureAccountId(currentUser);
-
-  return {
-    user: { ...user, emailVerified: currentUser.emailVerified },
-    token: await currentUser.getIdToken(),
-  };
+  return { user: { ...user, emailVerified: currentUser.emailVerified }, token: await currentUser.getIdToken() };
 }
 
-export async function loginWithEmail(email: string, password: string, remember = true) {
+async function finishLogin(
+  identifier: string, remember: boolean, role: 'resident' | 'official', authenticate: () => Promise<unknown>,
+) {
   try {
     await rememberSession(remember);
-    await signInWithEmailAndPassword(auth, email.trim(), password);
-    return await authResponseForCurrentUser();
+    await authenticate();
+    const response = await authResponseForCurrentUser();
+    const official = response.user.role === 'BARANGAY_OFFICIAL' || response.user.role === 'LGU_ADMIN';
+    if (official !== (role === 'official')) {
+      throw new Error(official ? 'Choose Official to use this account.' : 'This account is not authorized for the Official side.');
+    }
+    if (remember) {
+      await loginSession.remember({ uid: response.user.id, identifier, role }, response.user);
+    } else {
+      await loginSession.setPreference(false);
+    }
+    return response;
   } catch (error) {
+    await firebaseSignOut(auth).catch(() => undefined);
     throw new Error(friendlyAuthError(error));
   }
 }
 
-export async function loginOfficial(email: string, password: string, remember = true) {
-  const response = await loginWithEmail(email, password, remember);
-  if (response.user.role !== 'BARANGAY_OFFICIAL' && response.user.role !== 'LGU_ADMIN') {
-    await logout().catch(() => undefined);
-    throw new Error('This account is not authorized for the Official side.');
+export function loginOfficial(email: string, password: string, remember = false) {
+  const identifier = email.trim();
+  return finishLogin(identifier, remember, 'official', () => signInWithEmailAndPassword(auth, identifier, password));
+}
+
+export function loginResident(identifier: string, password: string, remember = false) {
+  if (identifier.includes('@')) {
+    const email = identifier.trim();
+    return finishLogin(email, remember, 'resident', () => signInWithEmailAndPassword(auth, email, password));
   }
-
-  return response;
+  const phone = normalizePhone(identifier);
+  return finishLogin(`0${phone}`, remember, 'resident', async () => {
+    const { token } = await residentAuthRequest<{ token: string }>('login', { phone, password });
+    await signInWithCustomToken(auth, token);
+  });
 }
 
-export async function loginResident(phone: string, password: string, remember = true) {
-  const response = await loginWithEmail(phone.includes('@') ? phone : residentEmailFromPhone(phone), password, remember);
-  if (response.user.role !== 'RESIDENT') { await logout(); throw new Error('Choose Official to use this account.'); }
-  return response;
-}
-
-export async function registerResident(input: ResidentRegistrationInput) {
+export async function registerResident(input: ResidentRegistrationInput, remember = false): Promise<AuthResponse & VerificationDelivery> {
+  const normalized = validateResidentRegistration(input);
+  const { uid } = await residentAuthRequest<{ uid: string }>('register', normalized);
+  let response: AuthResponse;
   try {
-    return await completeResidentRegistration(input, {
-      create: async (normalized) => {
-        await rememberSession(true);
-        return (await createUserWithEmailAndPassword(auth, normalized.email, normalized.password)).user;
-      },
-      saveProfile: async (account, normalized) => {
-        await updateProfile(account, { displayName: normalized.name });
-        await setDoc(doc(db, 'users', account.uid), {
-          name: normalized.name, displayName: normalized.name, email: normalized.email,
-          phone: normalized.phone, role: 'RESIDENT', barangayId: normalized.barangayId,
-          householdId: null, createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
-        });
-      },
-      removeNewAccount: (account) => deleteUser(account),
-      sendVerification: (account) => sendEmailVerification(account),
-      response: async (account) => {
-        void ensureAccountId(account);
-        return {
-          user: { id: account.uid, accountId: null, name: input.name.trim(), email: account.email || input.email.trim().toLowerCase(),
-            phone: normalizePhone(input.phone), role: 'RESIDENT' as const, barangayId: input.barangayId,
-            emailVerified: account.emailVerified },
-          token: await account.getIdToken(),
-        };
-      },
-      errorMessage: friendlyAuthError,
+    const email = normalized.email || residentEmailFromPhone(normalized.phone);
+    response = await finishLogin(normalized.email || `0${normalized.phone}`, remember, 'resident', async () => {
+      const credential = await signInWithEmailAndPassword(auth, email, normalized.password);
+      if (credential.user.uid !== uid) throw new Error('Registration returned an unexpected account.');
     });
-  } catch (error) { throw new Error(friendlyAuthError(error)); }
+  } catch {
+    throw new Error('Your account was created. Return to login to sign in.');
+  }
+  if (!normalized.email) return { ...response, verificationSent: false, verificationRequired: false };
+  try {
+    await resendResidentVerification();
+    return { ...response, verificationSent: true, verificationRequired: true };
+  } catch (error) {
+    return { ...response, verificationSent: false, verificationRequired: true, verificationError: friendlyAuthError(error) };
+  }
 }
 
 export async function resendResidentVerification() {
@@ -270,7 +304,9 @@ export async function logout() {
   // trap the user in an authenticated session they explicitly logged out of.
   try { await unregisterPushBeforeLogout(); }
   catch (error) { console.warn('Unable to unregister push notifications before logout.', error); }
+  const uid = auth.currentUser?.uid;
   await firebaseSignOut(auth);
+  if (uid) await loginSession.clearProfile(uid).catch(() => undefined);
 }
 
 export async function sendResetLink(emailOrPhone: string) {

@@ -11,8 +11,6 @@ import { TextButton } from '@/components/buttons/TextButton';
 import { Checkbox } from '@/components/common/Checkbox';
 import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { useAuth } from '@/contexts/AuthContext';
-import { requestResidentSms } from '@/services/phoneAuth';
-import { validatePhoneResident, type PhoneResidentInput } from '@/services/phoneRegistration';
 import { validateResidentRegistration } from '@/services/residentRegistration';
 import { watchBarangays, type Barangay } from '@/services/barangays';
 
@@ -20,7 +18,7 @@ const registrationBarangays = ['Borol 1st', 'Borol 2nd', 'Dalig', 'Longos', 'Pan
 
 export default function RegisterScreen() {
   const router = useRouter();
-  const { signUpResident, confirmSms } = useAuth();
+  const { signUpResident } = useAuth();
   const [isTermsAccepted, setIsTermsAccepted] = useState(false);
   const [barangays, setBarangays] = useState<Barangay[]>([]);
   const [barangayOpen, setBarangayOpen] = useState(false);
@@ -33,45 +31,14 @@ export default function RegisterScreen() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const [method] = useState<'email' | 'phone'>('email');
-  const [challenge, setChallenge] = useState<{ verificationId: string; registration: PhoneResidentInput } | null>(null);
-  const [code, setCode] = useState('');
-  const [cooldown, setCooldown] = useState(0);
   const busy = useRef(false);
-  useEffect(() => {
-    if (!cooldown) return;
-    const timer = setTimeout(() => setCooldown(value => Math.max(0, value - 1)), 1000);
-    return () => clearTimeout(timer);
-  }, [cooldown]);
-  const sendSms = async (resend = false) => {
-    if (busy.current || (resend && cooldown)) return;
-    if (!isTermsAccepted) { setError('Please accept the Terms of Service and Privacy Policy.'); return; }
-    busy.current = true; setLoading(true); setError('');
-    try {
-      const registration = validatePhoneResident(challenge?.registration || { name, phone, barangayId });
-      const result = await requestResidentSms(registration.phone, resend);
-      setChallenge({ verificationId: result.verificationId, registration });
-      setCode(result.autoCode || ''); setCooldown(60);
-    } catch (err) { setError(err instanceof Error ? err.message : 'Unable to send SMS.'); }
-    finally { busy.current = false; setLoading(false); }
-  };
 
   useEffect(() => watchBarangays(setBarangays), []);
 
   const createAccount = async () => {
     if (busy.current) return;
-    if (method === 'phone') {
-      if (!challenge) { await sendSms(); return; }
-      busy.current = true; setLoading(true); setError('');
-      try {
-        await confirmSms({ phone: challenge.registration.phone, verificationId: challenge.verificationId, code, registration: challenge.registration });
-        router.replace('/(tabs)/home');
-      } catch (err) { setError(err instanceof Error ? err.message : 'Unable to verify SMS.'); }
-      finally { busy.current = false; setLoading(false); }
-      return;
-    }
     setError('');
-    if (!isTermsAccepted || !name.trim() || !phone.trim() || !email.trim() || !password) {
+    if (!isTermsAccepted || !name.trim() || !phone.trim() || !password) {
       setError('Please complete all required fields.');
       return;
     }
@@ -83,6 +50,7 @@ export default function RegisterScreen() {
     try {
       validateResidentRegistration({ name, phone, email, password, barangayId });
       const delivery = await signUpResident({ name, phone, email, password, barangayId });
+      if (!delivery.verificationRequired) { router.replace('/(tabs)/home'); return; }
       router.replace({ pathname: '/verify-email', params: { sent: delivery.verificationSent ? '1' : '0', deliveryError: delivery.verificationError || '' } });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to create account');
@@ -100,17 +68,16 @@ export default function RegisterScreen() {
 
         <View style={styles.card}>
           <Text style={styles.profileLabel}>CREATE ACCOUNT</Text>
-          {method === 'phone' ? <Text style={styles.termsText}>Register with your mobile number and an SMS code. No email or password is required. Google processes this number for verification and abuse prevention. SMS charges may apply.</Text> : null}
 
           <View style={styles.fieldGroup}>
-            <InputField style={{ fontSize: 14, lineHeight: 21 }} editable={!challenge && !loading} label="Full Name" placeholder="e.g. Juan Dela Cruz" autoCapitalize="words" value={name} onChangeText={setName} />
+            <InputField style={{ fontSize: 14, lineHeight: 21 }} editable={!loading} label="Full Name" placeholder="e.g. Juan Dela Cruz" autoCapitalize="words" value={name} onChangeText={setName} />
             <View style={styles.inputFieldSpacing}>
               <Text style={styles.dropdownLabel}>Barangay</Text>
-              <Pressable accessibilityRole="button" accessibilityLabel="Choose barangay" accessibilityState={{ expanded: barangayOpen, disabled: !!challenge || loading }} disabled={!!challenge || loading} style={styles.dropdownField} onPress={() => setBarangayOpen(open => !open)}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Choose barangay" accessibilityState={{ expanded: barangayOpen, disabled: loading }} disabled={loading} style={styles.dropdownField} onPress={() => setBarangayOpen(open => !open)}>
                 <Text style={styles.dropdownText}>{barangay || 'Choose barangay'}</Text>
                 <Ionicons name={barangayOpen ? 'chevron-up' : 'chevron-down'} size={18} color={colors.text.secondary} />
               </Pressable>
-              {barangayOpen && !challenge && !loading ? <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled" style={styles.dropdownList}>
+              {barangayOpen && !loading ? <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled" style={styles.dropdownList}>
                 {registrationBarangays.map(name => <Pressable key={name} accessibilityRole="radio" accessibilityState={{ checked: barangay === name }} style={[styles.dropdownOption, barangay === name && styles.barangayOptionActive]} onPress={() => {
                   const existing = barangays.find(item => item.name.trim().toLowerCase() === name.toLowerCase());
                   setBarangay(name);
@@ -120,7 +87,7 @@ export default function RegisterScreen() {
               </ScrollView> : null}
             </View>
             <InputField style={{ fontSize: 14, lineHeight: 21 }}
-              editable={!challenge && !loading}
+              editable={!loading}
               label="Mobile Number"
               placeholder="912 345 6789"
               keyboardType="phone-pad"
@@ -133,22 +100,15 @@ export default function RegisterScreen() {
               }
               containerStyle={styles.inputFieldSpacing}
             />
-            {method === 'email' ? <>
-            <InputField style={{ fontSize: 14, lineHeight: 21 }} label="Email" placeholder="you@example.com" keyboardType="email-address" autoCapitalize="none" autoCorrect={false} value={email} onChangeText={setEmail} containerStyle={styles.inputFieldSpacing} />
-            <Text style={styles.termsText}>Use this email to log in, verify your account, and reset your password.</Text>
+                        <InputField style={{ fontSize: 14, lineHeight: 21 }} label="Email (optional)" placeholder="you@example.com" keyboardType="email-address" autoCapitalize="none" autoCorrect={false} value={email} onChangeText={setEmail} containerStyle={styles.inputFieldSpacing} />
+            <Text style={styles.termsText}>Add an email if you want email sign-in and password recovery.</Text>
             <PasswordInput style={{ fontSize: 14, lineHeight: 21 }} label="Password" placeholder="••••••••" value={password} onChangeText={setPassword} containerStyle={styles.inputFieldSpacing} />
             <PasswordInput style={{ fontSize: 14, lineHeight: 21 }} label="Confirm Password" placeholder="••••••••" value={confirmPassword} onChangeText={setConfirmPassword} containerStyle={styles.inputFieldSpacing} errorMessage={error} />
-            </> : challenge ? <>
-              <Text style={styles.termsText}>SMS sent. Enter the 6-digit code from your latest message.</Text>
-              <InputField style={{ fontSize: 14, lineHeight: 21 }} label="SMS verification code" value={code} onChangeText={setCode} keyboardType="number-pad" autoComplete="sms-otp" textContentType="oneTimeCode" maxLength={6} editable={!loading} />
-              <TextButton title={cooldown ? 'Resend SMS (' + cooldown + 's)' : 'Resend SMS'} disabled={loading || cooldown > 0} onPress={() => void sendSms(true)} />
-              <TextButton title="Change phone number" disabled={loading} onPress={() => { setChallenge(null); setCode(''); setError(''); }} />
-            </> : null}
             {error ? <Text accessibilityRole="alert" style={{ color: colors.danger }}>{error}</Text> : null}
           </View>
 
           <PrimaryButton
-            title={loading ? 'Please wait...' : method === 'phone' ? (challenge ? 'Verify and create account' : 'Send SMS code') : 'Create Account'}
+            title={loading ? 'Please wait...' : 'Create Account'}
             fullWidth
             onPress={createAccount}
             style={styles.actionButton}

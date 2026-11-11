@@ -76,8 +76,8 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <LanguageProvider>
-        <AuthProvider>
+      <AuthProvider>
+        <LanguageProvider>
           <OutboxSync />
           <EmergencyModeProvider>
             <NotificationsProvider>
@@ -97,8 +97,8 @@ export default function RootLayout() {
               </OfficialReportsProvider>
             </NotificationsProvider>
           </EmergencyModeProvider>
-        </AuthProvider>
-      </LanguageProvider>
+        </LanguageProvider>
+      </AuthProvider>
     </SafeAreaProvider>
   );
 }

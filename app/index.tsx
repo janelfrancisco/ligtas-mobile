@@ -1,7 +1,6 @@
 import { BrandLogo } from '@/components/common/BrandLogo';
 import { useEffect, useRef, useState } from 'react';
-import { SafeAreaView, ScrollView, StyleSheet, View, Pressable } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { ActivityIndicator, SafeAreaView, ScrollView, StyleSheet, View, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { colors, radius, spacing, typography, fontFamily } from '@/theme';
@@ -12,20 +11,21 @@ import { TextButton } from '@/components/buttons/TextButton';
 import { Checkbox } from '@/components/common/Checkbox';
 import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { useAuth } from '@/contexts/AuthContext';
-import { validEmail } from '@/services/validation';
+import { requiresEmailVerification } from '@/services/api';
+import { loginSession } from '@/services/loginSession';
 import { useLanguage } from '@/contexts/LanguageContext';
 
 type Profile = 'official' | 'resident';
-const REMEMBER_ME_KEY = 'ligtas:remember-me:v1';
 
 export default function LoginScreen() {
   const router = useRouter();
-  const { signInOfficial, signInResident, signOut, user, initializing } = useAuth();
+  const { signInOfficial, signInResident, signOut, user, initializing, sessionError } = useAuth();
   const { language, setLanguage, t } = useLanguage();
   const [profile, setProfile] = useState<Profile>('resident');
   const [officialId, setOfficialId] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
+  const busy = useRef(false);
   const [remember, setRemember] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -34,12 +34,19 @@ export default function LoginScreen() {
   const isOfficial = profile === 'official';
   const userId = user?.id;
   const userRole = user?.role;
-  const emailVerified = user?.emailVerified;
+  const needsVerification = user ? requiresEmailVerification(user) : false;
   const selectProfile = (next: Profile) => { setProfile(next); setError(''); };
   useEffect(() => {
     let active = true;
-    void AsyncStorage.getItem(REMEMBER_ME_KEY)
-      .then((value) => { if (active) setRemember(value === 'true'); })
+    void loginSession.readPreference().then(({ enabled, login }) => {
+      if (!active) return;
+      setRemember(enabled);
+      if (login) {
+        setProfile(login.role);
+        if (login.role === 'official') setOfficialId(login.identifier);
+        else setPhone(login.identifier);
+      }
+    })
       .catch(() => undefined)
       .finally(() => { if (active) setRememberPreferenceLoaded(true); });
     return () => { active = false; };
@@ -49,43 +56,55 @@ export default function LoginScreen() {
     if (userRole === 'BARANGAY_OFFICIAL' || userRole === 'LGU_ADMIN') {
       router.replace('/official/dashboard');
     } else if (userRole === 'RESIDENT') {
-      router.replace(emailVerified === false ? '/verify-email' : '/(tabs)/home');
+      router.replace(needsVerification ? '/verify-email' : '/(tabs)/home');
     } else {
       void signOut();
     }
-  }, [emailVerified, initializing, router, signOut, userId, userRole]);
+  }, [needsVerification, initializing, router, signOut, userId, userRole]);
   const toggleRemember = () => {
+    if (!rememberPreferenceLoaded || busy.current) return;
     const next = !remember;
     setRemember(next);
-    void AsyncStorage.setItem(REMEMBER_ME_KEY, String(next))
+    void loginSession.setPreference(next)
       .catch(() => setError('Unable to save your Remember Me preference on this device.'));
   };
   const login = async () => {
-    if (loading) return;
+    if (busy.current) return;
     if (!rememberPreferenceLoaded) {
       setError('Loading your Remember Me preference. Please try again.');
       return;
     }
+    busy.current = true;
     manualLogin.current = true;
     setError('');
     setLoading(true);
     try {
       if (isOfficial) {
         await signInOfficial(officialId, password, remember);
+        setPassword('');
         router.replace('/official/dashboard');
       } else {
         const verified = await signInResident(phone, password, remember);
-        router.replace(!verified && validEmail(phone.trim()) ? '/verify-email' : '/(tabs)/home');
+        setPassword('');
+        router.replace(verified ? '/(tabs)/home' : '/verify-email');
       }
     } catch (err) {
       manualLogin.current = false;
       setError(err instanceof Error ? err.message : 'Unable to log in');
     } finally {
+      busy.current = false;
       setLoading(false);
     }
   };
 
-  return <SafeAreaView style={styles.safeArea}><ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled"><View style={styles.topSection}><BrandLogo width={144} transparentBlue /></View><View style={styles.card}><Text style={styles.profileLabel}>LOGIN PROFILE</Text><View style={styles.toggleRow}><ProfileToggle label="Official" icon="shield-outline" selected={isOfficial} onPress={() => selectProfile('official')} /><ProfileToggle label="Resident" icon="person-outline" selected={!isOfficial} onPress={() => selectProfile('resident')} /></View>{isOfficial ? <OfficialForm officialId={officialId} password={password} remember={remember} error={error} loading={loading} onOfficialId={setOfficialId} onPassword={setPassword} onRemember={toggleRemember} onLogin={login} onForgot={() => router.push('/forgot-password')} /> : <ResidentForm remember={remember} onRemember={toggleRemember} phone={phone} password={password} error={error} loading={loading} onPhone={setPhone} onPassword={setPassword} onLogin={login} onForgot={() => router.push('/forgot-password')} onRegister={() => router.push('/register')} />}{!isOfficial ? <TextButton title="Sign in with SMS code" onPress={() => router.push('/phone-login')} disabled={loading} /> : null}</View><View style={styles.languageSwitch} accessibilityRole="radiogroup"><Text style={styles.languageLabel}>Language</Text>{(['English', 'Filipino'] as const).map((option) => <Pressable key={option} accessibilityRole="radio" accessibilityState={{ selected: language === option }} onPress={() => void setLanguage(option).catch(() => setError(t('Unable to save your language preference on this device.')))} style={[styles.languageOption, language === option && styles.languageOptionActive]}><Text style={[styles.languageOptionText, language === option && styles.languageOptionTextActive]}>{option === 'English' ? 'EN' : 'FIL'}</Text></Pressable>)}</View><Text style={styles.versionText}>Version 1.0</Text></ScrollView></SafeAreaView>;
+  if (initializing || user) {
+    return <SafeAreaView style={[styles.safeArea, { alignItems: 'center', justifyContent: 'center', gap: spacing.lg }]}>
+      <BrandLogo width={144} transparentBlue />
+      <ActivityIndicator color={colors.primary} accessibilityLabel="Restoring session" />
+    </SafeAreaView>;
+  }
+
+  return <SafeAreaView style={styles.safeArea}><ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled"><View style={styles.topSection}><BrandLogo width={144} transparentBlue /></View><View style={styles.card}><Text style={styles.profileLabel}>LOGIN PROFILE</Text><View style={styles.toggleRow}><ProfileToggle label="Official" icon="shield-outline" selected={isOfficial} onPress={() => selectProfile('official')} /><ProfileToggle label="Resident" icon="person-outline" selected={!isOfficial} onPress={() => selectProfile('resident')} /></View>{isOfficial ? <OfficialForm officialId={officialId} password={password} remember={remember} error={error || sessionError || ''} loading={loading} onOfficialId={setOfficialId} onPassword={setPassword} onRemember={toggleRemember} onLogin={login} onForgot={() => router.push('/forgot-password')} /> : <ResidentForm remember={remember} onRemember={toggleRemember} phone={phone} password={password} error={error || sessionError || ''} loading={loading} onPhone={setPhone} onPassword={setPassword} onLogin={login} onForgot={() => router.push('/forgot-password')} onRegister={() => router.push('/register')} />}{!isOfficial ? <TextButton title="Sign in with Mobile Number" onPress={() => router.push('/phone-login')} disabled={loading} /> : null}</View><View style={styles.languageSwitch} accessibilityRole="radiogroup"><Text style={styles.languageLabel}>Language</Text>{(['English', 'Filipino'] as const).map((option) => <Pressable key={option} accessibilityRole="radio" accessibilityState={{ selected: language === option }} onPress={() => void setLanguage(option).catch(() => setError(t('Unable to save your language preference on this device.')))} style={[styles.languageOption, language === option && styles.languageOptionActive]}><Text style={[styles.languageOptionText, language === option && styles.languageOptionTextActive]}>{option === 'English' ? 'EN' : 'FIL'}</Text></Pressable>)}</View><Text style={styles.versionText}>Version 1.0</Text></ScrollView></SafeAreaView>;
 }
 
 function ProfileToggle({ label, icon, selected, onPress }: { label: string; icon: 'shield-outline' | 'person-outline'; selected: boolean; onPress: () => void }) { return <Pressable accessibilityRole="radio" accessibilityState={{ selected }} onPress={onPress} style={[styles.toggleItem, selected && styles.toggleActive]}><Ionicons name={icon} size={18} color={selected ? colors.primary : colors.text.secondary} /><Text style={[styles.toggleText, selected && styles.toggleTextActive]}>{label}</Text></Pressable>; }

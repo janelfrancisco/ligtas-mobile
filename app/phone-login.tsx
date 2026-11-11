@@ -1,66 +1,80 @@
 import { BrandLogo } from '@/components/common/BrandLogo';
 import { useEffect, useRef, useState } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { StyleSheet, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import { InputField } from '@/components/inputs/InputField';
+import { PasswordInput } from '@/components/inputs/PasswordInput';
 import { PrimaryButton } from '@/components/buttons/PrimaryButton';
 import { TextButton } from '@/components/buttons/TextButton';
+import { Checkbox } from '@/components/common/Checkbox';
 import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { ScreenContainer } from '@/components/layout/ScreenContainer';
 import { useAuth } from '@/contexts/AuthContext';
-import { requestResidentSms } from '@/services/phoneAuth';
-import { phoneE164 } from '@/services/phoneRegistration';
+import { loginSession } from '@/services/loginSession';
 import { colors, spacing, typography } from '@/theme';
 
 export default function PhoneLoginScreen() {
   const router = useRouter();
-  const { confirmSms } = useAuth();
+  const { signInResident } = useAuth();
   const [phone, setPhone] = useState('');
-  const [challenge, setChallenge] = useState<{ phone: string; verificationId: string } | null>(null);
-  const [code, setCode] = useState('');
+  const [password, setPassword] = useState('');
+  const [remember, setRemember] = useState(false);
+  const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const [cooldown, setCooldown] = useState(0);
   const busy = useRef(false);
+
   useEffect(() => {
-    if (!cooldown) return;
-    const timer = setTimeout(() => setCooldown(value => Math.max(0, value - 1)), 1000);
-    return () => clearTimeout(timer);
-  }, [cooldown]);
-  const send = async (resend = false) => {
-    if (busy.current || (resend && cooldown)) return;
-    busy.current = true; setLoading(true); setError('');
-    try {
-      const number = challenge?.phone || phoneE164(phone);
-      const result = await requestResidentSms(number, resend);
-      setChallenge({ phone: number, verificationId: result.verificationId });
-      setCode(result.autoCode || ''); setCooldown(60);
-    } catch (err) { setError(err instanceof Error ? err.message : 'Unable to send SMS.'); }
-    finally { busy.current = false; setLoading(false); }
+    let active = true;
+    void loginSession.readPreference().then(({ enabled, login }) => {
+      if (!active) return;
+      setRemember(enabled);
+      if (login?.role === 'resident' && !login.identifier.includes('@')) setPhone(login.identifier);
+    }).catch(() => undefined).finally(() => { if (active) setReady(true); });
+    return () => { active = false; };
+  }, []);
+
+  const toggleRemember = () => {
+    if (!ready || busy.current) return;
+    const enabled = !remember;
+    setRemember(enabled);
+    void loginSession.setPreference(enabled).catch(() => setError('Unable to save your Remember Me preference on this device.'));
   };
-  const confirm = async () => {
-    if (busy.current || !challenge) return;
-    busy.current = true; setLoading(true); setError('');
+
+  const login = async () => {
+    if (busy.current || !ready) return;
+    busy.current = true;
+    setLoading(true);
+    setError('');
     try {
-      const remember = await AsyncStorage.getItem('ligtas:remember-me:v1').catch(() => null);
-      await confirmSms({ ...challenge, code, remember: remember === 'true' });
-      router.replace('/(tabs)/home');
+      const canContinue = await signInResident(phone, password, remember);
+      setPassword('');
+      router.replace(canContinue ? '/(tabs)/home' : '/verify-email');
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'Unable to sign in.');
+    } finally {
+      busy.current = false;
+      setLoading(false);
     }
-    catch (err) { setError(err instanceof Error ? err.message : 'Unable to sign in.'); }
-    finally { busy.current = false; setLoading(false); }
   };
+
   return <ScreenContainer scrollable contentContainerStyle={styles.container}><View style={styles.card}>
-      <View style={{ alignItems: 'center', marginBottom: 12 }}><BrandLogo width={96} transparentBlue /></View>
-    <Text style={styles.title}>Sign in with SMS</Text>
-    <Text>Use the mobile number you registered with. Google processes this number for verification and abuse prevention. SMS charges may apply.</Text>
-    <InputField style={{ fontSize: 14, lineHeight: 21 }} label="Mobile number" placeholder="0912 345 6789" value={phone} onChangeText={setPhone} keyboardType="phone-pad" editable={!challenge && !loading} />
-    {challenge ? <><Text>SMS sent. Enter the 6-digit code from your latest message.</Text><InputField style={{ fontSize: 14, lineHeight: 21 }} label="SMS verification code" value={code} onChangeText={setCode} keyboardType="number-pad" autoComplete="sms-otp" textContentType="oneTimeCode" maxLength={6} editable={!loading} /></> : null}
+    <View style={{ alignItems: 'center', marginBottom: 12 }}><BrandLogo width={96} transparentBlue /></View>
+    <Text style={styles.title}>Sign in with Mobile Number</Text>
+    <InputField style={styles.field} label="Mobile Number" placeholder="0912 345 6789" value={phone} onChangeText={setPhone} keyboardType="phone-pad" editable={ready && !loading} />
+    <PasswordInput style={styles.field} label="Password" value={password} onChangeText={setPassword} editable={!loading} />
+    <Checkbox label="Remember me" checked={remember} onToggle={toggleRemember} />
     {error ? <Text accessibilityRole="alert" style={{ color: colors.danger }}>{error}</Text> : null}
-    <PrimaryButton title={loading ? 'Please wait...' : challenge ? 'Verify and sign in' : 'Send SMS code'} onPress={challenge ? confirm : () => void send()} disabled={loading} fullWidth />
-    {challenge ? <><TextButton title={cooldown ? 'Resend SMS (' + cooldown + 's)' : 'Resend SMS'} onPress={() => void send(true)} disabled={loading || cooldown > 0} /><TextButton title="Change phone number" onPress={() => { setChallenge(null); setCode(''); setError(''); }} disabled={loading} /></> : null}
+    <PrimaryButton title={loading ? 'Logging in...' : 'Login'} onPress={() => void login()} disabled={!ready || loading} fullWidth />
+    <TextButton title="Recover an existing account" onPress={() => router.push('/recover-mobile' as Href)} disabled={loading} />
     <TextButton title="Create Account" onPress={() => router.replace('/register')} disabled={loading} />
     <TextButton title="Back to login" onPress={() => router.replace('/')} disabled={loading} />
   </View></ScreenContainer>;
 }
-const styles = StyleSheet.create({ container: { flexGrow: 1, justifyContent: 'center', padding: spacing.lg }, card: { gap: spacing.md, padding: spacing.xl, borderRadius: 24, backgroundColor: colors.surface.default, maxWidth: 500, width: '100%', alignSelf: 'center' }, title: { ...typography.styles.heading, fontSize: 26, lineHeight: 34, color: colors.text.primary } });
+
+const styles = StyleSheet.create({
+  container: { flexGrow: 1, justifyContent: 'center', padding: spacing.lg },
+  card: { gap: spacing.md, padding: spacing.xl, borderRadius: 24, backgroundColor: colors.surface.default, maxWidth: 500, width: '100%', alignSelf: 'center' },
+  title: { ...typography.styles.heading, fontSize: 26, lineHeight: 34, color: colors.text.primary },
+  field: { fontSize: 14, lineHeight: 21 },
+});

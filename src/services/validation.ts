@@ -1,9 +1,7 @@
 export function normalizePhone(value: string) {
-  let digits = value.replace(/\D/g, '');
-  if (digits.startsWith('63') && digits.length === 12) digits = digits.slice(2);
-  if (digits.startsWith('0') && digits.length === 11) digits = digits.slice(1);
-  if (!/^9\d{9}$/.test(digits)) throw new Error('Enter a valid Philippine mobile number.');
-  return digits;
+  const match = /^(?:\+?63|0)?(9\d{9})$/.exec(value.trim().replace(/[\s()-]/g, ''));
+  if (!match || value.length > 32) throw new Error('Enter a valid Philippine mobile number.');
+  return match[1];
 }
 
 export function normalizeUserRole(value: unknown): 'RESIDENT' | 'BARANGAY_OFFICIAL' | 'LGU_ADMIN' {

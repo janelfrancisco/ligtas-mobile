@@ -1,54 +1,59 @@
-import { PhoneAuthProvider, signInWithCredential, signOut } from 'firebase/auth';
-import { doc, getDoc, runTransaction, serverTimestamp } from 'firebase/firestore';
-import { auth, db, rememberSession } from './firebase';
-import { userFromFirebaseUser } from './api';
+import { getApps, initializeApp } from 'firebase/app';
+import { deleteUser, getAdditionalUserInfo, getAuth, initializeAuth, inMemoryPersistence, PhoneAuthProvider, signInWithCredential, signOut } from 'firebase/auth';
+import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
+import { firebaseApp } from './firebase';
 import { requestNativePhoneCode } from './phoneVerifier';
-import { finishPhoneResident, phoneE164, phoneAuthError, validatePhoneResident, validateSmsCode, type PhoneResidentInput } from './phoneRegistration';
+import { phoneE164, phoneAuthError, validateSmsCode } from './phoneRegistration';
+import { normalizePhone, validatePassword } from './validation';
 import { readWithTimeout } from './readTimeout';
 
-let verifiedChallenge: { id: string; uid: string } | null = null;
-
 export async function requestResidentSms(phone: string, resend = false) {
-  try {
-    const result = await requestNativePhoneCode(phoneE164(phone), resend);
-    verifiedChallenge = null;
-    return result;
-  }
+  try { return await requestNativePhoneCode(phoneE164(phone), resend); }
   catch (error) { throw new Error(phoneAuthError(error)); }
 }
 
-export async function confirmResidentSms(input: { phone: string; verificationId: string; code: string; registration?: PhoneResidentInput; remember?: boolean }) {
+export async function addPasswordToSmsAccount(input: { phone: string; verificationId: string; code: string; password: string }) {
+  validatePassword(input.password);
+  const phone = phoneE164(input.phone);
+  const credential = PhoneAuthProvider.credential(input.verificationId, validateSmsCode(input.code));
+  // Keep recovery credentials separate from the main app's authenticated session.
+  const app = getApps().find(item => item.name === 'resident-recovery');
+  const recoveryApp = app ?? initializeApp(firebaseApp.options, 'resident-recovery');
+  const recoveryAuth = app ? getAuth(app) : initializeAuth(recoveryApp, { persistence: inMemoryPersistence });
   try {
-    const phone = phoneE164(input.phone);
-    if (input.registration) validatePhoneResident(input.registration);
-    const code = validateSmsCode(input.code);
-    if (!input.verificationId) throw new Error('Request an SMS code first.');
-    await rememberSession(input.remember ?? true);
-    const account = auth.currentUser?.phoneNumber === phone && verifiedChallenge?.uid === auth.currentUser.uid && verifiedChallenge.id === input.verificationId ? auth.currentUser
-      : (await signInWithCredential(auth, PhoneAuthProvider.credential(input.verificationId, code))).user;
-    verifiedChallenge = { id: input.verificationId, uid: account.uid };
-    const userRef = doc(db, 'users', account.uid);
-    return await finishPhoneResident(account, phone, input.registration, {
-      load: async () => {
-        const snapshot = await readWithTimeout(getDoc(userRef));
-        return snapshot.exists() ? { role: String(snapshot.data().role) } : null;
-      },
-      create: async (registration) => {
-        await runTransaction(db, async transaction => {
-          const existing = await transaction.get(userRef);
-          if (existing.exists()) {
-            if (!['RESIDENT', 'resident'].includes(String(existing.data().role))) throw new Error('Choose Official to use this account.');
-            return;
-          }
-          transaction.set(userRef, { name: registration.name, displayName: registration.name, phone: registration.phone,
-            email: '', role: 'RESIDENT', barangayId: registration.barangayId, householdId: null,
-            createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
-        });
-      },
-      response: () => userFromFirebaseUser(account),
+    const result = await signInWithCredential(recoveryAuth, credential);
+    const { user } = result;
+    if (getAdditionalUserInfo(result)?.isNewUser) {
+      await deleteUser(user);
+      throw new Error('No existing resident account could be recovered for this number.');
+    }
+    const profile = await readWithTimeout(getDocFromServer(doc(getFirestore(recoveryApp), 'users', user.uid)));
+    if (user.phoneNumber !== phone || !profile.exists() || String(profile.data().role).trim().toLowerCase() !== 'resident') {
+      throw new Error('No existing resident account could be recovered for this number.');
+    }
+    if (user.email || user.providerData.some(provider => provider.providerId === 'password')) {
+      throw new Error('This account already has a password. Sign in or use Forgot Password.');
+    }
+    // Linking via signUp with the verified ID token also works when Firebase
+    // Email Enumeration Protection is enabled.
+    const apiKey = recoveryApp.options.apiKey;
+    const idToken = await user.getIdToken();
+    const response = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${encodeURIComponent(apiKey ?? '')}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ idToken, email: `${normalizePhone(phone)}@ligtas.local`, password: input.password, returnSecureToken: true }),
     });
+    const linked = await response.json() as { localId?: string; error?: { message?: string } };
+    if (linked.error?.message === 'EMAIL_EXISTS') {
+      throw new Error('More than one account uses this number. Contact LigTAS support.');
+    }
+    if (!response.ok || linked.localId !== user.uid) throw new Error('Unable to set a password for this account. Please try again.');
   } catch (error) {
-    if (error instanceof Error && error.message === 'Choose Official to use this account.') await signOut(auth);
+    if ((error as { code?: string }).code === 'auth/email-already-in-use') {
+      throw new Error('More than one account uses this number. Contact LigTAS support.');
+    }
     throw new Error(phoneAuthError(error));
+  } finally {
+    await signOut(recoveryAuth).catch(() => undefined);
   }
 }
