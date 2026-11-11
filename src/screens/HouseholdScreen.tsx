@@ -173,14 +173,15 @@ function HouseholdScanner({ onClose, onScan }: { onClose: () => void; onScan: (r
             onMountError={() => { setCameraReady(false); setError('Unable to open the camera.'); }} /> : null}
         </View>
         {error ? <Text style={styles.error} accessibilityLiveRegion="polite">{error}</Text> : null}
-        <SecondaryButton title="Choose QR Image" disabled={picking} onPress={chooseImage} />
-        <SecondaryButton title="Cancel" onPress={close} />
+        <PrimaryButton title="Choose QR Image" disabled={picking} onPress={chooseImage} />
+        <PrimaryButton title="Cancel" onPress={close} style={scannerStyles.cancel} />
       </SafeAreaView>
     </Modal>
   );
 }
 
 const scannerStyles = StyleSheet.create({
+  cancel: { backgroundColor: colors.danger, borderColor: colors.danger },
   screen: { flex: 1, backgroundColor: '#F8FAFC', padding: spacing.lg, gap: spacing.sm },
   preview: { flex: 1, overflow: 'hidden', borderRadius: radius.md, backgroundColor: '#17263A' },
 });

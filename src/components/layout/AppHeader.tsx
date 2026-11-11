@@ -1,5 +1,4 @@
 import { EmergencyModeToggle } from '@/components/common/EmergencyModeToggle';
-import { StatusInfoButton } from '@/components/common/StatusInfoButton';
 import { Image } from 'expo-image';
 import { BrandLogo } from '@/components/common/BrandLogo';
 import { Ionicons } from '@expo/vector-icons';
@@ -40,19 +39,12 @@ export function AppHeader({
     active: officialEmergencyActive,
     viewActive,
     setViewMode,
-    loading: emergencyModeLoading,
-    freshness: emergencyFreshness,
   } = useEmergencyMode();
   const pathname = usePathname();
   const [drawerVisible, setDrawerVisible] = useState(false);
-  const preview = viewActive && officialEmergencyActive !== true;
-  const modeStatus = emergencyModeLoading ? 'Checking official Emergency Mode status…'
-    : emergencyFreshness === 'cached' ? 'Showing saved Emergency Mode status. Reconnect to verify the current mode.'
-    : emergencyFreshness !== 'verified' ? 'Official Emergency Mode status is not verified.'
-    : officialEmergencyActive ? 'Official Emergency Mode is active.'
-    : 'Official Emergency Mode is currently off.';
   const chooseMode = (active: boolean) => {
-    if (officialEmergencyActive !== true) setViewMode(active);
+    if (officialEmergencyActive === true) return;
+    setViewMode(active);
     const nextRoute = active ? '/emergency/evacuation' as Href : '/(tabs)/home';
     if ((active && !pathname.startsWith('/emergency/')) || (!active && pathname.startsWith('/emergency/'))) {
       router.replace(nextRoute);
@@ -77,10 +69,6 @@ export function AppHeader({
       <View style={{ flex: 1, minWidth: 0 }}>{title === 'LigTAS' ? <BrandLogo width={44} onDark /> : <Text numberOfLines={1} style={[styles.brand, showModeToggle && styles.brandCompact]}>{title}</Text>}</View>
 
       {showModeToggle ? <EmergencyModeToggle active={viewActive} officialActive={officialEmergencyActive === true} onSelect={chooseMode} /> : null}
-      {showModeToggle && (viewActive || emergencyFreshness !== 'verified') ? <StatusInfoButton
-        label={preview ? 'Emergency View preview' : 'Emergency Mode status'} message={modeStatus}
-        icon={emergencyFreshness !== 'verified' ? 'cloud-offline-outline' : preview ? 'eye-outline' : 'warning-outline'}
-        color={colors.text.inverse} style={styles.modeInfo} /> : null}
       {showNotifications ? <Pressable accessibilityRole="button" accessibilityLabel={`Notifications, ${unreadCount} unread`} style={[styles.notifyButton, showModeToggle && { width: 36, marginLeft: 4 }]} onPress={onNotificationPress ?? (() => router.push('/notifications' as Href))}><Ionicons name="notifications-outline" size={22} color={colors.text.inverse} /><NotificationBadge visible={unreadCount > 0} /></Pressable> : null}
       </View>
 
@@ -162,7 +150,6 @@ function NavigationDrawer({
 
 const styles = StyleSheet.create({
   topRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  modeInfo: { width: 36 },
   header: {
     backgroundColor: colors.primary,
     paddingHorizontal: 8,

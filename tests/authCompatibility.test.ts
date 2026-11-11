@@ -96,6 +96,15 @@ test('a profile fetch error keeps the verified Firebase session for retry', asyn
   assert.equal(harness.signOuts, 0);
 });
 
+test('the shared login service resolves email and mobile passwords to the same Firebase UID', async () => {
+  const email = fixture();
+  const phone = fixture();
+  const emailResult = await email.service.loginResident('legacy@example.test', 'test-password', true);
+  const phoneResult = await phone.service.loginResident('+63 912 345 6789', 'test-password', true);
+  assert.equal(emailResult.user.id, phoneResult.user.id);
+  assert.deepEqual(phone.emailAttempts, []);
+});
+
 test('legacy phone aliases are used during an API outage and never on a 401', async () => {
   const outage = fixture();
   outage.respond(503);
@@ -103,7 +112,7 @@ test('legacy phone aliases are used during an API outage and never on a 401', as
   assert.deepEqual(outage.emailAttempts, ['9123456789@ligtas.local']);
   const denial = fixture();
   denial.respond(401);
-  await assert.rejects(denial.service.loginResident('09123456789', 'test-password', true), /Phone sign-in failed/);
+  await assert.rejects(denial.service.loginResident('09123456789', 'test-password', true), /Invalid mobile number or password. Try your registered email or contact LigTAS support/);
   assert.equal(denial.emailAttempts.length, 0);
   const wrongAccount = fixture();
   wrongAccount.respond(503);

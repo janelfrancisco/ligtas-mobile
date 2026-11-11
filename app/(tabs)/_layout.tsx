@@ -1,13 +1,20 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Tabs } from 'expo-router';
+import { Redirect, Tabs, useSegments } from 'expo-router';
 import { StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AnimatedTabBarButton } from '@/components/navigation/AnimatedTabBarButton';
+import { useEmergencyMode } from '@/contexts/EmergencyModeContext';
 import { colors, fontFamily, spacing } from '@/theme';
+
+const sharedScreens = new Set(['household', 'profile', 'notifications', 'settings', 'about']);
 
 export default function TabsLayout() {
   const insets = useSafeAreaInsets();
+  const [group, screen] = useSegments();
+  const { loading, viewActive } = useEmergencyMode();
+  if (loading) return null;
+  if (group === '(tabs)' && viewActive && !sharedScreens.has(screen ?? '')) return <Redirect href="/emergency/evacuation" />;
 
   return (
     <Tabs
@@ -15,7 +22,7 @@ export default function TabsLayout() {
         headerShown: false,
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.text.secondary,
-        tabBarStyle: {
+        tabBarStyle: viewActive ? { display: 'none' } : {
           ...styles.tabBar,
           height: styles.tabBar.height + Math.max(insets.bottom, 0),
           paddingBottom: Math.max(insets.bottom, 0),

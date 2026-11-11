@@ -1,9 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { doc, getDocFromServer, onSnapshot, type Unsubscribe } from 'firebase/firestore';
-import { AppState, type AppStateStatus } from 'react-native';
-import { createContext, useCallback, useContext, useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
+import { doc, getDocFromServer, onSnapshot } from 'firebase/firestore';
+import { AppState } from 'react-native';
+import { createContext, useContext, useEffect, useReducer, type ReactNode } from 'react';
 
 import { useAuth } from '@/contexts/AuthContext';
+import { isForegroundTransition } from '@/services/accountActivity';
 import { db } from '@/services/firebase';
 import {
   emergencyViewActive,
@@ -11,9 +12,7 @@ import {
   normalizeEmergencyMode,
   reduceEmergencyViewState,
   shouldApplyEmergencyMode,
-  shouldRefreshEmergencyModeOnForeground,
   type EmergencyModeState,
-  type EmergencyViewMode,
 } from '@/services/emergencyModeState';
 
 type EmergencyModeValue = {
@@ -21,158 +20,101 @@ type EmergencyModeValue = {
   viewActive: boolean;
   setViewMode: (active: boolean) => void;
   loading: boolean;
-  freshness: 'unknown' | 'cached' | 'verified';
-  selectedMode: EmergencyViewMode;
-  selectMode: (mode: EmergencyViewMode) => boolean;
 };
 
-const EmergencyModeContext = createContext<EmergencyModeValue | undefined>(undefined);
+const Context = createContext<EmergencyModeValue | undefined>(undefined);
 const CACHE_KEY = 'ligtas:system-settings:emergency-mode:v1';
-const VIEW_MODE_KEY = 'ligtas:emergency-view:v1:';
-const FOREGROUND_REFRESH_INTERVAL_MS = 60_000;
-type EmergencyModeSyncState = { uid: string | null; mode: EmergencyModeState | null; loading: boolean; freshness: 'unknown' | 'cached' | 'verified' };
+const STARTUP_WAIT_MS = 4000;
 
 export function EmergencyModeProvider({ children }: { children: ReactNode }) {
   const { user, initializing } = useAuth();
-  const [syncState, setSyncState] = useState<EmergencyModeSyncState>({ uid: null, mode: null, loading: true, freshness: 'unknown' });
-  const [viewState, dispatchView] = useReducer(reduceEmergencyViewState, INITIAL_EMERGENCY_VIEW_STATE);
-  const viewPreferenceGeneration = useRef(0);
-  const modeRef = useRef<EmergencyModeState | null>(null);
-  const freshnessRef = useRef<'unknown' | 'cached' | 'verified'>('unknown');
-  const lastModeCheckAt = useRef(0);
-  const appState = useRef<AppStateStatus>(AppState.currentState);
+  const uid = user?.role === 'RESIDENT' ? user.id : null;
+  const [state, dispatch] = useReducer(reduceEmergencyViewState, INITIAL_EMERGENCY_VIEW_STATE);
 
   useEffect(() => {
-    if (initializing) return undefined;
-    const uid = user?.id ?? null;
-    const generation = ++viewPreferenceGeneration.current;
+    if (initializing || !uid) return;
+    const setting = doc(db, 'systemSettings', 'emergencyMode');
     let active = true;
-    dispatchView({ type: 'reset', uid });
-    if (!uid) return () => { active = false; };
-
-    void AsyncStorage.getItem(`${VIEW_MODE_KEY}${uid}`).then((saved) => {
-      if (!active || generation !== viewPreferenceGeneration.current) return;
-      if (saved === 'regular' || saved === 'emergency') dispatchView({ type: 'select', mode: saved, uid });
-    }).catch(() => undefined);
-
-    return () => { active = false; };
-  }, [initializing, user?.id]);
-
-  useEffect(() => {
-    if (initializing) return undefined;
-    const uid = user?.id;
-    let active = true;
-    let stopListening: Unsubscribe;
+    let mode: EmergencyModeState | null = null;
+    let ready = false;
+    let verified = false;
+    let serverUpdates = 0;
     let listenerFailed = false;
-    lastModeCheckAt.current = 0;
-    modeRef.current = null;
-    freshnessRef.current = 'unknown';
-    if (!uid) {
-      return () => { active = false; };
-    }
+    let previousAppState = AppState.currentState;
 
-    const markLoaded = () => {
-      if (!active) return;
-      setSyncState(current => current.uid === uid
-        ? { ...current, loading: false }
-        : { uid, mode: modeRef.current, loading: false, freshness: freshnessRef.current });
+    const publish = () => {
+      if (active) dispatch({ type: 'sync', uid, mode, ready });
     };
-
-    const apply = (next: EmergencyModeState, source: 'persistent-cache' | 'firestore-cache' | 'server') => {
-      if (!active) return;
-      if (source === 'persistent-cache' && freshnessRef.current === 'verified') return;
-      const fromCache = source !== 'server';
-      if (!shouldApplyEmergencyMode(next, modeRef.current, fromCache)) {
-        if (source === 'firestore-cache') {
-          freshnessRef.current = 'cached';
-          setSyncState(current => current.uid === uid ? { ...current, freshness: 'cached', loading: false } : current);
-        }
-        return;
+    const settle = () => {
+      ready = true;
+      publish();
+    };
+    const startupTimer = setTimeout(settle, STARTUP_WAIT_MS);
+    const apply = (next: EmergencyModeState, fromCache: boolean) => {
+      if (!active || (fromCache && verified) || !shouldApplyEmergencyMode(next, mode, fromCache)) return;
+      mode = next;
+      if (fromCache) {
+        publish();
+      } else {
+        verified = true;
+        serverUpdates += 1;
+        clearTimeout(startupTimer);
+        settle();
+        void AsyncStorage.setItem(CACHE_KEY, JSON.stringify(next)).catch(() => undefined);
       }
-      modeRef.current = next;
-      freshnessRef.current = fromCache ? 'cached' : 'verified';
-      dispatchView({ type: 'official-status', active: next.active });
-      setSyncState({ uid, mode: next, loading: false, freshness: freshnessRef.current });
-      void AsyncStorage.setItem(CACHE_KEY, JSON.stringify(next)).catch(() => undefined);
     };
-    const settingRef = doc(db, 'systemSettings', 'emergencyMode');
 
-    void AsyncStorage.getItem(CACHE_KEY).then((cached) => {
-      if (!active || !cached) return;
-      try { apply(normalizeEmergencyMode(JSON.parse(cached)), 'persistent-cache'); } catch { /* Ignore a corrupt local cache. */ }
+    const restoreCache = AsyncStorage.getItem(CACHE_KEY).then((cached) => {
+      if (cached) apply(normalizeEmergencyMode(JSON.parse(cached)), true);
     }).catch(() => undefined);
 
     const listen = () => {
       listenerFailed = false;
-      stopListening = onSnapshot(settingRef, { includeMetadataChanges: true }, snapshot => {
+      return onSnapshot(setting, { includeMetadataChanges: true }, (snapshot) => {
         if (snapshot.metadata.hasPendingWrites) return;
         const fromCache = snapshot.metadata.fromCache;
-        if (fromCache && !snapshot.exists()) {
-          markLoaded();
-          return;
-        }
-        const next = normalizeEmergencyMode(snapshot.data());
-        apply(next, fromCache ? 'firestore-cache' : 'server');
-        if (!fromCache) lastModeCheckAt.current = Date.now();
-        markLoaded();
+        if (fromCache && !snapshot.exists()) return;
+        apply(normalizeEmergencyMode(snapshot.data()), fromCache);
       }, () => {
-        if (!active) return;
         listenerFailed = true;
-        freshnessRef.current = modeRef.current ? 'cached' : 'unknown';
-        setSyncState({ uid, mode: modeRef.current, loading: false, freshness: freshnessRef.current });
+        void restoreCache.then(settle);
       });
     };
-    listen();
-
-    appState.current = AppState.currentState;
-    const stateSubscription = AppState.addEventListener('change', (nextState) => {
-      const previousState = appState.current;
-      appState.current = nextState;
-      if (listenerFailed && previousState !== 'active' && nextState === 'active') {
+    let stopListening = listen();
+    const subscription = AppState.addEventListener('change', (next) => {
+      const resumed = isForegroundTransition(previousAppState, next);
+      previousAppState = next;
+      if (!resumed) return;
+      if (listenerFailed) {
         stopListening();
-        listen();
-        return;
+        stopListening = listen();
       }
-      const now = Date.now();
-      if (!shouldRefreshEmergencyModeOnForeground(previousState, nextState, lastModeCheckAt.current, now, FOREGROUND_REFRESH_INTERVAL_MS)) return;
-      // Throttle failed offline attempts too; the listener will reconcile when connectivity returns.
-      lastModeCheckAt.current = now;
-      void getDocFromServer(settingRef).then((snapshot) => {
-        if (!active) return;
-        const next = normalizeEmergencyMode(snapshot.exists() ? snapshot.data() : { active: false, revision: 0 });
-        apply(next, 'server');
-        lastModeCheckAt.current = Date.now();
-        markLoaded();
+      const latestUpdate = serverUpdates;
+      void getDocFromServer(setting).then((snapshot) => {
+        if (serverUpdates === latestUpdate) apply(normalizeEmergencyMode(snapshot.data()), false);
       }).catch(() => undefined);
     });
 
     return () => {
       active = false;
+      clearTimeout(startupTimer);
       stopListening();
-      stateSubscription.remove();
+      subscription.remove();
+      dispatch({ type: 'reset', uid });
     };
-  }, [initializing, user?.id]);
+  }, [initializing, uid]);
 
-  const currentSync = user?.id === syncState.uid ? syncState : null;
-  const loading = initializing || (Boolean(user?.id) && (!currentSync || currentSync.loading));
-  const officialActive = currentSync?.mode?.active ?? null;
-  const selectedMode = user?.id && viewState.uid === user.id ? viewState.selectedMode : 'regular';
-  const personalChoice = user?.id && viewState.uid === user.id ? selectedMode === 'emergency' : null;
-  const viewActive = emergencyViewActive(officialActive, personalChoice);
-  const selectMode = useCallback((mode: EmergencyViewMode) => {
-    const uid = user?.id;
-    if (!uid) return false;
-    viewPreferenceGeneration.current += 1;
-    dispatchView({ type: 'select', mode, uid });
-    void AsyncStorage.setItem(`${VIEW_MODE_KEY}${uid}`, mode).catch(() => undefined);
-    return true;
-  }, [user?.id]);
-  const setViewMode = useCallback((active: boolean) => {
-    void selectMode(active ? 'emergency' : 'regular');
-  }, [selectMode]);
-  return <EmergencyModeContext.Provider value={{
-    active: officialActive, viewActive, setViewMode, loading,
-    freshness: currentSync?.freshness ?? 'unknown', selectedMode, selectMode,
-  }}>{children}</EmergencyModeContext.Provider>;
+  const current = uid && uid === state.uid ? state : INITIAL_EMERGENCY_VIEW_STATE;
+  return <Context.Provider value={{
+    active: current.mode?.active ?? null,
+    viewActive: emergencyViewActive(current),
+    loading: initializing || (Boolean(uid) && !current.ready),
+    setViewMode: (active) => { if (uid) dispatch({ type: 'select', uid, active }); },
+  }}>{children}</Context.Provider>;
 }
-export function useEmergencyMode() { const context = useContext(EmergencyModeContext); if (!context) throw new Error('useEmergencyMode must be used within EmergencyModeProvider'); return context; }
+
+export function useEmergencyMode() {
+  const context = useContext(Context);
+  if (!context) throw new Error('useEmergencyMode must be used within EmergencyModeProvider');
+  return context;
+}

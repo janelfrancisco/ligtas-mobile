@@ -4,7 +4,6 @@ import { ActivityIndicator, Keyboard, Pressable, ScrollView, StyleSheet, View } 
 import * as Location from 'expo-location';
 import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { LocalizedTextInput as TextInput } from '@/components/common/LocalizedTextInput';
-import { StatusInfoButton } from '@/components/common/StatusInfoButton';
 import { ReportLocationMap } from './ReportLocationMap';
 import { hasReportPoint, hasValidReportLocation, localLocationSuggestions, mergeLocationSuggestions, pinnedLocation, reverseReportLocation, searchReportLocations, type LocationSuggestion, type Point, type ReportLocation } from '@/services/reportLocations';
 import { colors, fontFamily, radius } from '@/theme';
@@ -76,7 +75,6 @@ export function ReportLocationPicker({ value, onChange }: { value: ReportLocatio
   <View style={styles.actions}>
    {(['A', 'B'] as const).map(pin => <Pressable key={pin} accessibilityRole="button" accessibilityState={{ selected: endpoint === pin }} disabled={pin === 'B' && !hasReportPoint(value)} onPress={() => { invalidate(); setLocating(false); setNotice(''); setEndpoint(pin); }} style={styles.smallButton}><Text style={styles.link}>{endpoint === pin ? '* ' : ''}{pin === 'A' ? 'A — Start' : 'B — End'}</Text></Pressable>)}
    {value.endPoint ? <Pressable accessibilityRole="button" style={styles.smallButton} onPress={() => { invalidate(); setEndpoint('A'); setNotice(''); onChange({ ...value, endPoint: undefined }); }}><Text style={styles.link}>Remove B</Text></Pressable> : null}
-   <StatusInfoButton label="Report map help" icon="information-circle-outline" message="Tap the map to place A. For a stretch of road, select B and tap its end. Drag either pin to adjust it. The line marks the reported stretch." />
   </View>
   <View style={styles.map}><ReportLocationMap value={value} endpoint={endpoint} onPoint={onPoint} onEndpoint={(point, pin) => { setEndpoint(pin); onPoint(point, pin); }} onError={setNotice} /></View>
   {!hasReportPoint(value) ? <Text style={styles.help}>Add point A to submit.</Text> : null}

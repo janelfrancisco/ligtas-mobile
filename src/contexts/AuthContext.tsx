@@ -1,11 +1,10 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
 
-import { loginOfficial, loginRecoveredResident, loginResident, logout, registerResident, refreshEmailVerification, requiresEmailVerification, setAuthToken, updateUserProfile, watchCurrentAuthUser, type User } from '@/services/api';
+import { loginOfficial, loginResident, logout, registerResident, refreshEmailVerification, requiresEmailVerification, setAuthToken, updateUserProfile, watchCurrentAuthUser, type User } from '@/services/api';
 import { auth } from '@/services/firebase';
 import { isForegroundTransition, recordAuthenticatedActivity, recordAuthenticatedLogin } from '@/services/accountActivity';
 
-import { addPasswordToSmsAccount } from '@/services/phoneAuth';
 import { loginSession } from '@/services/loginSession';
 import type { ResidentRegistrationInput, VerificationDelivery } from '@/services/residentRegistration';
 
@@ -21,7 +20,6 @@ type AuthContextValue = {
   signInResident: (phone: string, password: string, remember?: boolean) => Promise<boolean>;
   signInOfficial: (email: string, password: string, remember?: boolean) => Promise<void>;
   signUpResident: (input: ResidentRegistrationInput) => Promise<VerificationDelivery>;
-  completeMobileRecovery: (input: Parameters<typeof addPasswordToSmsAccount>[0]) => Promise<void>;
   refreshVerification: () => Promise<boolean>;
   updateProfile: (input: { name: string; phone?: string; barangayId?: string | null; address?: string }) => Promise<void>;
   signOut: () => Promise<void>;
@@ -138,18 +136,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setHasSessionLogin(true);
       applyAuth(result.user, result.token);
       return { verificationRequired: result.verificationRequired, verificationSent: result.verificationSent, verificationError: result.verificationError };
-    }),
-    completeMobileRecovery: input => runInteractive(async () => {
-      const preference = await loginSession.readPreference().catch(() => null);
-      const recovered = await addPasswordToSmsAccount(input);
-      try {
-        const result = await loginRecoveredResident(input.phone, input.password, recovered, preference?.enabled ?? false);
-        reportInteractiveLogin(result.user.id);
-        setHasSessionLogin(true);
-        applyAuth(result.user, result.token);
-      } catch {
-        throw new Error('Your password was set. Return to mobile number sign-in and use your new password.');
-      }
     }),
     refreshVerification: async () => {
       const result = await refreshEmailVerification();

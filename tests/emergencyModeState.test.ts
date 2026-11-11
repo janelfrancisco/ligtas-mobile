@@ -7,7 +7,6 @@ import {
   normalizeEmergencyMode,
   reduceEmergencyViewState,
   shouldApplyEmergencyMode,
-  shouldRefreshEmergencyModeOnForeground,
 } from '../src/services/emergencyModeState';
 
 test('normalizes Regular and Emergency values without inventing a change timestamp', () => {
@@ -46,53 +45,38 @@ test('a server-confirmed mode always reconciles offline cache and supports resta
   assert.equal(shouldApplyEmergencyMode(normalizeEmergencyMode({ active: false, revision: 1 }), restored, false), true);
 });
 
-test('foreground reconciliation is throttled and only runs when the app returns from background', () => {
-  const interval = 60_000;
-  assert.equal(shouldRefreshEmergencyModeOnForeground('background', 'active', 100_000, 160_000, interval), true);
-  assert.equal(shouldRefreshEmergencyModeOnForeground('inactive', 'active', 100_000, 159_999, interval), false);
-  assert.equal(shouldRefreshEmergencyModeOnForeground('active', 'active', 0, 500_000, interval), false);
-  assert.equal(shouldRefreshEmergencyModeOnForeground('background', 'background', 0, 500_000, interval), false);
+const uid = 'resident-one';
+const sync = (active: boolean, revision: number, ready = true, resident = uid) => ({
+  type: 'sync' as const, uid: resident, mode: normalizeEmergencyMode({ active, revision }), ready,
 });
 
-test('official activation opens Emergency View regardless of the saved preview choice', () => {
-  for (const choice of [true, false, null]) assert.equal(emergencyViewActive(true, choice), true);
-  for (const official of [false, null]) {
-    assert.equal(emergencyViewActive(official, true), true);
-    assert.equal(emergencyViewActive(official, false), false);
-  }
-  assert.equal(emergencyViewActive(false, null), false);
-  assert.equal(emergencyViewActive(null, null), false);
+test('official ON and OFF override a manual preview, even when a cycle happens in the background', () => {
+  const regular = reduceEmergencyViewState(INITIAL_EMERGENCY_VIEW_STATE, sync(false, 1));
+  const preview = reduceEmergencyViewState(regular, { type: 'select', uid, active: true });
+  assert.equal(emergencyViewActive(preview), true);
+  assert.equal(emergencyViewActive(reduceEmergencyViewState(preview, sync(false, 1))), true);
+  assert.equal(emergencyViewActive(reduceEmergencyViewState(preview, sync(false, 3))), false);
+
+  const official = reduceEmergencyViewState(preview, sync(true, 2));
+  assert.equal(official.preview, false);
+  assert.equal(emergencyViewActive(reduceEmergencyViewState(official, { type: 'select', uid, active: false })), true);
+  assert.equal(emergencyViewActive(reduceEmergencyViewState(official, sync(false, 3))), false);
 });
 
-test('residents can enter inactive or unverified Emergency preview and return to Regular', () => {
-  let view = reduceEmergencyViewState(INITIAL_EMERGENCY_VIEW_STATE, { type: 'official-status', active: false });
-  view = reduceEmergencyViewState(view, { type: 'select', mode: 'emergency' });
-  assert.equal(view.selectedMode, 'emergency');
-  assert.equal(emergencyViewActive(false, true), true);
-
-  view = reduceEmergencyViewState(view, { type: 'official-status', active: null });
-  assert.equal(view.selectedMode, 'emergency');
-  view = reduceEmergencyViewState(view, { type: 'select', mode: 'regular' });
-  assert.equal(view.selectedMode, 'regular');
-  assert.equal(emergencyViewActive(null, false), false);
+test('startup waits for the official read or a cache fallback, and never restores a manual selection', () => {
+  const starting = reduceEmergencyViewState(INITIAL_EMERGENCY_VIEW_STATE, sync(true, 1, false));
+  assert.equal(starting.ready, false);
+  const offline = reduceEmergencyViewState(starting, sync(true, 1));
+  assert.equal(offline.ready && emergencyViewActive(offline), true);
+  const online = reduceEmergencyViewState(starting, sync(false, 2));
+  assert.equal(online.ready && emergencyViewActive(online), false);
+  assert.equal(emergencyViewActive(reduceEmergencyViewState(INITIAL_EMERGENCY_VIEW_STATE, sync(false, 2))), false);
 });
 
-test('official status changes do not override a saved resident view selection', () => {
-  let view = reduceEmergencyViewState(INITIAL_EMERGENCY_VIEW_STATE, { type: 'select', mode: 'regular' });
-  view = reduceEmergencyViewState(view, { type: 'official-status', active: true });
-  assert.equal(view.selectedMode, 'regular');
-  view = reduceEmergencyViewState(view, { type: 'select', mode: 'emergency' });
-  view = reduceEmergencyViewState(view, { type: 'official-status', active: false });
-  assert.equal(view.selectedMode, 'emergency');
-  view = reduceEmergencyViewState(view, { type: 'select', mode: 'regular' });
-  assert.equal(view.selectedMode, 'regular');
-});
-
-test('resident interface choices reset and remain scoped to the authenticated account', () => {
-  let view = reduceEmergencyViewState(INITIAL_EMERGENCY_VIEW_STATE, { type: 'reset', uid: 'resident-one' });
-  view = reduceEmergencyViewState(view, { type: 'select', mode: 'emergency', uid: 'resident-one' });
-  view = reduceEmergencyViewState(view, { type: 'reset', uid: 'resident-two' });
-
-  assert.equal(view.uid, 'resident-two');
-  assert.equal(view.selectedMode, 'regular');
+test('switching accounts or signing out clears a manual preview', () => {
+  const regular = reduceEmergencyViewState(INITIAL_EMERGENCY_VIEW_STATE, sync(false, 1));
+  const preview = reduceEmergencyViewState(regular, { type: 'select', uid, active: true });
+  assert.equal(emergencyViewActive(reduceEmergencyViewState(preview, { type: 'select', uid, active: false })), false);
+  assert.equal(emergencyViewActive(reduceEmergencyViewState(preview, sync(false, 1, true, 'resident-two'))), false);
+  assert.deepEqual(reduceEmergencyViewState(preview, { type: 'reset', uid }), INITIAL_EMERGENCY_VIEW_STATE);
 });

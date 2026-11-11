@@ -244,6 +244,9 @@ export function loginResident(identifier: string, password: string, remember = f
       const { token } = await residentAuthRequest<{ token: string }>('login', { phone, password });
       await signInWithCustomToken(auth, token);
     } catch (error) {
+      if (error instanceof ResidentAuthRequestError && error.status === 401) {
+        throw new Error('Invalid mobile number or password. Try your registered email or contact LigTAS support.');
+      }
       // Keep the old Firebase alias available when Render is down, but only
       // when the device can confirm which UID this number previously opened.
       if (!(error instanceof ResidentAuthRequestError) || ![0, 404, 502, 503, 504].includes(error.status)) throw error;
@@ -256,16 +259,6 @@ export function loginResident(identifier: string, password: string, remember = f
           throw error;
         }
       } catch { throw error; }
-    }
-  });
-}
-
-export function loginRecoveredResident(phone: string, password: string, recovered: { uid: string; alias: string }, remember: boolean) {
-  return finishLogin(`0${normalizePhone(phone)}`, remember, 'resident', async () => {
-    const result = await signInWithEmailAndPassword(auth, recovered.alias, password);
-    if (result.user.uid !== recovered.uid) {
-      await firebaseSignOut(auth);
-      throw new Error('The recovered account could not be confirmed. Contact LigTAS support.');
     }
   });
 }

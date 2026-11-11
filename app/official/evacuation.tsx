@@ -16,7 +16,7 @@ import { SyncStatus } from '@/components/common/SyncStatus';
 import { colors, fontFamily, radius, spacing, typography } from '@/theme';
 
 export default function OfficialEvacuation() {
-  const { checkins, checkinsToday } = useEvacuationCheckins();
+  const { recent, checkinsToday } = useEvacuationCheckins();
   const { t } = useLanguage();
   const [centers, setCenters] = useState<EvacuationCenter[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
@@ -63,7 +63,7 @@ export default function OfficialEvacuation() {
 
         <Text style={styles.sectionTitle}>Recent Check-ins</Text>
         <View style={styles.list}>
-          {checkins.slice(0, 8).map((checkin) => (
+          {recent.slice(0, 8).map((checkin) => (
             <BaseCard key={checkin.id} style={styles.checkinCard}>
               <View style={styles.checkinIcon}><Ionicons name="checkmark-circle-outline" size={22} color="#15803D" /></View>
               <View style={styles.checkinCopy}>
@@ -77,7 +77,7 @@ export default function OfficialEvacuation() {
               </Pressable> : null}
             </BaseCard>
           ))}
-          {!checkins.length ? <Empty text="No evacuation check-ins recorded yet." /> : null}
+          {!recent.length ? <Empty text="No check-ins in the past 24 hours." /> : null}
         </View>
       </View>
     </ScreenContainer>
@@ -95,19 +95,27 @@ function Summary({ label, value, icon }: { label: string; value: number | string
 }
 
 function CenterCard({ center }: { center: EvacuationCenter }) {
+  const [expanded, setExpanded] = useState(false);
   const fill = centerOccupancyPercentage(center.capacity, center.occupied) / 100;
   return (
-    <Pressable accessibilityRole="button" style={({ pressed }) => [styles.centerCard, pressed && styles.pressed]}>
+    <Pressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded((current) => !current)}
+      style={({ pressed }) => [styles.centerCard, pressed && styles.pressed]}>
       <View style={styles.centerTop}>
         <View style={styles.centerIcon}><Ionicons name="home" size={21} color={colors.primary} /></View>
         <View style={styles.centerCopy}>
           <Text style={styles.centerName}>{center.name}</Text>
-          <Text style={styles.centerAddress}>{center.address}</Text>
         </View>
-      <Text style={[styles.status, center.status === 'FULL' && styles.full, center.status === 'NEARLY FULL' && styles.nearlyFull]}>{center.status}</Text>
+        <Text style={[styles.status, center.status === 'FULL' && styles.full, center.status === 'NEARLY FULL' && styles.nearlyFull]}>{center.status}</Text>
+        <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={16} color={colors.text.secondary} style={styles.chevron} />
       </View>
       <View style={styles.capacityBar}><View style={[styles.capacityFill, { width: `${fill * 100}%` }]} /></View>
-    <Text style={styles.capacityText}>{center.occupied}/{center.capacity} <Text>occupied</Text> · {center.availableSpace ?? availableCenterSpace(center.capacity, center.occupied, center.status === 'CLOSED')} <Text>available</Text></Text>
+      <Text style={styles.capacityText}>{center.occupied}/{center.capacity} <Text>occupied</Text> · {center.availableSpace ?? availableCenterSpace(center.capacity, center.occupied, center.status === 'CLOSED')} <Text>available</Text></Text>
+      {expanded ? <View style={styles.centerDetails}>
+        {center.address ? <Text style={styles.centerAddress} translate={false}>{center.address}</Text> : null}
+        {center.description ? <Text style={styles.centerAddress} translate={false}>{center.description}</Text> : null}
+        {center.facilities?.length ? <Text style={styles.centerAddress}><Text>Facilities</Text>{' · '}{center.facilities.join(', ')}</Text> : null}
+        {center.contactPerson || center.contactNumber ? <Text style={styles.centerAddress}><Text>Contact</Text>{' · '}{[center.contactPerson, center.contactNumber].filter(Boolean).join(' · ')}</Text> : null}
+      </View> : null}
     </Pressable>
   );
 }
@@ -134,7 +142,9 @@ const styles = StyleSheet.create({
   centerCopy: { flex: 1, minWidth: 0 },
   centerName: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 15, lineHeight: 21, color: colors.text.primary },
   centerAddress: { ...typography.styles.body, fontSize: 13, lineHeight: 18, color: colors.text.secondary, marginTop: 2 },
-  status: { ...typography.styles.caption, fontFamily: fontFamily.bold, fontSize: 10, color: '#15803D', backgroundColor: '#DCFCE7', borderRadius: radius.full, paddingHorizontal: 8, paddingVertical: 4 },
+  status: { ...typography.styles.caption, fontFamily: fontFamily.bold, fontSize: 10, color: '#15803D', backgroundColor: '#DCFCE7', borderRadius: radius.full, paddingHorizontal: 8, paddingVertical: 4, flexShrink: 1 },
+  chevron: { marginLeft: 6 },
+  centerDetails: { marginTop: 8 },
   full: { color: '#B91C1C', backgroundColor: '#FEE2E2' },
   nearlyFull: { color: '#B45309', backgroundColor: '#FFF4E5' },
   capacityBar: { height: 8, borderRadius: radius.full, backgroundColor: colors.neutral[100], marginTop: 13, overflow: 'hidden' },
