@@ -10,6 +10,7 @@ import { Checkbox } from '@/components/common/Checkbox';
 import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { ScreenContainer } from '@/components/layout/ScreenContainer';
 import { useAuth } from '@/contexts/AuthContext';
+import { auth } from '@/services/firebase';
 import { loginSession } from '@/services/loginSession';
 import { colors, spacing, typography } from '@/theme';
 
@@ -51,7 +52,8 @@ export default function PhoneLoginScreen() {
       setPassword('');
       router.replace(canContinue ? '/(tabs)/home' : '/verify-email');
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : 'Unable to sign in.');
+      if (auth.currentUser) router.replace('/');
+      else setError(failure instanceof Error ? failure.message : 'Unable to sign in.');
     } finally {
       busy.current = false;
       setLoading(false);
@@ -66,7 +68,7 @@ export default function PhoneLoginScreen() {
     <Checkbox label="Remember me" checked={remember} onToggle={toggleRemember} />
     {error ? <Text accessibilityRole="alert" style={{ color: colors.danger }}>{error}</Text> : null}
     <PrimaryButton title={loading ? 'Logging in...' : 'Login'} onPress={() => void login()} disabled={!ready || loading} fullWidth />
-    <TextButton title="Recover an existing account" onPress={() => router.push('/recover-mobile' as Href)} disabled={loading} />
+    <TextButton title="Recover an existing SMS account" onPress={() => router.push('/recover-mobile' as Href)} disabled={loading} />
     <TextButton title="Create Account" onPress={() => router.replace('/register')} disabled={loading} />
     <TextButton title="Back to login" onPress={() => router.replace('/')} disabled={loading} />
   </View></ScreenContainer>;

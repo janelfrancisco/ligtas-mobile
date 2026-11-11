@@ -8,12 +8,15 @@ import { TextButton } from '@/components/buttons/TextButton';
 import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { ScreenContainer } from '@/components/layout/ScreenContainer';
 import { PasswordInput } from '@/components/inputs/PasswordInput';
-import { addPasswordToSmsAccount, requestResidentSms } from '@/services/phoneAuth';
+import { requestResidentSms } from '@/services/phoneAuth';
+import { useAuth } from '@/contexts/AuthContext';
+import { auth } from '@/services/firebase';
 import { phoneE164 } from '@/services/phoneRegistration';
 import { colors, spacing, typography } from '@/theme';
 
 export default function RecoverMobileScreen() {
   const router = useRouter();
+  const { completeMobileRecovery } = useAuth();
   const [phone, setPhone] = useState('');
   const [challenge, setChallenge] = useState<{ phone: string; verificationId: string } | null>(null);
   const [code, setCode] = useState('');
@@ -44,12 +47,15 @@ export default function RecoverMobileScreen() {
     if (password !== confirmPassword) { setError('Passwords do not match.'); return; }
     busy.current = true; setLoading(true); setError('');
     try {
-      await addPasswordToSmsAccount({ ...challenge, code, password });
+      await completeMobileRecovery({ ...challenge, code, password });
       setPassword('');
       setConfirmPassword('');
-      router.replace('/phone-login');
+      router.replace('/(tabs)/home');
     }
-    catch (err) { setError(err instanceof Error ? err.message : 'Unable to set a password.'); }
+    catch (err) {
+      if (auth.currentUser) router.replace('/');
+      else setError(err instanceof Error ? err.message : 'Unable to set a password.');
+    }
     finally { busy.current = false; setLoading(false); }
   };
   return <ScreenContainer scrollable contentContainerStyle={styles.container}><View style={styles.card}>

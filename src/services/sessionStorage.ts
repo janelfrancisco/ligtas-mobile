@@ -60,8 +60,15 @@ export function createSessionStorage(storage: Store) {
         return user?.id === uid ? user : null;
       } catch { return null; }
     },
-    updateProfile: (user: User) => write(async () => {
-      if (await isRemembered(user.id)) await storage.setItem(profileKey(user.id), JSON.stringify(user));
+    updateProfile: (user: User, legacyLogin?: Omit<RememberedLogin, 'uid'>) => write(async () => {
+      if (await storage.getItem(preferenceKey) !== 'true') return;
+      const existing = await readLogin();
+      if (existing && existing.uid !== user.id) return;
+      if (!existing) {
+        if (!legacyLogin) return;
+        await storage.setItem(loginKey, JSON.stringify({ uid: user.id, ...legacyLogin }));
+      }
+      await storage.setItem(profileKey(user.id), JSON.stringify(user));
     }),
     clearProfile: (uid: string) => write(() => storage.removeItem(profileKey(uid))),
   };

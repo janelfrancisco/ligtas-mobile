@@ -35,3 +35,22 @@ test('Remember Me retains the last identifier and restores only the matching Fir
   assert.equal(await restarted.readProfile(second.uid), null);
   assert.equal(data.size, 1);
 });
+
+test('Build 13 remembered sessions seed only their own profile after upgrade', async () => {
+  const data = new Map<string, string>([['ligtas:remember-me:v1', 'true']]);
+  const storage = {
+    getItem: async (key: string) => data.get(key) ?? null,
+    setItem: async (key: string, value: string) => { data.set(key, value); },
+    removeItem: async (key: string) => { data.delete(key); },
+  };
+  const session = createSessionStorage(storage);
+  const older = resident('legacy-firebase-uid');
+  assert.equal(await session.readProfile(older.id), null);
+  await session.updateProfile(older, { identifier: '09123456789', role: 'resident' });
+  assert.deepEqual(await session.readProfile(older.id), older);
+  await session.updateProfile(resident('other'), { identifier: 'other@example.test', role: 'resident' });
+  assert.equal(await session.readProfile('other'), null);
+  assert.equal((await session.readPreference()).login?.uid, older.id);
+  await session.clearProfile(older.id);
+  assert.equal(await session.readProfile(older.id), null);
+});

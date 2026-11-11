@@ -18,7 +18,7 @@ import { auth, db, rememberSession } from '@/services/firebase';
 import { normalizePhone, validEmail, validatePassword, normalizeUserRole } from '@/services/validation';
 import { unregisterPushBeforeLogout } from '@/services/pushNotifications';
 import { validateResidentRegistration, type ResidentRegistrationInput, type VerificationDelivery } from '@/services/residentRegistration';
-import { residentAuthRequest } from '@/services/residentAuthRequest';
+import { ResidentAuthRequestError, residentAuthRequest } from '@/services/residentAuthRequest';
 import { loginSession } from '@/services/loginSession';
 import { readWithTimeout } from '@/services/readTimeout';
 import { ensureAccountId, isReadableAccountId } from '@/services/accountId';
@@ -31,6 +31,7 @@ export type User = {
   name: string;
   email: string;
   emailVerified?: boolean;
+  emailVerificationRequired?: boolean;
   photoURL?: string | null;
   phone?: string | null;
   role: UserRole;
@@ -77,17 +78,19 @@ async function userFromAuth(uid: string, email: string | null, photoURL?: string
   const userRef = doc(db, 'users', uid);
   const snapshot = await readWithTimeout(getDoc(userRef));
   if (!snapshot.exists()) throw new Error('Your account profile is missing. Please contact your administrator.');
-  const data = snapshot.exists() ? snapshot.data() : {};
+  const data = snapshot.data();
+  if (data.disabled === true) throw new Error('This account is disabled. Contact your administrator.');
 
   return {
     id: uid,
     accountId: isReadableAccountId(data.accountId) ? data.accountId : isReadableAccountId(data.displayId) ? data.displayId : null,
     name: String(data.name ?? data.displayName ?? email?.split('@')[0] ?? 'User'),
     email: visibleEmail(email),
+    emailVerificationRequired: data.emailVerificationRequired === true,
     photoURL: typeof data.photoURL === 'string' && data.photoURL
       ? data.photoURL
       : typeof data.photoUrl === 'string' && data.photoUrl ? data.photoUrl : photoURL ?? null,
-    phone: typeof data.phone === 'string' ? data.phone : null,
+    phone: profilePhone(data.phone, data.phoneNumber),
     role: roleFromData(data.role),
     barangayId: typeof data.barangayId === 'string' ? data.barangayId : null,
     householdId: typeof data.householdId === 'string' ? data.householdId : null,
@@ -99,9 +102,18 @@ function visibleEmail(email: string | null) {
   return email && validEmail(email) ? email : '';
 }
 
-export function requiresEmailVerification(user: User) {
-  return user.role === 'RESIDENT' && Boolean(user.email) && user.emailVerified !== true;
+function profilePhone(primary: unknown, fallback: unknown) {
+  for (const value of [primary, fallback]) {
+    if ((typeof value === 'string' && value.trim()) || typeof value === 'number') return String(value);
+  }
+  return null;
 }
+
+export function requiresEmailVerification(user: User) {
+  return user.role === 'RESIDENT' && user.emailVerificationRequired === true && Boolean(user.email) && user.emailVerified !== true;
+}
+
+const isOfficialRole = (role: UserRole) => role === 'BARANGAY_OFFICIAL' || role === 'LGU_ADMIN';
 
 export function watchCurrentAuthUser(
   onUser: (response: AuthResponse | null) => void,
@@ -115,7 +127,7 @@ export function watchCurrentAuthUser(
     stopProfile?.();
     clearTimeout(profileTimer);
     const current = ++generation;
-    if (lastUid && lastUid !== firebaseUser?.uid) onUser(null);
+    if (lastUid && firebaseUser && lastUid !== firebaseUser.uid) onUser(null);
     lastUid = firebaseUser?.uid;
     if (!firebaseUser) { onUser(null); return; }
     let resolved = false;
@@ -137,13 +149,15 @@ export function watchCurrentAuthUser(
     stopProfile = onSnapshot(doc(db, 'users', firebaseUser.uid), { includeMetadataChanges: true }, snapshot => {
       if (!isCurrent()) return;
       const revision = ++profileRevision;
-      if (!snapshot.exists()) {
+      if (!snapshot.exists() || snapshot.data()?.disabled === true) {
         if (!snapshot.metadata.fromCache) {
           resolved = true;
           clearTimeout(profileTimer);
           void loginSession.clearProfile(firebaseUser.uid).catch(() => undefined);
           onUser(null);
-          onError?.('Your account profile is missing. Please contact your administrator.');
+          onError?.(snapshot.exists()
+            ? 'This account is disabled. Contact your administrator.'
+            : 'Your account profile is missing. Please contact your administrator.');
         }
         return;
       }
@@ -155,13 +169,18 @@ export function watchCurrentAuthUser(
       const user: User = {
         id: firebaseUser.uid, name: String(data.name ?? data.displayName ?? ''), accountId,
         email: visibleEmail(firebaseUser.email), emailVerified: firebaseUser.emailVerified,
+        emailVerificationRequired: data.emailVerificationRequired === true,
         photoURL: typeof data.photoURL === 'string' && data.photoURL
           ? data.photoURL : typeof data.photoUrl === 'string' && data.photoUrl ? data.photoUrl : firebaseUser.photoURL ?? null,
-        phone: data.phone ?? null, role: roleFromData(data.role),
+        phone: profilePhone(data.phone, data.phoneNumber), role: roleFromData(data.role),
         barangayId: data.barangayId ?? null, householdId: data.householdId ?? null, address: data.address ?? null,
       };
       onUser({ user, token: null });
-      if (!snapshot.metadata.fromCache) void loginSession.updateProfile(user).catch(() => undefined);
+      if (!snapshot.metadata.fromCache) {
+        const identifier = user.email || (user.phone ?? '');
+        const legacyLogin = identifier ? { identifier, role: isOfficialRole(user.role) ? 'official' as const : 'resident' as const } : undefined;
+        void loginSession.updateProfile(user, legacyLogin).catch(() => undefined);
+      }
       void firebaseUser.getIdToken().then(token => {
         if (isCurrent() && revision === profileRevision) onUser({ user, token });
       }).catch(() => undefined);
@@ -195,18 +214,16 @@ async function finishLogin(
     await rememberSession(remember);
     await authenticate();
     const response = await authResponseForCurrentUser();
-    const official = response.user.role === 'BARANGAY_OFFICIAL' || response.user.role === 'LGU_ADMIN';
-    if (official !== (role === 'official')) {
-      throw new Error(official ? 'Choose Official to use this account.' : 'This account is not authorized for the Official side.');
+    if (isOfficialRole(response.user.role) !== (role === 'official')) {
+      await firebaseSignOut(auth);
+      throw new Error(isOfficialRole(response.user.role) ? 'Choose Official to use this account.' : 'This account is not authorized for the Official side.');
     }
-    if (remember) {
-      await loginSession.remember({ uid: response.user.id, identifier, role }, response.user);
-    } else {
-      await loginSession.setPreference(false);
-    }
+    const update = remember
+      ? loginSession.remember({ uid: response.user.id, identifier, role }, response.user)
+      : loginSession.setPreference(false);
+    await update.catch(() => undefined);
     return response;
   } catch (error) {
-    await firebaseSignOut(auth).catch(() => undefined);
     throw new Error(friendlyAuthError(error));
   }
 }
@@ -223,8 +240,33 @@ export function loginResident(identifier: string, password: string, remember = f
   }
   const phone = normalizePhone(identifier);
   return finishLogin(`0${phone}`, remember, 'resident', async () => {
-    const { token } = await residentAuthRequest<{ token: string }>('login', { phone, password });
-    await signInWithCustomToken(auth, token);
+    try {
+      const { token } = await residentAuthRequest<{ token: string }>('login', { phone, password });
+      await signInWithCustomToken(auth, token);
+    } catch (error) {
+      // Keep the old Firebase alias available when Render is down, but only
+      // when the device can confirm which UID this number previously opened.
+      if (!(error instanceof ResidentAuthRequestError) || ![0, 404, 502, 503, 504].includes(error.status)) throw error;
+      const remembered = (await loginSession.readPreference().catch(() => null))?.login;
+      if (remembered?.role !== 'resident' || remembered.identifier !== `0${phone}`) throw error;
+      try {
+        const result = await signInWithEmailAndPassword(auth, residentEmailFromPhone(phone), password);
+        if (result.user.uid !== remembered.uid) {
+          await firebaseSignOut(auth);
+          throw error;
+        }
+      } catch { throw error; }
+    }
+  });
+}
+
+export function loginRecoveredResident(phone: string, password: string, recovered: { uid: string; alias: string }, remember: boolean) {
+  return finishLogin(`0${normalizePhone(phone)}`, remember, 'resident', async () => {
+    const result = await signInWithEmailAndPassword(auth, recovered.alias, password);
+    if (result.user.uid !== recovered.uid) {
+      await firebaseSignOut(auth);
+      throw new Error('The recovered account could not be confirmed. Contact LigTAS support.');
+    }
   });
 }
 
@@ -236,7 +278,10 @@ export async function registerResident(input: ResidentRegistrationInput, remembe
     const email = normalized.email || residentEmailFromPhone(normalized.phone);
     response = await finishLogin(normalized.email || `0${normalized.phone}`, remember, 'resident', async () => {
       const credential = await signInWithEmailAndPassword(auth, email, normalized.password);
-      if (credential.user.uid !== uid) throw new Error('Registration returned an unexpected account.');
+      if (credential.user.uid !== uid) {
+        await firebaseSignOut(auth);
+        throw new Error('Registration returned an unexpected account.');
+      }
     });
   } catch {
     throw new Error('Your account was created. Return to login to sign in.');

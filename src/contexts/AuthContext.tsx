@@ -1,10 +1,11 @@
-import { createContext, ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
 
-import { loginOfficial, loginResident, logout, registerResident, refreshEmailVerification, requiresEmailVerification, setAuthToken, updateUserProfile, watchCurrentAuthUser, type User } from '@/services/api';
+import { loginOfficial, loginRecoveredResident, loginResident, logout, registerResident, refreshEmailVerification, requiresEmailVerification, setAuthToken, updateUserProfile, watchCurrentAuthUser, type User } from '@/services/api';
 import { auth } from '@/services/firebase';
 import { isForegroundTransition, recordAuthenticatedActivity, recordAuthenticatedLogin } from '@/services/accountActivity';
 
+import { addPasswordToSmsAccount } from '@/services/phoneAuth';
 import { loginSession } from '@/services/loginSession';
 import type { ResidentRegistrationInput, VerificationDelivery } from '@/services/residentRegistration';
 
@@ -13,11 +14,14 @@ type AuthContextValue = {
   token: string | null;
   initializing: boolean;
   sessionError: string | null;
+  restoringProfile: boolean;
+  retrySession: () => void;
   isSignedIn: boolean;
   hasSessionLogin: boolean;
   signInResident: (phone: string, password: string, remember?: boolean) => Promise<boolean>;
   signInOfficial: (email: string, password: string, remember?: boolean) => Promise<void>;
   signUpResident: (input: ResidentRegistrationInput) => Promise<VerificationDelivery>;
+  completeMobileRecovery: (input: Parameters<typeof addPasswordToSmsAccount>[0]) => Promise<void>;
   refreshVerification: () => Promise<boolean>;
   updateProfile: (input: { name: string; phone?: string; barangayId?: string | null; address?: string }) => Promise<void>;
   signOut: () => Promise<void>;
@@ -35,7 +39,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(null);
   const [initializing, setInitializing] = useState(true);
   const [sessionError, setSessionError] = useState<string | null>(null);
+  const [restoringProfile, setRestoringProfile] = useState(false);
+  const [sessionAttempt, setSessionAttempt] = useState(0);
   const interactive = useRef(false);
+  const retrySession = useCallback(() => {
+    setSessionError(null);
+    setInitializing(true);
+    setSessionAttempt(attempt => attempt + 1);
+  }, []);
   const [hasSessionLogin, setHasSessionLogin] = useState(false);
   const appState = useRef<AppStateStatus>(AppState.currentState);
 
@@ -48,6 +59,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => watchCurrentAuthUser((response) => {
     if (interactive.current) return;
+    setRestoringProfile(false);
     if (response) {
       // A Firebase-persisted user restored after a cold launch is a real
       // authenticated session, including for notification deep links.
@@ -61,8 +73,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     setInitializing(false);
   }, message => {
-    if (!interactive.current) { setSessionError(message); setInitializing(false); }
-  }), []);
+    if (!interactive.current) {
+      setRestoringProfile(Boolean(auth.currentUser));
+      setSessionError(message);
+      setInitializing(false);
+    }
+  }), [sessionAttempt]);
 
   useEffect(() => {
     if (initializing || !user?.id) return;
@@ -86,6 +102,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (interactive.current) throw new Error('Another sign-in is in progress.');
     interactive.current = true;
     try { return await action(); }
+    catch (error) {
+      if (auth.currentUser && auth.currentUser.uid !== user?.id) retrySession();
+      throw error;
+    }
     finally { interactive.current = false; }
   };
 
@@ -94,6 +114,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     token,
     initializing,
     sessionError,
+    restoringProfile,
+    retrySession,
     isSignedIn: hasSessionLogin && Boolean(user),
     hasSessionLogin,
     signInResident: (phone, password, remember) => runInteractive(async () => {
@@ -117,6 +139,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       applyAuth(result.user, result.token);
       return { verificationRequired: result.verificationRequired, verificationSent: result.verificationSent, verificationError: result.verificationError };
     }),
+    completeMobileRecovery: input => runInteractive(async () => {
+      const preference = await loginSession.readPreference().catch(() => null);
+      const recovered = await addPasswordToSmsAccount(input);
+      try {
+        const result = await loginRecoveredResident(input.phone, input.password, recovered, preference?.enabled ?? false);
+        reportInteractiveLogin(result.user.id);
+        setHasSessionLogin(true);
+        applyAuth(result.user, result.token);
+      } catch {
+        throw new Error('Your password was set. Return to mobile number sign-in and use your new password.');
+      }
+    }),
     refreshVerification: async () => {
       const result = await refreshEmailVerification();
       applyAuth(result.user, result.token);
@@ -130,12 +164,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     signOut: async () => {
       await logout();
       setSessionError(null);
+      setRestoringProfile(false);
       setHasSessionLogin(false);
       setUser(null);
       setToken(null);
       setAuthToken(null);
     },
-  }), [user, token, initializing, hasSessionLogin, sessionError]);
+  }), [user, token, initializing, hasSessionLogin, sessionError, restoringProfile, retrySession]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
