@@ -1,8 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Camera, CameraView, scanFromURLAsync } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
-import { useEffect, useRef, useState } from 'react';
-import { Alert, Keyboard, Modal, Pressable, Share, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState, type RefObject } from 'react';
+import { Alert, Keyboard, Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PrimaryButton } from '@/components/buttons/PrimaryButton';
@@ -13,8 +13,11 @@ import { BaseCard } from '@/components/cards/BaseCard';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { ScreenContainer } from '@/components/layout/ScreenContainer';
 import QRCode from 'react-native-qrcode-svg';
+import Svg, { G, Rect, Text as SvgText } from 'react-native-svg';
 import { createHousehold, watchHousehold, requestHouseholdMembership, watchHouseholdRequests, decideHouseholdRequest, updateHouseholdDetails, type HouseholdRequest, type HouseholdRecord } from '@/services/households';
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { shareHouseholdQr } from '@/services/householdQrSharing';
 import { householdQr, parseHouseholdQr } from '@/services/validation';
 import { colors, fontFamily, radius, spacing, typography } from '@/theme';
 
@@ -209,17 +212,25 @@ function CreateHousehold({ onBack, onCreate }: { onBack: () => void; onCreate: (
 
 function HouseholdDashboard({ household }: { household: Household }) {
   const { user } = useAuth();
+  const { t } = useLanguage();
+  const { width } = useWindowDimensions();
   const [qrVisible, setQrVisible] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const sharingRef = useRef(false);
+  const qr = useRef<Svg | null>(null);
   const isHead = household.createdBy === user?.id;
   const [editVisible, setEditVisible] = useState(false);
   const shareHousehold = async () => {
+    if (sharingRef.current) return;
+    sharingRef.current = true;
+    setSharing(true);
     try {
-      await Share.share({
-        title: 'Join my LigTAS household',
-        message: `Join ${household.name} in LigTAS. Open Household > Join Household and enter ${household.displayId ?? 'the reference shown in the app'} (legacy code ${household.id} also works), or scan this compatible QR value: ${householdQr(household.id)}. Your request must be approved by the household head.`,
-      });
-    } catch {
-      Alert.alert('Sharing unavailable', 'Could not open the device share sheet. You can share the Household ID manually.');
+      await shareHouseholdQr(qr.current, household.displayId ?? household.id, t('Share Household QR'));
+    } catch (error) {
+      Alert.alert(t('Sharing unavailable'), t(error instanceof Error ? error.message : 'Unable to share the household QR image.'));
+    } finally {
+      sharingRef.current = false;
+      setSharing(false);
     }
   };
 
@@ -229,18 +240,17 @@ function HouseholdDashboard({ household }: { household: Household }) {
       <View style={styles.summaryIcon}><Ionicons name="home" size={25} color={colors.primary} /></View>
       <View style={styles.summaryCopy}>
         <Text style={styles.householdName}>{household.name}</Text>
-        <Text style={styles.householdId}>Household reference: {household.displayId ?? 'Assigning reference…'}</Text>
+        <Text style={styles.householdId}>Household ID: {household.displayId ?? 'Assigning reference…'}</Text>
         <Text style={styles.memberCount}>{household.members.length} household member{household.members.length === 1 ? '' : 's'}</Text>
       </View>
     </BaseCard>
     {isHead ? <View style={styles.householdActions}>
       <SecondaryButton title="Edit Household" onPress={() => setEditVisible(true)} style={styles.householdActionButton} textStyle={styles.secondaryActionText} />
-      <SecondaryButton title="Add Household Member" onPress={() => void shareHousehold()} style={styles.householdActionButton} textStyle={styles.secondaryActionText} />
+      <SecondaryButton title="Add Household Member" disabled={sharing} onPress={() => void shareHousehold()} style={styles.householdActionButton} textStyle={styles.secondaryActionText} />
     </View> : null}
     <Text style={styles.sectionTitle}>Household QR Code</Text>
     <BaseCard style={styles.qrCard}>
-      <HouseholdQr value={householdQr(household.id)} size={132} />
-      <Text style={styles.modalId}>{household.displayId ?? 'Reference is being assigned'}</Text>
+      <HouseholdQr value={householdQr(household.id)} size={132} reference={household.displayId} imageRef={qr} />
       <Text style={styles.qrDescription}>Show this Household QR code to Barangay Officials during evacuation check-in.</Text>
       <Pressable style={styles.enlargeButton} onPress={() => setQrVisible(true)}><Ionicons name="expand-outline" size={18} color={colors.primary} /><Text style={styles.enlargeText}>Enlarge QR Code</Text></Pressable>
     </BaseCard>
@@ -252,7 +262,8 @@ function HouseholdDashboard({ household }: { household: Household }) {
     <Modal transparent visible={qrVisible} animationType="fade" onRequestClose={() => setQrVisible(false)}>
       <Pressable style={styles.modalOverlay} onPress={() => setQrVisible(false)}>
         <Pressable style={styles.qrModal} onPress={() => {}}>
-          <Text style={styles.modalTitle}>{household.name}</Text><HouseholdQr value={householdQr(household.id)} size={228} /><Text style={styles.modalId}>{household.displayId ?? 'Reference is being assigned'}</Text>
+          <Text style={styles.modalTitle}>{household.name}</Text><HouseholdQr value={householdQr(household.id)} size={Math.min(228, width - 96)} reference={household.displayId} />
+          <PrimaryButton title="Share Household QR" disabled={sharing} onPress={() => void shareHousehold()} style={styles.closeButton} />
           <PrimaryButton title="Close" onPress={() => setQrVisible(false)} style={styles.closeButton} />
         </Pressable>
       </Pressable>
@@ -298,7 +309,19 @@ function BackButton({ onPress }: { onPress: () => void }) { return <Pressable st
 function FormField({ label, value, setValue, placeholder, keyboardType }: { label: string; value: string; setValue: (value: string) => void; placeholder: string; keyboardType?: 'phone-pad' }) { return <View style={styles.field}><Text style={styles.label}>{label}</Text><TextInput accessibilityLabel={label} value={value} onChangeText={setValue} placeholder={placeholder} placeholderTextColor={colors.text.disabled} keyboardType={keyboardType} style={styles.input} /></View>; }
 function MemberRow({ member, onRemove }: { member: Member; onRemove?: () => void }) { return <View style={styles.memberRow}><View style={styles.memberAvatar}><Ionicons name="person" size={17} color={colors.primary} /></View><View style={styles.memberCopy}><Text style={styles.memberName}>{member.name}</Text><Text style={styles.memberRelationship}>{member.relationship}</Text></View>{onRemove ? <Pressable onPress={onRemove} hitSlop={8}><Ionicons name="close-circle-outline" size={21} color={colors.text.secondary} /></Pressable> : null}</View>; }
 function InfoRow({ icon, label, value }: { icon: 'location-outline' | 'call-outline' | 'person-outline'; label: string; value: string }) { return <View style={styles.infoRow}><Ionicons name={icon} size={19} color={colors.primary} /><View style={styles.infoCopy}><Text style={styles.infoLabel}>{label}</Text><Text style={styles.infoValue}>{value}</Text></View></View>; }
-function HouseholdQr({ size, value }: { size: number; value: string }) { return <QRCode value={value} size={size} quietZone={12} />; }
+function HouseholdQr({ size, value, reference, imageRef }: {
+  size: number; value: string; reference?: string; imageRef?: RefObject<Svg | null>;
+}) {
+  const { t } = useLanguage();
+  const width = Math.max(size, 180);
+  return <Svg ref={imageRef} width={width} height={size + 34} viewBox={`0 0 ${width} ${size + 34}`}>
+    <Rect width={width} height={size + 34} fill="#FFFFFF" />
+    <G transform={`translate(${(width - size) / 2}, 0)`}><QRCode value={value} size={size} quietZone={12} /></G>
+    <SvgText x={width / 2} y={size + 28} textAnchor="middle" fontFamily={fontFamily.medium} fontSize={14} fill={colors.primary}>
+      {reference ?? t('Reference is being assigned')}
+    </SvgText>
+  </Svg>;
+}
 
 const styles = StyleSheet.create({
   content: { paddingHorizontal: 24, paddingTop: spacing.md, paddingBottom: spacing.xl, backgroundColor: '#F8FAFC' }, landing: { alignItems: 'center', paddingTop: 40 }, heroIcon: { width: 124, height: 124, borderRadius: 62, backgroundColor: '#EAF3FF', alignItems: 'center', justifyContent: 'center', marginBottom: 20 }, pageTitle: { ...typography.styles.screenTitle, color: colors.text.primary, marginBottom: 7 }, landingText: { ...typography.styles.body, fontSize: 15, lineHeight: 22, color: colors.text.secondary, textAlign: 'center', maxWidth: 315 }, primaryAction: { alignSelf: 'stretch', minHeight: 52, marginTop: 26 }, secondaryAction: { alignSelf: 'stretch', minHeight: 52, marginTop: 12, borderColor: colors.primary, backgroundColor: colors.background.default }, actionText: { fontSize: 15, lineHeight: 21 }, secondaryActionText: { fontSize: 15, lineHeight: 21, color: colors.primary }, backButton: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginBottom: 18 }, backText: { ...typography.styles.body, fontFamily: fontFamily.medium, fontSize: 15, lineHeight: 21, color: colors.text.primary }, pageSubtitle: { ...typography.styles.body, fontSize: 14, lineHeight: 21, color: colors.text.secondary, marginBottom: 20 }, sectionTitle: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 17, lineHeight: 23, color: colors.text.primary, marginTop: 20, marginBottom: 10 }, formCard: { padding: 16 }, label: { ...typography.styles.caption, fontFamily: fontFamily.semibold, fontSize: 13, lineHeight: 18, color: colors.text.primary, marginBottom: 6 }, input: { minHeight: 48, borderRadius: radius.md, borderWidth: 1, borderColor: '#CBD5E1', paddingHorizontal: 12, ...typography.styles.body, fontSize: 14, lineHeight: 20, color: colors.text.primary, backgroundColor: colors.background.default }, inputError: { borderColor: colors.danger }, helper: { ...typography.styles.caption, fontSize: 13, lineHeight: 18, color: colors.text.secondary, marginTop: 8 }, error: { ...typography.styles.caption, fontFamily: fontFamily.medium, fontSize: 13, lineHeight: 18, color: colors.danger, marginTop: 10 }, bottomAction: { minHeight: 52, marginTop: 22 }, field: { marginBottom: 13 }, emptyMembers: { ...typography.styles.body, fontSize: 14, lineHeight: 20, color: colors.text.secondary }, addMemberForm: { gap: 9, marginTop: 14 }, addMemberButton: { minHeight: 42, borderRadius: radius.md, borderWidth: 1, borderColor: '#BFDBFE', backgroundColor: '#EAF3FF', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 }, addMemberText: { ...typography.styles.button, fontSize: 14, lineHeight: 20, color: colors.primary }, summaryCard: { flexDirection: 'row', alignItems: 'center', padding: 17 }, householdActions: { gap: 9, marginTop: 12 }, householdActionButton: { minHeight: 44, borderColor: '#BFDBFE', backgroundColor: colors.background.default }, editModal: { width: '100%', maxWidth: 390, backgroundColor: colors.background.elevated, borderRadius: radius.lg, padding: 22 }, summaryIcon: { width: 50, height: 50, borderRadius: 25, backgroundColor: '#EAF3FF', alignItems: 'center', justifyContent: 'center', marginRight: 13 }, summaryCopy: { flex: 1 }, householdName: { ...typography.styles.body, fontFamily: fontFamily.bold, fontSize: 18, lineHeight: 24, color: colors.text.primary }, householdId: { ...typography.styles.caption, fontFamily: fontFamily.medium, fontSize: 13, lineHeight: 18, color: colors.primary, marginTop: 2 }, memberCount: { ...typography.styles.caption, fontSize: 13, lineHeight: 18, color: colors.text.secondary, marginTop: 2 }, qrCard: { alignItems: 'center', paddingVertical: 20 }, qrCode: { flexDirection: 'row', flexWrap: 'wrap', padding: 7, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#CBD5E1' }, qrCell: { backgroundColor: '#FFFFFF' }, qrCellDark: { backgroundColor: '#111827' }, qrDescription: { ...typography.styles.body, fontSize: 14, lineHeight: 20, color: colors.text.secondary, textAlign: 'center', marginTop: 14 }, enlargeButton: { flexDirection: 'row', gap: 7, alignItems: 'center', paddingVertical: 10, paddingHorizontal: 14, borderRadius: radius.md, backgroundColor: '#EAF3FF', marginTop: 13 }, enlargeText: { ...typography.styles.button, fontSize: 14, lineHeight: 20, color: colors.primary }, membersCard: { paddingVertical: 4 }, memberRow: { minHeight: 60, flexDirection: 'row', alignItems: 'center', paddingVertical: 10 }, memberAvatar: { width: 35, height: 35, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: '#EAF3FF', marginRight: 11 }, memberCopy: { flex: 1 }, memberName: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 15, lineHeight: 21, color: colors.text.primary }, memberRelationship: { ...typography.styles.caption, fontSize: 13, lineHeight: 18, color: colors.text.secondary, marginTop: 1 }, infoCard: { paddingVertical: 4 }, infoRow: { flexDirection: 'row', alignItems: 'flex-start', paddingVertical: 12 }, infoCopy: { flex: 1, marginLeft: 11 }, infoLabel: { ...typography.styles.caption, fontFamily: fontFamily.medium, fontSize: 13, lineHeight: 18, color: colors.text.secondary }, infoValue: { ...typography.styles.body, fontSize: 15, lineHeight: 21, color: colors.text.primary, marginTop: 2 }, modalOverlay: { flex: 1, backgroundColor: 'rgba(15,23,42,0.55)', alignItems: 'center', justifyContent: 'center', padding: 24 }, qrModal: { width: '100%', maxWidth: 330, alignItems: 'center', backgroundColor: colors.background.elevated, borderRadius: radius.lg, padding: 24 }, modalTitle: { ...typography.styles.body, fontFamily: fontFamily.bold, fontSize: 18, lineHeight: 24, color: colors.text.primary, textAlign: 'center', marginBottom: 18 }, modalId: { ...typography.styles.body, fontFamily: fontFamily.medium, fontSize: 14, lineHeight: 20, color: colors.primary, marginTop: 14 }, closeButton: { alignSelf: 'stretch', marginTop: 20 },

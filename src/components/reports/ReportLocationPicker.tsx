@@ -74,7 +74,7 @@ export function ReportLocationPicker({ value, onChange }: { value: ReportLocatio
    {value.address ? <Pressable accessibilityRole="button" onPress={() => { invalidate(); setEndpoint('A'); setNotice(''); setLocating(false); onChange({ address: '' }); setOpen(true); }} style={styles.smallButton}><Text style={styles.link}>Clear</Text></Pressable> : null}</View>
   <View style={styles.actions}>
    {(['A', 'B'] as const).map(pin => <Pressable key={pin} accessibilityRole="button" accessibilityState={{ selected: endpoint === pin }} disabled={pin === 'B' && !hasReportPoint(value)} onPress={() => { invalidate(); setLocating(false); setNotice(''); setEndpoint(pin); }} style={styles.smallButton}><Text style={styles.link}>{endpoint === pin ? '* ' : ''}{pin === 'A' ? 'A — Start' : 'B — End'}</Text></Pressable>)}
-   {value.endPoint ? <Pressable accessibilityRole="button" style={styles.smallButton} onPress={() => { invalidate(); setEndpoint('A'); setNotice(''); onChange({ ...value, endPoint: undefined }); }}><Text style={styles.link}>Remove B</Text></Pressable> : null}
+   {value.endPoint ? <Pressable accessibilityRole="button" style={styles.smallButton} onPress={() => { invalidate(); setEndpoint('A'); setNotice(''); onChange({ ...value, endPoint: undefined }); }}><Text style={styles.link}>Remove</Text></Pressable> : null}
   </View>
   <View style={styles.map}><ReportLocationMap value={value} endpoint={endpoint} onPoint={onPoint} onEndpoint={(point, pin) => { setEndpoint(pin); onPoint(point, pin); }} onError={setNotice} /></View>
   {!hasReportPoint(value) ? <Text style={styles.help}>Add point A to submit.</Text> : null}
