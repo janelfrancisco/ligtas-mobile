@@ -22,6 +22,7 @@ test('household QR contains only a versioned identifier', () => {
   const id = 'H-ABCDE12345';
   assert.equal(parseHouseholdQr(householdQr(id)), id);
   assert.equal(parseHouseholdQr('h-12345'), 'H-12345');
+  assert.equal(parseHouseholdQr('hh-00001'), 'HH-00001');
   assert.throws(() => parseHouseholdQr('{"app":"other","version":1}'));
   assert.throws(() => parseHouseholdQr('https://example.org'));
 });

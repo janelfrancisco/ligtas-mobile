@@ -64,13 +64,62 @@ test('Firestore registration failures expose a safe permission-stage diagnostic'
 test('native FCM acquisition failures identify that stage without exposing error text or token data', async () => {
   const { operations } = setup();
   operations.getDevicePushToken = async () => {
-    throw Object.assign(new Error('FCM token native-token-fixture; password=private'), { code: 'E_MISSING_GOOGLE_SERVICES_JSON' });
+    throw Object.assign(
+      new Error('Fetching the token failed: SERVICE_NOT_AVAILABLE; FCM token native-token-fixture; password=private'),
+      { code: 'E_REGISTRATION_FAILED' },
+    );
   };
   await assert.rejects(registerPushDevice('expo-project-id', operations), (error: unknown) => {
     const message = pushErrorMessage(error);
     assert.match(message, /could not get an FCM device token/);
-    assert.match(message, /PUSH:native-token:E_MISSING_GOOGLE_SERVICES_JSON/);
+    assert.match(message, /PUSH:native-token:E_REGISTRATION_FAILED/);
+    assert.match(message, /Native error: SERVICE_NOT_AVAILABLE/);
     assert.doesNotMatch(message, /native-token-fixture|password=private/);
+    return true;
+  });
+});
+
+test('native FCM diagnostics redact push tokens, API keys, bearer tokens, and long values', async () => {
+  const { operations } = setup();
+  const apiKey = 'AIzaSy123456789012345678901234567890123456';
+  const bearerToken = 'eyJabcdefghijk.abcdefghijk.abcdefghijk';
+  const longValue = 'x'.repeat(100);
+  operations.getDevicePushToken = async () => {
+    throw Object.assign(
+      new Error(
+        `Fetching the token failed: API key not valid; token=ExponentPushToken[private-push-token]; apiKey=${apiKey}; Authorization: Bearer ${bearerToken}; extra=${longValue}`,
+      ),
+      { code: 'E_REGISTRATION_FAILED' },
+    );
+  };
+
+  await assert.rejects(registerPushDevice('expo-project-id', operations), (error: unknown) => {
+    const message = pushErrorMessage(error);
+    assert.match(message, /API key not valid/);
+    assert.match(message, /redacted-push-token/);
+    assert.match(message, /apiKey=\[redacted\]/);
+    assert.match(message, /Authorization: \[redacted\]/);
+    assert.doesNotMatch(message, /private-push-token|AIzaSy|abcdefghijk|x{80}/);
+    return true;
+  });
+});
+
+test('native Firebase initialization errors show the cause without the Expo documentation URL', async () => {
+  const { operations } = setup();
+  operations.getDevicePushToken = async () => {
+    throw Object.assign(
+      new Error(
+        'Unable to get Firebase Messaging instance. Did you configure `googleServicesFile` path in app config? Make sure to complete the guide at https://docs.expo.dev/push-notifications/fcm-credentials/ : Default FirebaseApp is not initialized in this process.',
+      ),
+      { code: 'E_REGISTRATION_FAILED' },
+    );
+  };
+
+  await assert.rejects(registerPushDevice('expo-project-id', operations), (error: unknown) => {
+    const message = pushErrorMessage(error);
+    assert.match(message, /PUSH:native-token:E_REGISTRATION_FAILED/);
+    assert.match(message, /Native error: Default FirebaseApp is not initialized/);
+    assert.doesNotMatch(message, /docs\.expo\.dev|https?:\/\//);
     return true;
   });
 });

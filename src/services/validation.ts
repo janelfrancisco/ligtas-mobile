@@ -49,7 +49,7 @@ export function parseHouseholdQr(value: string) {
     if (payload.app !== 'ligtas' || payload.version !== 1) throw new Error('This is not a LigTAS household QR.');
     id = String(payload.householdId ?? '');
   }
-  if (!/^H-[A-Z0-9-]{5,36}$/i.test(id)) throw new Error('Enter or scan a valid Household ID.');
+  if (!/^H-[A-Z0-9-]{5,36}$/i.test(id) && !/^HH-\d{5,}$/i.test(id)) throw new Error('Enter a valid household ID or reference number, or scan its QR code.');
   return id.toUpperCase();
 }
 

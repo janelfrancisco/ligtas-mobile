@@ -1,7 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { emergencyViewActive, normalizeEmergencyMode, shouldApplyEmergencyMode, shouldRefreshEmergencyModeOnForeground } from '../src/services/emergencyModeState';
+import {
+  INITIAL_EMERGENCY_VIEW_STATE,
+  emergencyViewActive,
+  normalizeEmergencyMode,
+  reduceEmergencyViewState,
+  shouldApplyEmergencyMode,
+  shouldRefreshEmergencyModeOnForeground,
+} from '../src/services/emergencyModeState';
 
 test('normalizes Regular and Emergency values without inventing a change timestamp', () => {
   assert.deepEqual(normalizeEmergencyMode({ active: false, revision: 2 }), {
@@ -52,7 +59,40 @@ test('personal viewing works independently of official or unavailable mode statu
     assert.equal(emergencyViewActive(official, true), true);
     assert.equal(emergencyViewActive(official, false), false);
   }
-  assert.equal(emergencyViewActive(true, null), true);
+  assert.equal(emergencyViewActive(true, null), false);
   assert.equal(emergencyViewActive(false, null), false);
   assert.equal(emergencyViewActive(null, null), false);
+});
+
+test('residents can enter inactive or unverified Emergency preview and return to Regular', () => {
+  let view = reduceEmergencyViewState(INITIAL_EMERGENCY_VIEW_STATE, { type: 'official-status', active: false });
+  view = reduceEmergencyViewState(view, { type: 'select', mode: 'emergency' });
+  assert.equal(view.selectedMode, 'emergency');
+  assert.equal(emergencyViewActive(false, true), true);
+
+  view = reduceEmergencyViewState(view, { type: 'official-status', active: null });
+  assert.equal(view.selectedMode, 'emergency');
+  view = reduceEmergencyViewState(view, { type: 'select', mode: 'regular' });
+  assert.equal(view.selectedMode, 'regular');
+  assert.equal(emergencyViewActive(null, false), false);
+});
+
+test('official status changes do not override a saved resident view selection', () => {
+  let view = reduceEmergencyViewState(INITIAL_EMERGENCY_VIEW_STATE, { type: 'select', mode: 'regular' });
+  view = reduceEmergencyViewState(view, { type: 'official-status', active: true });
+  assert.equal(view.selectedMode, 'regular');
+  view = reduceEmergencyViewState(view, { type: 'select', mode: 'emergency' });
+  view = reduceEmergencyViewState(view, { type: 'official-status', active: false });
+  assert.equal(view.selectedMode, 'emergency');
+  view = reduceEmergencyViewState(view, { type: 'select', mode: 'regular' });
+  assert.equal(view.selectedMode, 'regular');
+});
+
+test('resident interface choices reset and remain scoped to the authenticated account', () => {
+  let view = reduceEmergencyViewState(INITIAL_EMERGENCY_VIEW_STATE, { type: 'reset', uid: 'resident-one' });
+  view = reduceEmergencyViewState(view, { type: 'select', mode: 'emergency', uid: 'resident-one' });
+  view = reduceEmergencyViewState(view, { type: 'reset', uid: 'resident-two' });
+
+  assert.equal(view.uid, 'resident-two');
+  assert.equal(view.selectedMode, 'regular');
 });

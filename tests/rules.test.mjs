@@ -128,6 +128,7 @@ test('residents cannot escalate roles or set arbitrary household membership', as
 test('reports stay private until verified and reviews are assigned-area only', async () => {
   const resident = db('resident');
   await assertSucceeds(setDoc(doc(resident, 'reports/new'), report('resident')));
+  await assertFails(setDoc(doc(resident, 'reports/forged-display-id'), { ...report('resident'), displayId: 'RP-00001' }));
   await assertFails(setDoc(doc(resident, 'reports/fake'), { ...report('resident'), status: 'Verified', verification: 'Verified', submittedByOfficial: true, verifiedBy: 'resident' }));
   await assertFails(getDoc(doc(db('other'), 'reports/pending')));
   await assertSucceeds(getDocs(query(collection(db('other'), 'reports'), where('verification', '==', 'Verified'))));
@@ -175,6 +176,10 @@ test('household creation and membership approval are atomic and private', async 
   creation.set(doc(other, 'households/H-ABCDE'), { name: 'New', createdBy: 'other', memberUids: ['other'], members: [{ id: 'other' }], barangayId: 'borol_1st' });
   creation.update(doc(other, 'users/other'), { householdId: 'H-ABCDE' });
   await assertSucceeds(creation.commit());
+  const forgedReference = writeBatch(resident);
+  forgedReference.set(doc(resident, 'households/H-FORGED'), { name: 'Forged', createdBy: 'resident', memberUids: ['resident'], members: [{ id: 'resident' }], barangayId: 'borol_1st', displayId: 'HH-00001' });
+  forgedReference.update(doc(resident, 'users/resident'), { householdId: 'H-FORGED' });
+  await assertFails(forgedReference.commit());
 });
 test('official attendance must update its center in the same operation', async () => {
   const official = db('official');

@@ -5,6 +5,15 @@ export function reportBarangayLabel(value: unknown) {
     .replace(/\b[a-z]/g, letter => letter.toUpperCase());
 }
 
+export function reportDisplayId(value: unknown): string | undefined {
+  const raw = typeof value === 'string' ? value.trim() : '';
+  const match = /^(?:RP-|RPT)(\d+)$/i.exec(raw);
+  if (!match) return undefined;
+  const number = Number(match[1]);
+  if (!Number.isSafeInteger(number) || number < 1) return undefined;
+  return `RP-${String(number).padStart(5, '0')}`;
+}
+
 // Display-only label: retain the original saved address and coordinates.
 export function reportLocationLabel(value: unknown) {
   const raw = String(value ?? '').trim();

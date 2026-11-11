@@ -10,7 +10,7 @@ import { VerificationBadge, type VerificationStatus } from '@/components/reports
 import { useAuth } from '@/contexts/AuthContext';
 import { db } from '@/services/firebase';
 import { timestampText } from '@/services/firestoreMappers';
-import { reportLocationLabel } from '@/services/reportPresentation';
+import { reportDisplayId, reportLocationLabel } from '@/services/reportPresentation';
 import { colors, fontFamily, radius, spacing, typography } from '@/theme';
 
 export default function ReportDetails() {
@@ -41,6 +41,7 @@ export default function ReportDetails() {
   const rawStatus = report?.verification ?? report?.status;
   const status: VerificationStatus = ['Verified', 'Pending', 'Rejected', 'Resolved'].includes(rawStatus) ? rawStatus : 'Pending';
   const condition = report?.waterLevel ?? report?.roadStatus ?? report?.condition;
+  const displayId = reportDisplayId(report?.displayId);
   const rawLocation = String(report?.location ?? '');
   const coordinates = rawLocation.match(/[\(\[]?\s*[+-]?\d{1,2}\.\d+\s*,\s*[+-]?\d{1,3}\.\d+\s*[\)\]]?/g) ?? [];
   const pinLabel = rawLocation.match(/^(?:pinned|pin)\s+location/i)?.[0];
@@ -61,7 +62,7 @@ export default function ReportDetails() {
     {report ? <View style={styles.card}>
       {photo && !imageError ? <Pressable accessibilityRole="button" accessibilityLabel="View report photo full screen" onPress={() => { setViewerError(false); setViewerPhoto(photo); }}><Image source={{ uri: photo }} style={styles.photo} resizeMode="contain" onError={() => setImageError(true)} accessibilityLabel="Original submitted report photo" /><View pointerEvents="none" style={styles.expandIcon}><Ionicons name="expand-outline" size={20} color={colors.text.inverse} /></View></Pressable> : <View style={styles.photoPlaceholder}><Ionicons name="image-outline" size={36} color={colors.text.disabled} /><Text style={styles.meta}>{imageError ? 'Photo could not be loaded. Check your connection.' : 'No photo available'}</Text></View>}
       <View style={styles.details}>
-        <View style={styles.detailRow}><Text style={styles.detailLabel}>Report ID</Text><Text style={styles.detailValue}>{typeof report.displayId === 'string' && report.displayId ? report.displayId : reportId}</Text></View>
+        <View style={styles.detailRow}><Text style={styles.detailLabel}>Report ID</Text><Text style={styles.detailValue}>{displayId ?? 'Reference pending'}</Text></View>
         <View style={styles.badges}>
           <View style={[styles.typeBadge, isRoad && styles.roadBadge]}><Ionicons name={isRoad ? 'car-outline' : 'water-outline'} size={14} color={isRoad ? '#EA580C' : colors.primary} /><Text style={[styles.typeText, isRoad && styles.roadText]}>{isRoad ? 'Road Update' : 'Flooding'}</Text></View>
           <VerificationBadge status={status} />

@@ -1,6 +1,8 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { collection, doc, getDoc, onSnapshot, where, query, type Unsubscribe } from 'firebase/firestore';
 
 import { isPublished, alertInArea } from '@/services/validation';
+import { alertCacheKey, filterCachedAlerts } from '@/services/alertCache';
 import { db } from '@/services/firebase';
 import type { AlertCardData } from '@/components/alerts/AlertCard';
 import type { AlertStatus } from '@/components/alerts/AlertStatusBadge';
@@ -35,6 +37,25 @@ function alertStatus(data: any): AlertStatus {
 
 function isPublishedAlert(data: any) {
   return isPublished(data);
+}
+
+export type AlertSnapshotInfo = { fromCache: boolean; stale: boolean };
+
+function timestampMillis(value: any): number | null {
+  const millis = value?.toMillis?.() ?? value?.toDate?.()?.getTime() ?? (value ? new Date(value).getTime() : null);
+  return typeof millis === 'number' && Number.isFinite(millis) ? millis : null;
+}
+
+function alertCardFromDoc(id: string, data: any): AlertCardData {
+  return {
+    id,
+    displayId: typeof data.displayId === 'string' && data.displayId ? data.displayId : id,
+    category: toCategory(data),
+    title: data.title ?? data.alertType ?? 'Flood alert',
+    description: data.message ?? data.description ?? 'No details provided.',
+    source: data.createdBy?.includes('lgu') ? 'LGU' : data.source ?? 'MDRRMO',
+    timestamp: data.status === 'draft' ? 'Draft' : toDateText(data.publishedAt ?? data.createdAt),
+  };
 }
 
 export type SavedAlertDetails = {
@@ -79,25 +100,39 @@ export async function getAlertDetails(id: string) {
   return alertDetailsFromDoc(snapshot.id, snapshot.data());
 }
 
-export function watchAlerts(onChange: (alerts: AlertCardData[]) => void, onError?: () => void, barangayId?: string | null): Unsubscribe {
+export function watchAlerts(onChange: (alerts: AlertCardData[], info?: AlertSnapshotInfo) => void, onError?: (error?: unknown) => void, barangayId?: string | null): Unsubscribe {
   const alertsQuery = query(collection(db, 'alerts'), where('status', 'in', ['active', 'published', 'monitoring', 'Active', 'Published', 'Monitoring']));
-  return onSnapshot(
+  const key = alertCacheKey(barangayId);
+  let active = true;
+  let serverSnapshotDelivered = false;
+  let snapshotCacheHasAlerts = false;
+  void AsyncStorage.getItem(key).then((cached) => {
+    if (!active || serverSnapshotDelivered || snapshotCacheHasAlerts || !cached) return;
+    const savedAlerts = filterCachedAlerts(cached);
+    if (savedAlerts) onChange(savedAlerts, { fromCache: true, stale: true });
+  }).catch(() => undefined);
+  const unsubscribe = onSnapshot(
     alertsQuery,
-    (snapshot) => onChange(snapshot.docs.filter((item) => isPublishedAlert(item.data()) && alertInArea(item.data(), barangayId)).sort((a, b) => {
+    { includeMetadataChanges: true },
+    (snapshot) => {
+      const docs = snapshot.docs.filter((item) => isPublishedAlert(item.data()) && alertInArea(item.data(), barangayId)).sort((a, b) => {
       const time = (data: any) => (data.publishedAt ?? data.createdAt)?.toMillis?.() ?? 0;
       return time(b.data()) - time(a.data());
-    }).map((item) => {
-      const data = item.data();
-      return {
-        id: item.id,
-        displayId: typeof data.displayId === 'string' && data.displayId ? data.displayId : item.id,
-        category: toCategory(data),
-        title: data.title ?? data.alertType ?? 'Flood alert',
-        description: data.message ?? data.description ?? 'No details provided.',
-        source: data.createdBy?.includes('lgu') ? 'LGU' : data.source ?? 'MDRRMO',
-        timestamp: data.status === 'draft' ? 'Draft' : toDateText(data.publishedAt ?? data.createdAt),
-      };
-    })),
-    () => onError?.(),
+      });
+      const alerts = docs.map((item) => alertCardFromDoc(item.id, item.data()));
+      const fromCache = snapshot.metadata.fromCache;
+      serverSnapshotDelivered = !fromCache;
+      snapshotCacheHasAlerts = fromCache && alerts.length > 0;
+      onChange(alerts, { fromCache, stale: fromCache });
+      if (!fromCache) {
+        const entries = docs.map((item, index) => ({ alert: alerts[index], expiresAt: timestampMillis(item.data().expiresAt) }));
+        void AsyncStorage.setItem(key, JSON.stringify({ cachedAt: Date.now(), entries })).catch(() => undefined);
+      }
+    },
+    (error) => onError?.(error),
   );
+  return () => {
+    active = false;
+    unsubscribe();
+  };
 }

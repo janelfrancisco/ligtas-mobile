@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { BrandLogo } from '@/components/common/BrandLogo';
 import { Ionicons } from '@expo/vector-icons';
 import { router, usePathname, type Href } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -35,21 +35,29 @@ export function AppHeader({
   const insets = useSafeAreaInsets();
   const { unreadCount } = useNotifications();
   const { signOut } = useAuth();
-  const { viewActive: emergencyActive, setViewMode, loading: emergencyModeLoading, freshness: emergencyFreshness } = useEmergencyMode();
+  const {
+    active: officialEmergencyActive,
+    viewActive,
+    setViewMode,
+    loading: emergencyModeLoading,
+    freshness: emergencyFreshness,
+  } = useEmergencyMode();
   const pathname = usePathname();
   const [drawerVisible, setDrawerVisible] = useState(false);
-  useEffect(() => {
-    if (!showModeToggle) return;
-    if (emergencyActive && !pathname.startsWith('/emergency/')) router.replace('/emergency/evacuation' as Href);
-    else if (!emergencyActive && pathname.startsWith('/emergency/')) router.replace('/(tabs)/home');
-  }, [emergencyActive, pathname, showModeToggle]);
+  const chooseMode = (active: boolean) => {
+    setViewMode(active);
+    const nextRoute = active ? '/emergency/evacuation' as Href : '/(tabs)/home';
+    if ((active && !pathname.startsWith('/emergency/')) || (!active && pathname.startsWith('/emergency/'))) {
+      router.replace(nextRoute);
+    }
+  };
   const navigateTo = (route: '/profile' | '/household' | '/settings' | '/about') => {
     setDrawerVisible(false);
     router.push(route);
   };
 
   return (
-    <View style={[styles.header, emergencyActive && { backgroundColor: '#DC2626' }, { paddingTop: insets.top }]}>
+    <View style={[styles.header, viewActive && { backgroundColor: '#DC2626' }, { paddingTop: insets.top }]}>
       <View style={styles.topRow}>
       {showMenu ? (
         <Pressable accessibilityRole="button" accessibilityLabel="Open menu" style={styles.menuButton} onPress={() => { onMenuPress(); setDrawerVisible(true); }}>
@@ -61,13 +69,20 @@ export function AppHeader({
 
       <View style={{ flex: 1, minWidth: 0 }}>{title === 'LigTAS' ? <BrandLogo width={44} onDark /> : <Text numberOfLines={1} style={[styles.brand, showModeToggle && styles.brandCompact]}>{title}</Text>}</View>
 
-      {showModeToggle ? <EmergencyModeToggle active={emergencyActive} onSelect={active => {
-        setViewMode(active);
-        router.replace(active ? '/emergency/evacuation' as Href : '/(tabs)/home');
-      }} /> : null}
+      {showModeToggle ? <EmergencyModeToggle active={viewActive} onSelect={chooseMode} /> : null}
       {showNotifications ? <Pressable accessibilityRole="button" accessibilityLabel={`Notifications, ${unreadCount} unread`} style={[styles.notifyButton, showModeToggle && { width: 36, marginLeft: 4 }]} onPress={onNotificationPress ?? (() => router.push('/notifications' as Href))}><Ionicons name="notifications-outline" size={22} color={colors.text.inverse} /><NotificationBadge visible={unreadCount > 0} /></Pressable> : null}
       </View>
-      {showModeToggle && emergencyFreshness !== 'verified' ? <Text accessibilityLiveRegion="polite" style={styles.modeSyncText}>{emergencyModeLoading ? 'Checking official Emergency Mode status…' : emergencyFreshness === 'cached' ? 'Showing saved Emergency Mode status. Reconnect to verify the current mode.' : 'Official Emergency Mode status is not verified.'}</Text> : null}
+      {showModeToggle && viewActive && officialEmergencyActive !== true ? (
+        <Text accessibilityLiveRegion="polite" style={styles.modeSyncText}>
+          {officialEmergencyActive === false
+            ? 'Emergency View preview · system-wide Emergency Mode is inactive.'
+            : 'Emergency View preview · official status is not verified.'}
+        </Text>
+      ) : showModeToggle && emergencyFreshness !== 'verified' ? (
+        <Text accessibilityLiveRegion="polite" style={styles.modeSyncText}>
+          {emergencyModeLoading ? 'Checking official Emergency Mode status…' : emergencyFreshness === 'cached' ? 'Showing saved Emergency Mode status. Reconnect to verify the current mode.' : 'Official Emergency Mode status is not verified.'}
+        </Text>
+      ) : null}
 
 
       <NavigationDrawer visible={drawerVisible} onClose={() => setDrawerVisible(false)} onNavigate={navigateTo} onLogout={signOut} />
@@ -88,7 +103,7 @@ function NavigationDrawer({
 }) {
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
-  const { viewActive: emergencyActive } = useEmergencyMode();
+  const { viewActive } = useEmergencyMode();
   const pathname = usePathname();
   const items = [
     { label: 'Profile', icon: 'person-outline' as const, onPress: () => onNavigate('/profile') },
@@ -117,7 +132,7 @@ function NavigationDrawer({
     <View style={styles.drawerOverlay}>
       <Pressable accessibilityRole="button" accessibilityLabel="Close menu" style={StyleSheet.absoluteFill} onPress={onClose} />
       <View style={styles.drawer} accessibilityViewIsModal>
-        <View style={[styles.drawerBrand, { paddingTop: insets.top + 6, backgroundColor: emergencyActive === true ? colors.danger : colors.primary }]}>
+        <View style={[styles.drawerBrand, { paddingTop: insets.top + 6, backgroundColor: viewActive ? colors.danger : colors.primary }]}>
           <View style={StyleSheet.absoluteFill} pointerEvents="none"><Image source={require('../../../assets/images/balagtas-municipal-hall.jpg')} style={{ width: '100%', height: '100%', opacity: 0.22 }} contentFit="cover" contentPosition={{ top: '30%', left: '50%' }} accessible={false} /></View>
           <BrandLogo width={54} onDark />
           <View style={{ flex: 1 }} />
@@ -201,6 +216,8 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 2,
   },
+  modeButtonSuggested: { backgroundColor: '#FEE2E2' },
+  emergencyModeText: { color: '#B91C1C' },
   modeText: {
     ...typography.styles.caption,
     fontFamily: fontFamily.semibold,

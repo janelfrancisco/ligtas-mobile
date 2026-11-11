@@ -38,7 +38,7 @@ type HomeAlert = {
 export default function HomeTabScreen() {
   const { t } = useLanguage();
   const { user } = useAuth();
-  const [alertState, setAlertState] = useState<{ owner?: string; scope?: string | null; attempt: number; alerts: HomeAlert[]; error: boolean } | null>(null);
+  const [alertState, setAlertState] = useState<{ owner?: string; scope?: string | null; attempt: number; alerts: HomeAlert[]; error: boolean; stale: boolean } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [weather, setWeather] = useState<BalagtasWeather | null>(null);
   const [weatherLoading, setWeatherLoading] = useState(true);
@@ -52,8 +52,8 @@ export default function HomeTabScreen() {
   const error = currentAlerts?.error ?? false;
 
   useEffect(() => {
-    return watchAlerts((items) => {
-    setAlertState({ owner: user?.id, scope: user?.barangayId, attempt, error: false, alerts: items.slice(0, 3).map((alert) => ({
+    return watchAlerts((items, info) => {
+    setAlertState({ owner: user?.id, scope: user?.barangayId, attempt, error: false, stale: info?.stale ?? false, alerts: items.slice(0, 3).map((alert) => ({
       id: alert.id,
       displayId: alert.displayId || alert.id,
       title: alert.title,
@@ -63,7 +63,10 @@ export default function HomeTabScreen() {
       icon: alert.category === 'Critical' ? 'alert-circle-outline' : alert.category === 'Weather' ? 'rainy-outline' : 'megaphone-outline',
       iconColor: alert.category === 'Critical' ? '#DC2626' : alert.category === 'Weather' ? '#D97706' : '#2E7D32',
     })) });
-  }, () => { setAlertState({ owner: user?.id, scope: user?.barangayId, attempt, alerts: [], error: true }); }, user?.barangayId);
+  }, () => { setAlertState((previous) => {
+    const sameScope = previous?.owner === user?.id && previous?.scope === user?.barangayId && previous?.attempt === attempt;
+    return { owner: user?.id, scope: user?.barangayId, attempt, alerts: sameScope ? previous.alerts : [], error: true, stale: true };
+  }); }, user?.barangayId);
   }, [attempt, user?.id, user?.barangayId]);
 
   useEffect(() => {
@@ -154,9 +157,11 @@ export default function HomeTabScreen() {
         </Pressable>
       </View>
 
-      {loading || error || alerts.length === 0 ? (
+      {loading || alerts.length === 0 ? (
         <View style={styles.feedState}><FeedState loading={loading} error={error} onRetry={() => { setAttempt(value => value + 1); }} /></View>
-      ) : alerts.map((alert) => (
+      ) : <>
+      {currentAlerts?.stale ? <Text style={{ ...typography.styles.caption, color: colors.text.secondary, marginTop: 8 }}>Saved alerts may be out of date. Reconnect to refresh.</Text> : null}
+      {alerts.map((alert) => (
         <Pressable key={alert.id} accessibilityRole="button" accessibilityLabel={alert.title} onPress={() => router.push({ pathname: '/alert-details', params: { alertId: alert.id } })} style={({ pressed }) => pressed && { opacity: 0.75 }}><BaseCard style={[styles.alertItem, { backgroundColor: alert.accent }]} backgroundColor={alert.accent}>
           <View style={styles.alertItemHeader}>
             <View style={[styles.alertIconCircle, { backgroundColor: `${alert.iconColor}1A` }]}>
@@ -172,6 +177,7 @@ export default function HomeTabScreen() {
           </View>
         </BaseCard></Pressable>
       ))}
+      </>}
 
       <Text style={styles.sectionTitle}>Quick Actions</Text>
 

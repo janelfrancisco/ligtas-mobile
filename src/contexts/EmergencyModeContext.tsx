@@ -1,11 +1,20 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { doc, getDocFromServer, onSnapshot } from 'firebase/firestore';
 import { AppState, type AppStateStatus } from 'react-native';
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
 
 import { useAuth } from '@/contexts/AuthContext';
 import { db } from '@/services/firebase';
-import { emergencyViewActive, normalizeEmergencyMode, shouldApplyEmergencyMode, shouldRefreshEmergencyModeOnForeground, type EmergencyModeState } from '@/services/emergencyModeState';
+import {
+  emergencyViewActive,
+  INITIAL_EMERGENCY_VIEW_STATE,
+  normalizeEmergencyMode,
+  reduceEmergencyViewState,
+  shouldApplyEmergencyMode,
+  shouldRefreshEmergencyModeOnForeground,
+  type EmergencyModeState,
+  type EmergencyViewMode,
+} from '@/services/emergencyModeState';
 
 type EmergencyModeValue = {
   active: boolean | null;
@@ -13,17 +22,21 @@ type EmergencyModeValue = {
   setViewMode: (active: boolean) => void;
   loading: boolean;
   freshness: 'unknown' | 'cached' | 'verified';
+  selectedMode: EmergencyViewMode;
+  selectMode: (mode: EmergencyViewMode) => boolean;
 };
 
 const EmergencyModeContext = createContext<EmergencyModeValue | undefined>(undefined);
 const CACHE_KEY = 'ligtas:system-settings:emergency-mode:v1';
+const VIEW_MODE_KEY = 'ligtas:emergency-view:v1:';
 const FOREGROUND_REFRESH_INTERVAL_MS = 60_000;
 type EmergencyModeSyncState = { uid: string | null; mode: EmergencyModeState | null; loading: boolean; freshness: 'unknown' | 'cached' | 'verified' };
 
 export function EmergencyModeProvider({ children }: { children: ReactNode }) {
   const { user, initializing } = useAuth();
   const [syncState, setSyncState] = useState<EmergencyModeSyncState>({ uid: null, mode: null, loading: true, freshness: 'unknown' });
-  const [viewPreference, setViewPreference] = useState<{ uid: string; active: boolean } | null>(null);
+  const [viewState, dispatchView] = useReducer(reduceEmergencyViewState, INITIAL_EMERGENCY_VIEW_STATE);
+  const viewPreferenceGeneration = useRef(0);
   const modeRef = useRef<EmergencyModeState | null>(null);
   const freshnessRef = useRef<'unknown' | 'cached' | 'verified'>('unknown');
   const lastModeCheckAt = useRef(0);
@@ -31,11 +44,26 @@ export function EmergencyModeProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (initializing) return undefined;
+    const uid = user?.id ?? null;
+    const generation = ++viewPreferenceGeneration.current;
+    let active = true;
+    dispatchView({ type: 'reset', uid });
+    if (!uid) return () => { active = false; };
+
+    void AsyncStorage.getItem(`${VIEW_MODE_KEY}${uid}`).then((saved) => {
+      if (!active || generation !== viewPreferenceGeneration.current) return;
+      if (saved === 'regular' || saved === 'emergency') dispatchView({ type: 'select', mode: saved, uid });
+    }).catch(() => undefined);
+
+    return () => { active = false; };
+  }, [initializing, user?.id]);
+
+  useEffect(() => {
+    if (initializing) return undefined;
     const uid = user?.id;
     let active = true;
     modeRef.current = null;
     freshnessRef.current = 'unknown';
-
     if (!uid) {
       return () => { active = false; };
     }
@@ -60,6 +88,7 @@ export function EmergencyModeProvider({ children }: { children: ReactNode }) {
       }
       modeRef.current = next;
       freshnessRef.current = fromCache ? 'cached' : 'verified';
+      dispatchView({ type: 'official-status', active: next.active });
       setSyncState({ uid, mode: next, loading: false, freshness: freshnessRef.current });
       void AsyncStorage.setItem(CACHE_KEY, JSON.stringify(next)).catch(() => undefined);
     };
@@ -112,11 +141,23 @@ export function EmergencyModeProvider({ children }: { children: ReactNode }) {
   const currentSync = user?.id === syncState.uid ? syncState : null;
   const loading = initializing || (Boolean(user?.id) && (!currentSync || currentSync.loading));
   const officialActive = currentSync?.mode?.active ?? null;
-  const personalChoice = user?.id && viewPreference?.uid === user.id ? viewPreference.active : null;
+  const selectedMode = user?.id && viewState.uid === user.id ? viewState.selectedMode : 'regular';
+  const personalChoice = user?.id && viewState.uid === user.id ? selectedMode === 'emergency' : null;
   const viewActive = emergencyViewActive(officialActive, personalChoice);
-  const setViewMode = (active: boolean) => {
-    if (user?.id) setViewPreference({ uid: user.id, active });
-  };
-  return <EmergencyModeContext.Provider value={{ active: officialActive, viewActive, setViewMode, loading, freshness: currentSync?.freshness ?? 'unknown' }}>{children}</EmergencyModeContext.Provider>;
+  const selectMode = useCallback((mode: EmergencyViewMode) => {
+    const uid = user?.id;
+    if (!uid) return false;
+    viewPreferenceGeneration.current += 1;
+    dispatchView({ type: 'select', mode, uid });
+    void AsyncStorage.setItem(`${VIEW_MODE_KEY}${uid}`, mode).catch(() => undefined);
+    return true;
+  }, [user?.id]);
+  const setViewMode = useCallback((active: boolean) => {
+    void selectMode(active ? 'emergency' : 'regular');
+  }, [selectMode]);
+  return <EmergencyModeContext.Provider value={{
+    active: officialActive, viewActive, setViewMode, loading,
+    freshness: currentSync?.freshness ?? 'unknown', selectedMode, selectMode,
+  }}>{children}</EmergencyModeContext.Provider>;
 }
 export function useEmergencyMode() { const context = useContext(EmergencyModeContext); if (!context) throw new Error('useEmergencyMode must be used within EmergencyModeProvider'); return context; }

@@ -18,7 +18,11 @@ export function EmergencyModeToggle({ active, onSelect }: Props) {
     return () => progress.stopAnimation();
   }, [active, progress, reduceMotion]);
   const select = (next: boolean) => {
-    if (busy.current || next === active) return;
+    if (busy.current) return;
+    if (next === active) {
+      onSelect(next);
+      return;
+    }
     busy.current = true;
     setPending(next);
     Animated.timing(progress, { toValue: next ? 1 : 0, duration: reduceMotion ? 0 : 220, useNativeDriver: true }).start(({ finished }) => {

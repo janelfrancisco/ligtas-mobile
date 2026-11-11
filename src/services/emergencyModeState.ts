@@ -4,6 +4,30 @@ export type EmergencyModeState = {
   changedAtMillis: number | null;
 };
 
+export type EmergencyViewMode = 'regular' | 'emergency';
+export type EmergencyViewState = {
+  uid: string | null;
+  selectedMode: EmergencyViewMode;
+  officialActive: boolean | null;
+};
+export type EmergencyViewAction =
+  | { type: 'official-status'; active: boolean | null }
+  | { type: 'select'; mode: EmergencyViewMode; uid?: string | null }
+  | { type: 'reset'; uid?: string | null };
+
+export const INITIAL_EMERGENCY_VIEW_STATE: EmergencyViewState = {
+  uid: null,
+  selectedMode: 'regular',
+  officialActive: null,
+};
+
+/** System synchronization updates status only; the resident selects their own view. */
+export function reduceEmergencyViewState(state: EmergencyViewState, action: EmergencyViewAction): EmergencyViewState {
+  if (action.type === 'reset') return { ...INITIAL_EMERGENCY_VIEW_STATE, uid: action.uid ?? null };
+  if (action.type === 'official-status') return { ...state, officialActive: action.active };
+  return { ...state, uid: action.uid ?? state.uid, selectedMode: action.mode };
+}
+
 function timestampMillis(value: unknown): number | null {
   if (value instanceof Date) return Number.isFinite(value.getTime()) ? value.getTime() : null;
   if (typeof value === 'number') return Number.isFinite(value) ? value : null;
@@ -73,7 +97,8 @@ export function shouldRefreshEmergencyModeOnForeground(
   return previousState !== 'active' && nextState === 'active' && now - lastServerSyncAt >= minIntervalMs;
 }
 
-/** Personal navigation preference never changes the official emergency setting. */
+/** Residents default to Regular; official synchronization never forces a view change. */
 export function emergencyViewActive(officialActive: boolean | null, personalChoice: boolean | null) {
-  return personalChoice ?? officialActive === true;
+  void officialActive;
+  return personalChoice ?? false;
 }

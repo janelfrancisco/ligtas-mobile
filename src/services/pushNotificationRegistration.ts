@@ -43,6 +43,7 @@ const firestoreCodes = new Set([
 const internalCodes = new Set([
   'account-changed', 'expo-go', 'missing-expo-token', 'missing-project-id', 'no-auth',
   'not-physical-device', 'permission-not-granted', 'previous-account-registration', 'web',
+  'E_REGISTRATION_FAILED',
 ]);
 
 function safeCode(value: unknown): string {
@@ -61,13 +62,54 @@ function errorCode(error: unknown): unknown {
   return 'code' in error ? error.code : undefined;
 }
 
+function errorMessage(error: unknown): string | undefined {
+  if (!error || typeof error !== 'object') return undefined;
+  const message = (error as { message?: unknown }).message;
+  return typeof message === 'string' ? message : undefined;
+}
+
+function safeNativeDetail(message: string | undefined): string | undefined {
+  if (!message) return undefined;
+
+  let detail = message.trim();
+  if (/^Unable to get Firebase Messaging instance\./i.test(detail)) {
+    const causeSeparator = detail.lastIndexOf(' : ');
+    if (causeSeparator >= 0) detail = detail.slice(causeSeparator + 3);
+  } else {
+    detail = detail.replace(/^Fetching the token failed\.?\s*:?\s*/i, '');
+  }
+
+  detail = detail
+    .replace(/\b(?:ExponentPushToken|ExpoPushToken)\[[^\]\r\n]*\]/gi, '[redacted-push-token]')
+    .replace(/\b((?:FCM|Firebase|Expo|push|device|registration)\s+token)\s*[:=]?\s+([A-Za-z0-9:_+-]{16,})/gi, '$1 [redacted]')
+    .replace(/\bAIza[0-9A-Za-z_-]{20,}\b/g, '[redacted-api-key]')
+    .replace(/\bBearer\s+[^\s,;]+/gi, 'Bearer [redacted-token]')
+    .replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g, '[redacted-token]')
+    .replace(
+      /(["']?(?:access[_ -]?token|refresh[_ -]?token|id[_ -]?token|device[_ -]?token|push[_ -]?token|registration[_ -]?token|api[_ -]?key|client[_ -]?secret|secret|password|credential|private[_ -]?key|authorization)["']?\s*[:=]\s*)(?:Bearer\s+(?:\[[^\]]*\]|[^\s,;}\]]+)|\[[^\]]*\]|"[^"]*"|'[^']*'|[^\s,;}\]]+)/gi,
+      '$1[redacted]',
+    )
+    .replace(/https?:\/\/\S+/gi, '[redacted URL]')
+    .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, '[redacted email]')
+    .replace(/[A-Za-z0-9:_+-]{80,}/g, '[redacted-long-value]')
+    .replace(/[\u0000-\u001F\u007F]+/g, ' ')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+
+  if (!detail) return undefined;
+  if (detail.length <= 120) return detail;
+  const cutoff = detail.lastIndexOf(' ', 119);
+  return `${detail.slice(0, cutoff > 0 ? cutoff : 120).trimEnd()}…`;
+}
+
 export class PushNotificationError extends Error {
   readonly stage: PushFailureStage;
   readonly diagnosticCode: string;
 
-  constructor(stage: PushFailureStage, code: unknown = 'unknown') {
+  constructor(stage: PushFailureStage, code: unknown = 'unknown', nativeDetail?: string) {
     const diagnosticCode = safeCode(code);
-    super(`${messages[stage]} [PUSH:${stage}:${diagnosticCode}]`);
+    const detail = stage === 'native-token' && nativeDetail ? ` Native error: ${nativeDetail}` : '';
+    super(`${messages[stage]} [PUSH:${stage}:${diagnosticCode}]${detail}`);
     this.name = 'PushNotificationError';
     this.stage = stage;
     this.diagnosticCode = diagnosticCode;
@@ -80,7 +122,11 @@ export function pushError(stage: PushFailureStage, code: unknown = 'unknown'): P
 
 export function asPushError(stage: PushFailureStage, error: unknown): PushNotificationError {
   if (error instanceof PushNotificationError) return error;
-  return new PushNotificationError(stage, errorCode(error));
+  return new PushNotificationError(
+    stage,
+    errorCode(error),
+    stage === 'native-token' ? safeNativeDetail(errorMessage(error)) : undefined,
+  );
 }
 
 export async function atPushStage<T>(stage: PushFailureStage, operation: () => Promise<T> | T): Promise<T> {

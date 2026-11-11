@@ -7,6 +7,7 @@ export type OfficialReportType = 'Flooding' | 'Road Obstruction';
 export type OfficialReportStatus = 'Pending' | 'Verified' | 'Rejected' | 'Resolved';
 export type OfficialReport = {
   id: string;
+  displayId?: string;
   type: OfficialReportType;
   location: string;
   barangay: string;
@@ -56,6 +57,7 @@ export function OfficialReportsProvider({ children }: { children: ReactNode }) {
     const unsubscribe = watchReports((items) => {
       setSnapshotState({ ownerKey, attempt, error: false, reports: items.map((report) => ({
         id: report.id,
+        displayId: report.displayId,
         type: report.type,
         location: report.location,
         barangay: report.barangay,

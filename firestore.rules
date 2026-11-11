@@ -82,7 +82,7 @@ service cloud.firestore {
       allow update: if admin() || attendanceOccupancyChange(id);
     }
     function validReport(data) {
-      return signedIn() && data.reporterId == request.auth.uid && data.barangayId == profile().barangayId
+      return signedIn() && !data.keys().hasAny(['displayId']) && data.reporterId == request.auth.uid && data.barangayId == profile().barangayId
         && data.location is string && data.location.size() > 0 && data.location.size() <= 500
         && data.description is string && data.description.size() > 0 && data.description.size() <= 5000
         && data.priority in ['Normal', 'High', 'Critical']
@@ -160,6 +160,7 @@ service cloud.firestore {
     match /households/{id} {
       allow read: if member(id, resource.data) || inArea(resource.data);
       allow create: if signedIn() && request.resource.data.createdBy == request.auth.uid
+        && !request.resource.data.keys().hasAny(['displayId'])
         && request.resource.data.memberUids == [request.auth.uid] && profile().get('householdId', null) == null
         && profile().get('pendingHouseholdId', null) == null
         && request.resource.data.barangayId == profile().barangayId

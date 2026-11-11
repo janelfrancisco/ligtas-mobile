@@ -1,7 +1,7 @@
 import { reportLocationInput } from './reportLocations';
 import { incidentRoadPath } from './approvedRoadIssues';
 import { assertBarangayReportReviewer, buildReportReview } from './reportReview';
-import { reportBarangayLabel } from '@/services/reportPresentation';
+import { reportBarangayLabel, reportDisplayId } from '@/services/reportPresentation';
 import { reportPhotoFile } from '@/services/reportPhotoFile';
 import {
   query, where, or, runTransaction,
@@ -58,6 +58,7 @@ const CLOUDINARY_UPLOAD_PRESET = "ligtas_reports";
 
 export type SyncedReport = {
   id: string;
+  displayId?: string;
   type: "Flooding" | "Road Obstruction";
   location: string;
   barangay: string;
@@ -238,7 +239,7 @@ async function requireOfficialProfile() {
 function feedReportFromDoc(id: string, data: any): FeedReport {
   return {
     id,
-    displayId: typeof data.displayId === "string" && data.displayId ? data.displayId : id,
+    displayId: reportDisplayId(data.displayId),
     location: String(data.location ?? data.address ?? "No location provided."),
     description: String(
       data.description ?? data.details ?? "No description provided.",
@@ -258,7 +259,7 @@ function feedReportFromDoc(id: string, data: any): FeedReport {
 function myReportFromDoc(id: string, data: any): MyReport {
   return {
     id,
-    displayId: typeof data.displayId === "string" && data.displayId ? data.displayId : id,
+    displayId: reportDisplayId(data.displayId),
     type: reportType(data),
     verification: normalizeStatus(
       data.verification ?? data.status,
@@ -342,6 +343,7 @@ export function watchReports(
 
           return {
             id: item.id,
+            displayId: reportDisplayId(data.displayId),
             reporterId: String(data.reporterId ?? ''),
             priority: data.priority ?? reportPriority(data.waterLevel ?? data.floodingLevel, data.roadStatus),
             type: type === "Road Update" ? "Road Obstruction" : "Flooding",

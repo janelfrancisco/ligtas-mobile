@@ -19,7 +19,7 @@ export function AlertsScreen() {
   const { user } = useAuth();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedFilter, setSelectedFilter] = useState<AlertFilter>('All');
-  const [alertState, setAlertState] = useState<{ scope?: string | null; alerts: AlertCardData[]; error: boolean } | null>(null);
+  const [alertState, setAlertState] = useState<{ scope?: string | null; alerts: AlertCardData[]; error: boolean; stale: boolean } | null>(null);
   const current = alertState?.scope === user?.barangayId ? alertState : null;
   const alerts = useMemo(() => current?.alerts ?? [], [current]);
   const isLoading = !current;
@@ -27,11 +27,14 @@ export function AlertsScreen() {
 
   useEffect(() => {
     const unsubscribe = watchAlerts(
-      (nextAlerts) => {
-        setAlertState({ scope: user?.barangayId, alerts: nextAlerts, error: false });
+      (nextAlerts, info) => {
+        setAlertState({ scope: user?.barangayId, alerts: nextAlerts, error: false, stale: info?.stale ?? false });
       },
       () => {
-        setAlertState({ scope: user?.barangayId, alerts: [], error: true });
+        setAlertState((previous) => {
+          const sameScope = previous?.scope === user?.barangayId;
+          return { scope: user?.barangayId, alerts: sameScope ? previous?.alerts ?? [] : [], error: true, stale: true };
+        });
       },
       user?.barangayId,
     );
@@ -87,10 +90,13 @@ export function AlertsScreen() {
       <View style={styles.alertList}>
         {isLoading ? (
           <EmptyState title="Loading alerts" description="Checking the latest LGU advisories." style={styles.emptyState} />
+        ) : filteredAlerts.length > 0 ? (
+          <>
+            {current?.stale ? <Text style={styles.staleNotice}>Saved alerts may be out of date. Reconnect to refresh.</Text> : null}
+            {filteredAlerts.map((alert) => <AlertCard key={alert.id} {...alert} onPress={handleAlertPress} />)}
+          </>
         ) : hasError ? (
           <EmptyState title="Unable to load alerts" description="Check your connection and account access." style={styles.emptyState} />
-        ) : filteredAlerts.length > 0 ? (
-          filteredAlerts.map((alert) => <AlertCard key={alert.id} {...alert} onPress={handleAlertPress} />)
         ) : (
           <EmptyState title="No alerts available" description="You're all caught up." style={styles.emptyState} />
         )}
@@ -123,6 +129,12 @@ const styles = StyleSheet.create({
   },
   alertList: {
     marginHorizontal: 18,
+  },
+  staleNotice: {
+    ...typography.styles.caption,
+    color: colors.text.secondary,
+    marginTop: 4,
+    marginBottom: spacing.sm,
   },
   emptyState: {
     marginTop: spacing.lg,

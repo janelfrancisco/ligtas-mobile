@@ -4,7 +4,7 @@ Build 8 used Expo 57, React Native 0.86, JDK 21 and Android SDK 36. Install the 
 
 ## Native configuration
 
-1. Keep the Firebase config for `ligtas-d7a4c` in the ignored root `google-services.json`. The Expo config uses that file or the path in `GOOGLE_SERVICES_JSON`. The generated project must copy it to `android/app/google-services.json`. Verify the root Gradle buildscript declares `classpath('com.google.gms:google-services:4.4.4')` and the app applies `com.google.gms.google-services` once.
+1. Keep the Firebase config for `ligtas-d7a4c` in the ignored root `google-services.json`. The Expo config uses that file or the path in `GOOGLE_SERVICES_JSON`. The generated project must copy it to `android/app/google-services.json`. Verify the root Gradle buildscript declares `classpath('com.google.gms:google-services:4.4.4')` and the app applies `com.google.gms.google-services` once. The ignored Android folder may be built directly without running Expo prebuild, so the app-level plugin line must already be present; the root classpath alone is not enough. If regenerating this folder, preserve its local signing configuration and other native changes.
 2. If the generated app Gradle script points Hermes at the old React Native SDK path, replace the `hermesCommand` assignment in the app's `react` block with:
 
    ```groovy
@@ -31,4 +31,4 @@ Set-Location android
 .\gradlew.bat --console=plain :app:createBundleReleaseJsAndAssets --rerun :app:assembleRelease
 ```
 
-The APK is written to `android/app/build/outputs/apk/release/app-release.apk` relative to the repository root. Check its package and version using `aapt dump badging` and compare the signer digest from `apksigner verify --print-certs` with an original EAS APK. Confirm Firebase resources and the production API URL are packaged. Smoke test the update on an Android device before distribution.
+The APK is written to `android/app/build/outputs/apk/release/app-release.apk` relative to the repository root. Check its package and version using `aapt dump badging` and compare the signer digest from `apksigner verify --print-certs` with an original EAS APK. Confirm `google_app_id` and `gcm_defaultSenderId` exist in the release resource table alongside the production API URL; this catches a missing app-level Google Services plugin even when `google-services.json` is present. Smoke test the update on an Android device before distribution.

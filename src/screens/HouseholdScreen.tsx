@@ -72,7 +72,7 @@ function MembershipRequests({ householdId }: { householdId?: string }) {
   };
   return <View>{requests.filter((request) => !householdId || request.status === 'Pending').map((request) =>
     <BaseCard key={request.id} style={styles.formCard}>
-      <Text style={styles.label}>{householdId ? request.name : request.householdId}</Text>
+      <Text style={styles.label}>{householdId ? request.name : 'Household membership request'}</Text>
       <Text>{request.relationship} - {request.status}</Text>
       {householdId && request.status === 'Pending' ? <View style={{ flexDirection: 'row', gap: 12 }}>
         <PrimaryButton title="Approve" disabled={!!busy} onPress={() => decide(request, true)} />
@@ -96,7 +96,7 @@ function JoinHousehold({ onBack }: { onBack: () => void }) {
   };
   return <View><BackButton onPress={onBack} /><Text style={styles.pageTitle}>Join Household</Text>
     <BaseCard style={styles.formCard}>
-      <FormField label="Household ID" value={householdId} setValue={setHouseholdId} placeholder="H-..." />
+      <FormField label="Household ID or Reference" value={householdId} setValue={setHouseholdId} placeholder="HH-00001 or scan QR" />
       <FormField label="Relationship to Head" value={relationship} setValue={setRelationship} placeholder="e.g. Daughter" />
       {error ? <Text style={styles.error}>{error}</Text> : null}
     </BaseCard><PrimaryButton title={busy ? 'Sending...' : 'Request Membership'} disabled={busy} onPress={join} style={styles.bottomAction} />
@@ -133,7 +133,7 @@ function HouseholdDashboard({ household }: { household: Household }) {
     try {
       await Share.share({
         title: 'Join my LigTAS household',
-        message: `Join ${household.name} in LigTAS. Open Household > Join Household and enter ${household.id}, or scan this QR value: ${householdQr(household.id)}. Your request must be approved by the household head.`,
+        message: `Join ${household.name} in LigTAS. Open Household > Join Household and enter ${household.displayId ?? 'the reference shown in the app'} (legacy code ${household.id} also works), or scan this compatible QR value: ${householdQr(household.id)}. Your request must be approved by the household head.`,
       });
     } catch {
       Alert.alert('Sharing unavailable', 'Could not open the device share sheet. You can share the Household ID manually.');
@@ -146,7 +146,7 @@ function HouseholdDashboard({ household }: { household: Household }) {
       <View style={styles.summaryIcon}><Ionicons name="home" size={25} color={colors.primary} /></View>
       <View style={styles.summaryCopy}>
         <Text style={styles.householdName}>{household.name}</Text>
-        <Text style={styles.householdId}>Household ID: {household.id}</Text>
+        <Text style={styles.householdId}>Household reference: {household.displayId ?? 'Assigning reference…'}</Text>
         <Text style={styles.memberCount}>{household.members.length} household member{household.members.length === 1 ? '' : 's'}</Text>
       </View>
     </BaseCard>
@@ -157,6 +157,7 @@ function HouseholdDashboard({ household }: { household: Household }) {
     <Text style={styles.sectionTitle}>Household QR Code</Text>
     <BaseCard style={styles.qrCard}>
       <HouseholdQr value={householdQr(household.id)} size={132} />
+      <Text style={styles.modalId}>{household.displayId ?? 'Reference is being assigned'}</Text>
       <Text style={styles.qrDescription}>Show this Household QR code to Barangay Officials during evacuation check-in.</Text>
       <Pressable style={styles.enlargeButton} onPress={() => setQrVisible(true)}><Ionicons name="expand-outline" size={18} color={colors.primary} /><Text style={styles.enlargeText}>Enlarge QR Code</Text></Pressable>
     </BaseCard>
@@ -168,7 +169,7 @@ function HouseholdDashboard({ household }: { household: Household }) {
     <Modal transparent visible={qrVisible} animationType="fade" onRequestClose={() => setQrVisible(false)}>
       <Pressable style={styles.modalOverlay} onPress={() => setQrVisible(false)}>
         <Pressable style={styles.qrModal} onPress={() => {}}>
-          <Text style={styles.modalTitle}>{household.name}</Text><HouseholdQr value={householdQr(household.id)} size={228} /><Text style={styles.modalId}>{household.id}</Text>
+          <Text style={styles.modalTitle}>{household.name}</Text><HouseholdQr value={householdQr(household.id)} size={228} /><Text style={styles.modalId}>{household.displayId ?? 'Reference is being assigned'}</Text>
           <PrimaryButton title="Close" onPress={() => setQrVisible(false)} style={styles.closeButton} />
         </Pressable>
       </Pressable>

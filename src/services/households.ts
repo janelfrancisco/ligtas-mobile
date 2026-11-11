@@ -6,33 +6,70 @@ import { readWithTimeout } from '@/services/readTimeout';
 
 export type HouseholdMember = { id: string; name: string; relationship: string; userId?: string };
 export type HouseholdRecord = {
-  name: string; id: string; street: string; barangay: string; barangayId?: string;
+  name: string; id: string; displayId?: string; street: string; barangay: string; barangayId?: string;
   contact: string; head: string; members: HouseholdMember[]; createdBy?: string; memberUids?: string[];
 };
 export type HouseholdRequest = { id: string; householdId: string; userId: string; name: string; relationship: string; status: 'Pending' | 'Approved' | 'Rejected' };
+function householdDisplayId(value: unknown) {
+  if (typeof value !== 'string') return undefined;
+  const normalized = value.trim().toUpperCase();
+  return /^HH-\d{5,}$/.test(normalized) ? normalized : undefined;
+}
 function currentUser() {
   if (!auth.currentUser) throw new Error('Please log in first.');
   return auth.currentUser;
 }
 function fromDoc(id: string, data: any): HouseholdRecord {
-  return { id, name: String(data.name ?? data.householdName ?? 'Household'),
+  return { id, displayId: householdDisplayId(data.displayId), name: String(data.name ?? data.householdName ?? 'Household'),
     street: String(data.street ?? data.address ?? ''), barangay: String(data.barangay ?? data.barangayId ?? ''),
     barangayId: data.barangayId, contact: String(data.contact ?? data.contactNumber ?? ''),
     head: String(data.head ?? data.householdHead ?? ''), createdBy: data.createdBy,
     memberUids: data.memberUids ?? [], members: Array.isArray(data.members) ? data.members : [] };
 }
 const cacheKey = (id: string) => `ligtas:household:${currentUser().uid}:${id}`;
-export async function getHousehold(value: string) {
-  const id = parseHouseholdQr(value);
-  const key = cacheKey(id);
+
+async function resolveHouseholdId(value: string) {
+  const reference = parseHouseholdQr(value);
+  if (!reference.startsWith('HH-')) return reference;
+  const user = currentUser();
+  const baseUrl = String(process.env.EXPO_PUBLIC_API_URL ?? '').trim().replace(/\/+$/, '');
+  if (!/^https?:\/\//i.test(baseUrl)) throw new Error('Connect to the internet to look up this household reference. You can still scan its QR code.');
+  let response: Response;
   try {
+    const token = await user.getIdToken();
+    response = await fetch(`${baseUrl}/households/resolve`, {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ displayId: reference }),
+    });
+  } catch {
+    throw new Error('Unable to connect to the household lookup service. Check your connection and try again.');
+  }
+  const payload = await response.json().catch(() => null) as { data?: { id?: unknown }; error?: unknown } | null;
+  if (!response.ok) {
+    const message = typeof payload?.error === 'string' ? payload.error : 'Unable to look up this household reference.';
+    throw new Error(message);
+  }
+  const id = payload?.data?.id;
+  if (typeof id !== 'string' || !/^H-[A-Z0-9-]{5,36}$/i.test(id)) throw new Error('The household lookup returned an invalid record reference.');
+  return id.toUpperCase();
+}
+
+export async function getHousehold(value: string) {
+  const reference = parseHouseholdQr(value);
+  const key = cacheKey(reference);
+  try {
+    const id = await resolveHouseholdId(reference);
     const snapshot = await readWithTimeout(getDoc(doc(db, 'households', id)));
     if (!snapshot.exists()) return null;
     const household = fromDoc(id, snapshot.data());
     await AsyncStorage.setItem(key, JSON.stringify(household));
+    if (id !== reference) await AsyncStorage.setItem(cacheKey(id), JSON.stringify(household));
     return household;
   } catch (error) {
-    if ((error as { code?: string }).code !== 'unavailable' && !/timed out/i.test(String(error))) throw error;
+    const offline = (error as { code?: string }).code === 'unavailable'
+      || /timed out|unable to connect|connect to the internet/i.test(String(error));
+    if (!offline) throw error;
     const cached = await AsyncStorage.getItem(key);
     if (!cached) throw new Error('This household is not available offline. Use manual registration.');
     return JSON.parse(cached) as HouseholdRecord;
@@ -96,7 +133,7 @@ export async function updateHouseholdDetails(id: string, input: { name: string; 
 
 export async function requestHouseholdMembership(value: string, relationship: string) {
   const user = currentUser();
-  const householdId = parseHouseholdQr(value);
+  const householdId = await resolveHouseholdId(value);
   if (!relationship.trim()) throw new Error('Enter your relationship to the household head.');
   const requestRef = doc(db, 'householdRequests', `${householdId}_${user.uid}`);
   await runTransaction(db, async (transaction) => {
