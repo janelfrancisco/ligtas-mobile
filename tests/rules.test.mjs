@@ -264,7 +264,7 @@ test('household heads can edit supported details but cannot edit members or chan
   assert.deepEqual(unchanged.data(), activeRecord);
 });
 
-test('household membership approval requires a pending request and no active evacuation', async () => {
+test('a household head can review a cross-barangay request once active evacuation ends', async () => {
   const head = db('head');
   const addWithoutRequest = writeBatch(head);
   addWithoutRequest.update(doc(head, 'households/H-12345'), {
@@ -276,12 +276,18 @@ test('household membership approval requires a pending request and no active eva
   await assertFails(addWithoutRequest.commit());
 
   const member = db('other');
+  await assertSucceeds(updateDoc(doc(member, 'users/other'), { barangayId: 'wawa' }));
+  await assertFails(getDoc(doc(member, 'households/H-12345')));
   const request = writeBatch(member);
   request.set(doc(member, 'householdRequests/H-12345_other'), {
     householdId: 'H-12345', userId: 'other', name: 'Other', relationship: 'Resident', status: 'Pending',
   });
   request.update(doc(member, 'users/other'), { pendingHouseholdId: 'H-12345' });
   await assertSucceeds(request.commit());
+  const requests = (store) => getDocs(query(collection(store, 'householdRequests'), where('householdId', '==', 'H-12345')));
+  assert.equal((await assertSucceeds(requests(head))).docs[0].id, 'H-12345_other');
+  await assertFails(requests(db('outsider')));
+  await assertFails(getDoc(doc(member, 'households/H-12345')));
 
   const approve = () => {
     const batch = writeBatch(head);
@@ -337,6 +343,8 @@ test('household membership approval requires a pending request and no active eva
     assert.equal((await getDoc(doc(context.firestore(), 'activeEvacuations/H-12345'))).exists(), true);
   });
   await assertSucceeds(approve());
+  await assertSucceeds(getDoc(doc(member, 'households/H-12345')));
+  assert.equal((await getDoc(doc(member, 'users/other'))).get('barangayId'), 'wawa');
   await assertFails(updateDoc(doc(head, 'households/H-12345'), {
     members: [{ id: 'head', name: 'Head' }], memberUids: ['head'], updatedAt: serverTimestamp(),
   }));

@@ -100,6 +100,7 @@ export default function ReportsTabScreen() {
       <ScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
         <Text style={styles.title}>Reports</Text>
         <ReportsTabSwitcher

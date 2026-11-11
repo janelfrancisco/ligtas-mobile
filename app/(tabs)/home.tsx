@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, View } from 'react-native';
 
 import { FeedState } from '@/components/common/FeedState';
+import { StatusInfoButton } from '@/components/common/StatusInfoButton';
 import { BaseCard } from '@/components/cards/BaseCard';
 import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { AppHeader } from '@/components/layout/AppHeader';
@@ -125,7 +126,10 @@ export default function HomeTabScreen() {
       </BaseCard>
 
       <View style={styles.sectionHeaderRow}>
-        <Text style={styles.sectionTitle}>Latest Alerts</Text>
+        <View style={styles.alertHeading}>
+          <Text style={[styles.sectionTitle, styles.alertHeadingText]}>Latest Alerts</Text>
+          {stale ? <StatusInfoButton label="Saved alerts" message="Saved alerts may be out of date. Reconnect to refresh." /> : null}
+        </View>
         <Pressable accessibilityRole="button" style={styles.viewAllButton} onPress={() => router.push('/alerts')}>
           <Text style={styles.viewAll}>View All</Text>
         </Pressable>
@@ -134,7 +138,6 @@ export default function HomeTabScreen() {
       {loading || alerts.length === 0 ? (
         <View style={styles.feedState}><FeedState loading={loading} error={error} onRetry={retry} /></View>
       ) : <>
-      {stale ? <Text style={{ ...typography.styles.caption, color: colors.text.secondary, marginTop: 8 }}>Saved alerts may be out of date. Reconnect to refresh.</Text> : null}
       {alerts.map((alert) => (
         <Pressable key={alert.id} accessibilityRole="button" accessibilityLabel={alert.title} onPress={() => router.push({ pathname: '/alert-details', params: { alertId: alert.id } })} style={({ pressed }) => pressed && { opacity: 0.75 }}><BaseCard style={[styles.alertItem, { backgroundColor: alert.accent }]} backgroundColor={alert.accent}>
           <View style={styles.alertItemHeader}>
@@ -221,6 +224,8 @@ const styles = StyleSheet.create({
     marginBottom: 10,
     marginLeft: 1,
   },
+  alertHeading: { flex: 1, flexDirection: 'row', alignItems: 'center' },
+  alertHeadingText: { flexShrink: 1, marginVertical: 0 },
   sectionTitle: {
     ...typography.styles.title,
     fontFamily: fontFamily.bold,

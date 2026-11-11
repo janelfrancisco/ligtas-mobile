@@ -1,6 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useState } from 'react';
-import { Alert, Modal, Pressable, Share, StyleSheet, View } from 'react-native';
+import { Camera, CameraView, scanFromURLAsync } from 'expo-camera';
+import * as ImagePicker from 'expo-image-picker';
+import { useEffect, useRef, useState } from 'react';
+import { Alert, Keyboard, Modal, Pressable, Share, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PrimaryButton } from '@/components/buttons/PrimaryButton';
 import { LocalizedText as Text } from '@/components/common/LocalizedText';
@@ -12,7 +15,7 @@ import { ScreenContainer } from '@/components/layout/ScreenContainer';
 import QRCode from 'react-native-qrcode-svg';
 import { createHousehold, watchHousehold, requestHouseholdMembership, watchHouseholdRequests, decideHouseholdRequest, updateHouseholdDetails, type HouseholdRequest, type HouseholdRecord } from '@/services/households';
 import { useAuth } from '@/contexts/AuthContext';
-import { householdQr } from '@/services/validation';
+import { householdQr, parseHouseholdQr } from '@/services/validation';
 import { colors, fontFamily, radius, spacing, typography } from '@/theme';
 
 type Member = { id: string; name: string; relationship: string };
@@ -87,8 +90,10 @@ function JoinHousehold({ onBack }: { onBack: () => void }) {
   const [relationship, setRelationship] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [scanner, setScanner] = useState(false);
   const join = async () => {
     if (busy) return;
+    Keyboard.dismiss();
     setBusy(true); setError('');
     try { await requestHouseholdMembership(householdId, relationship); onBack(); }
     catch (err) { setError(err instanceof Error ? err.message : 'Unable to send request.'); }
@@ -97,11 +102,88 @@ function JoinHousehold({ onBack }: { onBack: () => void }) {
   return <View><BackButton onPress={onBack} /><Text style={styles.pageTitle}>Join Household</Text>
     <BaseCard style={styles.formCard}>
       <FormField label="Household ID or Reference" value={householdId} setValue={setHouseholdId} placeholder="HH-00001 or scan QR" />
+      <SecondaryButton title="Scan Household QR" disabled={busy} onPress={() => { Keyboard.dismiss(); setScanner(true); }} />
       <FormField label="Relationship to Head" value={relationship} setValue={setRelationship} placeholder="e.g. Daughter" />
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+      {error ? <Text style={styles.error} accessibilityLiveRegion="polite">{error}</Text> : null}
     </BaseCard><PrimaryButton title={busy ? 'Sending...' : 'Request Membership'} disabled={busy} onPress={join} style={styles.bottomAction} />
+    {scanner ? <HouseholdScanner onClose={() => setScanner(false)} onScan={(reference) => {
+      setHouseholdId(reference);
+      setError('');
+      setScanner(false);
+    }} /> : null}
   </View>;
 }
+
+function HouseholdScanner({ onClose, onScan }: { onClose: () => void; onScan: (reference: string) => void }) {
+  const [cameraReady, setCameraReady] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const [error, setError] = useState('');
+  const finished = useRef(false);
+  const importing = useRef(false);
+
+  useEffect(() => {
+    let mounted = true;
+    void Camera.requestCameraPermissionsAsync().then(({ granted }) => {
+      if (!mounted) return;
+      if (granted) setCameraReady(true);
+      else setError('Allow camera access in Settings, choose a QR image, or enter the reference manually.');
+    }).catch(() => { if (mounted) setError('Unable to open the camera.'); });
+    return () => { mounted = false; };
+  }, []);
+
+  const accept = (value: string) => {
+    if (finished.current) return;
+    try {
+      const reference = parseHouseholdQr(value);
+      finished.current = true;
+      onScan(reference);
+    } catch {
+      setError('This is not a LigTAS household QR.');
+    }
+  };
+
+  const chooseImage = async () => {
+    if (importing.current || finished.current) return;
+    importing.current = true;
+    setPicking(true);
+    try {
+      const image = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'] });
+      if (image.canceled || finished.current) return;
+      const codes = await scanFromURLAsync(image.assets[0].uri, ['qr']);
+      if (finished.current) return;
+      if (codes.length === 1) accept(codes[0].data);
+      else setError('Choose an image with one clear household QR code.');
+    } catch {
+      if (!finished.current) setError('Unable to read the QR image.');
+    } finally {
+      importing.current = false;
+      if (!finished.current) setPicking(false);
+    }
+  };
+
+  const close = () => { finished.current = true; onClose(); };
+  return (
+    <Modal visible animationType="slide" onRequestClose={close}>
+      <SafeAreaView style={scannerStyles.screen}>
+        <Text style={styles.pageTitle}>Scan Household QR</Text>
+        <View style={scannerStyles.preview}>
+          {cameraReady && !picking ? <CameraView style={StyleSheet.absoluteFill} facing="back"
+            barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+            onBarcodeScanned={({ data }) => { if (!importing.current) accept(data); }}
+            onMountError={() => { setCameraReady(false); setError('Unable to open the camera.'); }} /> : null}
+        </View>
+        {error ? <Text style={styles.error} accessibilityLiveRegion="polite">{error}</Text> : null}
+        <SecondaryButton title="Choose QR Image" disabled={picking} onPress={chooseImage} />
+        <SecondaryButton title="Cancel" onPress={close} />
+      </SafeAreaView>
+    </Modal>
+  );
+}
+
+const scannerStyles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: '#F8FAFC', padding: spacing.lg, gap: spacing.sm },
+  preview: { flex: 1, overflow: 'hidden', borderRadius: radius.md, backgroundColor: '#17263A' },
+});
 
 function CreateHousehold({ onBack, onCreate }: { onBack: () => void; onCreate: (household: Household) => void }) {
   const { user } = useAuth();
@@ -212,7 +294,7 @@ function EditHouseholdModal({ household, onClose }: { household: Household; onCl
 }
 
 function BackButton({ onPress }: { onPress: () => void }) { return <Pressable style={styles.backButton} onPress={onPress}><Ionicons name="arrow-back" size={21} color={colors.text.primary} /><Text style={styles.backText}>Back</Text></Pressable>; }
-function FormField({ label, value, setValue, placeholder, keyboardType }: { label: string; value: string; setValue: (value: string) => void; placeholder: string; keyboardType?: 'phone-pad' }) { return <View style={styles.field}><Text style={styles.label}>{label}</Text><TextInput value={value} onChangeText={setValue} placeholder={placeholder} placeholderTextColor={colors.text.disabled} keyboardType={keyboardType} style={styles.input} /></View>; }
+function FormField({ label, value, setValue, placeholder, keyboardType }: { label: string; value: string; setValue: (value: string) => void; placeholder: string; keyboardType?: 'phone-pad' }) { return <View style={styles.field}><Text style={styles.label}>{label}</Text><TextInput accessibilityLabel={label} value={value} onChangeText={setValue} placeholder={placeholder} placeholderTextColor={colors.text.disabled} keyboardType={keyboardType} style={styles.input} /></View>; }
 function MemberRow({ member, onRemove }: { member: Member; onRemove?: () => void }) { return <View style={styles.memberRow}><View style={styles.memberAvatar}><Ionicons name="person" size={17} color={colors.primary} /></View><View style={styles.memberCopy}><Text style={styles.memberName}>{member.name}</Text><Text style={styles.memberRelationship}>{member.relationship}</Text></View>{onRemove ? <Pressable onPress={onRemove} hitSlop={8}><Ionicons name="close-circle-outline" size={21} color={colors.text.secondary} /></Pressable> : null}</View>; }
 function InfoRow({ icon, label, value }: { icon: 'location-outline' | 'call-outline' | 'person-outline'; label: string; value: string }) { return <View style={styles.infoRow}><Ionicons name={icon} size={19} color={colors.primary} /><View style={styles.infoCopy}><Text style={styles.infoLabel}>{label}</Text><Text style={styles.infoValue}>{value}</Text></View></View>; }
 function HouseholdQr({ size, value }: { size: number; value: string }) { return <QRCode value={value} size={size} quietZone={12} />; }

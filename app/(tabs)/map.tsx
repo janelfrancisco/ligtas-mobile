@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import type { LatLng } from 'react-native-maps';
 import { Ionicons } from '@expo/vector-icons';
 import { BalagtasStreetMap } from '@/components/map/BalagtasStreetMap';
+import { LocalizedText as Text } from '@/components/common/LocalizedText';
 
 import { AppHeader } from "@/components/layout/AppHeader";
 import {
@@ -24,6 +25,7 @@ import {
 } from "@/services/balagtasBoundary";
 import { watchEvacuationCenters, watchRoads } from "@/services/mapData";
 import { useDeviceLocation } from '@/hooks/useDeviceLocation';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { locationStatusMessage } from '@/services/deviceLocation';
 import { colors, fontFamily, spacing, typography } from "@/theme";
 
@@ -39,6 +41,7 @@ export default function MapTabScreen() {
   >([]);
   const [roads, setRoads] = useState<Road[]>([]);
   const { location: currentLocation, accuracy, status: locationStatus } = useDeviceLocation();
+  const { t } = useLanguage();
   const [recenterRevision, setRecenterRevision] = useState(0);
   const [selectedCenter, setSelectedCenter] = useState<EvacuationCenter | null>(
     null,
@@ -99,8 +102,10 @@ export default function MapTabScreen() {
       >
         <BalagtasStreetMap data={mapData} selectedCenterId={selectedCenter?.id} selectedRoadId={selectedRoad?.id} recenterLocationRequest={recenterRevision} onCenter={showCenterDetails} onRoad={showRoadDetails} />
         <MapLegend />
-        <View pointerEvents="none" style={styles.locationMessage}><Text style={styles.locationMessageText}>{locationStatusMessage(locationStatus, accuracy)}</Text></View>
-        <Pressable accessibilityRole="button" accessibilityLabel="Recenter map on my current location" accessibilityState={{ disabled: !currentLocation }} disabled={!currentLocation} style={[styles.recenterButton, !currentLocation && styles.recenterButtonDisabled]} onPress={() => setRecenterRevision(value => value + 1)}>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('Recenter map on my current location')} disabled={!currentLocation && locationStatus === 'checking'} style={[styles.recenterButton, !currentLocation && styles.recenterButtonDisabled]} onPress={() => {
+          if (currentLocation) setRecenterRevision(value => value + 1);
+          else Alert.alert(t('Current location unavailable'), t(locationStatusMessage(locationStatus, accuracy)));
+        }}>
           <Ionicons name="locate" size={21} color={currentLocation ? colors.primary : colors.text.disabled} />
         </Pressable>
       </View>
@@ -148,8 +153,6 @@ const styles = StyleSheet.create({
     backgroundColor: "#B7CCCE",
     position: "relative",
   },
-  locationMessage: { position: 'absolute', top: spacing.md, left: spacing.md, right: 68, zIndex: 4, alignSelf: 'flex-start', maxWidth: 310, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.94)' },
-  locationMessageText: { ...typography.styles.caption, fontSize: 12, lineHeight: 16, color: colors.text.secondary },
   recenterButton: { position: 'absolute', top: 62, right: spacing.md, width: 44, height: 44, zIndex: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background.elevated, borderRadius: 22, elevation: 3 },
   recenterButtonDisabled: { opacity: 0.7 },
   swipeHint: {

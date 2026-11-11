@@ -23,7 +23,11 @@ test('household QR contains only a versioned identifier', () => {
   assert.equal(parseHouseholdQr(householdQr(id)), id);
   assert.equal(parseHouseholdQr('h-12345'), 'H-12345');
   assert.equal(parseHouseholdQr('hh-00001'), 'HH-00001');
+  assert.equal(parseHouseholdQr(' hh-0001 '), 'HH-0001');
+  assert.equal(parseHouseholdQr(householdQr('hh-00001')), 'HH-00001');
   assert.throws(() => parseHouseholdQr('{"app":"other","version":1}'));
+  assert.throws(() => parseHouseholdQr('{invalid'), /not a LigTAS household QR/);
+  assert.throws(() => parseHouseholdQr('HH-001'));
   assert.throws(() => parseHouseholdQr('https://example.org'));
 });
 test('priority sorts dangerous observations first without verifying them', () => {

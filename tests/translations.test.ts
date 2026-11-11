@@ -30,3 +30,13 @@ test('unknown report content is preserved in Filipino mode', () => {
     'Water is rising beside our house',
   );
 });
+
+test('household, report and offline indicators are localized without changing English labels', () => {
+  for (const label of ['Scan Household QR', 'Choose QR Image', 'Pending upload', 'A — Start', 'B — End',
+    'Emergency View preview', 'Saved alerts', 'No household with that reference was found.',
+    'You already have a request awaiting approval.', 'Enter a valid household ID or reference number, or scan its QR code.',
+    'Connection timed out. Check your connection and try again.']) {
+    assert.notEqual(translateText(label, 'Filipino'), label);
+    assert.equal(translateText(label, 'English'), label);
+  }
+});

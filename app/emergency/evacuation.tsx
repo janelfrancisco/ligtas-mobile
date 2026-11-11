@@ -1,8 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import type { LatLng } from 'react-native-maps';
 import { BalagtasStreetMap } from '@/components/map/BalagtasStreetMap';
+import { LocalizedText as Text } from '@/components/common/LocalizedText';
+import { StatusInfoButton } from '@/components/common/StatusInfoButton';
 
 import { AppHeader } from '@/components/layout/AppHeader';
 import { MapBottomSheet } from '@/components/map/MapBottomSheet';
@@ -13,7 +15,7 @@ import { watchEvacuationCenters, watchRoads } from '@/services/mapData';
 import { useDeviceLocation } from '@/hooks/useDeviceLocation';
 import { locationStatusMessage } from '@/services/deviceLocation';
 import { directDistanceMeters, isAvailableEvacuationCenter, mapDirectionsUrl, nearestAvailableEvacuationCenter } from '@/services/mapNavigation';
-import { useEmergencyMode } from '@/contexts/EmergencyModeContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { colors, fontFamily, radius, shadows, spacing, typography } from '@/theme';
 import type { EvacuationCenter } from '@/components/map/EvacuationCenterCard';
 
@@ -30,7 +32,8 @@ export default function EvacuationScreen() {
   const { location: currentLocation, accuracy, status: locationStatus } = useDeviceLocation();
   const [centerSyncState, setCenterSyncState] = useState<'unknown' | 'cached' | 'verified'>('unknown');
   const [recenterRevision, setRecenterRevision] = useState(0);
-  const { active: emergencyActive, freshness: emergencyFreshness } = useEmergencyMode();
+  const { t } = useLanguage();
+  const showMessage = (title: string, message: string) => Alert.alert(t(title), t(message));
 
   useEffect(() => watchEvacuationCenters(setCenters, () => { setCenters([]); setCenterSyncState('unknown'); }, setCenterSyncState), []);
 
@@ -63,25 +66,19 @@ export default function EvacuationScreen() {
 
   const navigate = (center: EvacuationCenter) => {
     if (!currentLocation) {
-      Alert.alert('Current location unavailable', locationStatusMessage(locationStatus, accuracy));
+      showMessage('Current location unavailable', locationStatusMessage(locationStatus, accuracy));
       return;
     }
     if (centerSyncState !== 'verified' || !isAvailableEvacuationCenter(center)) {
-      Alert.alert('Destination availability unverified', 'Connect to refresh evacuation center availability before opening directions.');
+      showMessage('Destination availability unverified', 'Connect to refresh evacuation center availability before opening directions.');
       return;
     }
     Linking.openURL(mapDirectionsUrl(center, currentLocation)).catch(() => {
-      Alert.alert('Directions unavailable', 'Could not open driving directions. Check your connection and maps app.');
+      showMessage('Directions unavailable', 'Could not open driving directions. Check your connection and maps app.');
     });
   };
 
-  const modeMessage = emergencyActive === true
-    ? emergencyFreshness === 'verified' ? 'Official Emergency Mode is active.' : 'Emergency Mode was active in saved data; live status is not verified.'
-    : emergencyActive === false ? 'Official Emergency Mode is currently off.' : 'Official Emergency Mode status is not verified.';
-  const centerMessage = centerSyncState === 'verified'
-    ? 'Evacuation center availability is current.'
-    : 'Showing saved evacuation data. Center availability cannot be verified offline.';
-  const selectedCenter = selected ? balagtasCenters.find(center => center.id === selected.id) ?? selected : null;
+  const selectedCenter = selected ? balagtasCenters.find(center => center.id === selected.id) ?? null : null;
   const selectedDistance = selectedCenter && currentLocation && markerCoordinate(selectedCenter)
     ? directDistanceMeters(currentLocation, markerCoordinate(selectedCenter)!)
     : null;
@@ -93,12 +90,13 @@ export default function EvacuationScreen() {
         <BalagtasStreetMap data={mapData} selectedCenterId={selectedCenter?.id} recenterLocationRequest={recenterRevision} evacuationCenterMap onCenter={id => setSelected(balagtasCenters.find(center => center.id === id) ?? null)} onRoad={() => undefined} />
 
         <MapLegend />
-        <View pointerEvents="none" style={styles.statusMessage}>
-          <Text style={styles.statusMessageText}>{modeMessage}</Text>
-          <Text style={styles.statusMessageText}>{centerMessage}</Text>
-          <Text style={styles.statusMessageText}>{currentLocation && !isPointInBalagtas(currentLocation) ? 'Your current location is outside the Balagtas map area.' : locationStatusMessage(locationStatus, accuracy)}</Text>
-        </View>
-        <Pressable accessibilityRole="button" accessibilityLabel="Recenter map on my current location" accessibilityState={{ disabled: !mapLocation }} disabled={!mapLocation} style={[styles.recenterButton, !mapLocation && styles.recenterButtonDisabled]} onPress={() => setRecenterRevision(value => value + 1)}>
+        {centerSyncState !== 'verified' ? <StatusInfoButton label="Evacuation center status" style={styles.centerInfo}
+          icon={centerSyncState === 'cached' ? 'cloud-offline-outline' : 'information-circle-outline'}
+          message={centerSyncState === 'cached' ? 'Showing saved evacuation data. Center availability cannot be verified offline.' : 'Evacuation center availability is unverified. Connect to refresh.'} /> : null}
+        <Pressable accessibilityRole="button" accessibilityLabel={t('Recenter map on my current location')} disabled={!currentLocation && locationStatus === 'checking'} style={[styles.recenterButton, !mapLocation && styles.recenterButtonDisabled]} onPress={() => {
+          if (mapLocation) setRecenterRevision(value => value + 1);
+          else showMessage('Current location unavailable', currentLocation ? 'Your current location is outside the Balagtas map area.' : locationStatusMessage(locationStatus, accuracy));
+        }}>
           <Ionicons name="locate" size={21} color={mapLocation ? colors.primary : colors.text.disabled} />
         </Pressable>
       </View>
@@ -107,10 +105,10 @@ export default function EvacuationScreen() {
         collapsedHeight={72}
         handleContent={<Text style={styles.hint}>SWIPE UP FOR EVACUATION CENTERS</Text>}
         floatingAction={(
-          <Pressable accessibilityRole="button" accessibilityLabel="Nearest Evacuation" onPress={() => {
-            if (!currentLocation) Alert.alert('Current location unavailable', locationStatusMessage(locationStatus, accuracy));
-            else if (centerSyncState !== 'verified') Alert.alert('Availability unverified', 'Connect to refresh evacuation center availability before choosing a destination.');
-            else if (!nearestCenter) Alert.alert('No available evacuation center', 'No open center with valid coordinates and available capacity was found in the current Firestore data.');
+          <Pressable accessibilityRole="button" accessibilityLabel={t('Nearest Evacuation')} disabled={!currentLocation && locationStatus === 'checking'} onPress={() => {
+            if (!currentLocation) showMessage('Current location unavailable', locationStatusMessage(locationStatus, accuracy));
+            else if (centerSyncState !== 'verified') showMessage('Availability unverified', 'Connect to refresh evacuation center availability before choosing a destination.');
+            else if (!nearestCenter) showMessage('No available evacuation center', 'No open evacuation center with space available was found.');
             else setSelected(nearestCenter.center);
           }} style={[styles.nearest, (!currentLocation || centerSyncState !== 'verified' || !nearestCenter) && styles.nearestUnavailable]}>
             <Ionicons name="navigate" size={18} color="#FFF" />
@@ -165,8 +163,7 @@ export default function EvacuationScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#FFF' },
   map: { flex: 1, backgroundColor: '#B7CCCE', position: 'relative', overflow: 'hidden' },
-  statusMessage: { position: 'absolute', top: spacing.md, left: spacing.md, right: 70, zIndex: 4, gap: 2, maxWidth: 340, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.95)' },
-  statusMessageText: { ...typography.styles.caption, fontSize: 11, lineHeight: 15, color: colors.text.secondary },
+  centerInfo: { position: 'absolute', top: spacing.md, left: spacing.md, zIndex: 4, borderRadius: 22, backgroundColor: colors.background.elevated, elevation: 3 },
   recenterButton: { position: 'absolute', top: 62, right: spacing.md, width: 44, height: 44, zIndex: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background.elevated, borderRadius: 22, elevation: 3 },
   recenterButtonDisabled: { opacity: 0.7 },
   currentMarker: { width: 26, height: 26, borderRadius: 13, backgroundColor: 'rgba(59,130,246,0.18)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(59,130,246,0.28)', ...shadows.sm },

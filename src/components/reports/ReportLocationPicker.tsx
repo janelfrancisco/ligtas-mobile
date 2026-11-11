@@ -4,8 +4,9 @@ import { ActivityIndicator, Keyboard, Pressable, ScrollView, StyleSheet, View } 
 import * as Location from 'expo-location';
 import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { LocalizedTextInput as TextInput } from '@/components/common/LocalizedTextInput';
+import { StatusInfoButton } from '@/components/common/StatusInfoButton';
 import { ReportLocationMap } from './ReportLocationMap';
-import { hasReportPoint, localLocationSuggestions, mergeLocationSuggestions, pinnedLocation, reverseReportLocation, searchReportLocations, type LocationSuggestion, type Point, type ReportLocation } from '@/services/reportLocations';
+import { hasReportPoint, hasValidReportLocation, localLocationSuggestions, mergeLocationSuggestions, pinnedLocation, reverseReportLocation, searchReportLocations, type LocationSuggestion, type Point, type ReportLocation } from '@/services/reportLocations';
 import { colors, fontFamily, radius } from '@/theme';
 export function ReportLocationPicker({ value, onChange }: { value: ReportLocation; onChange: (value: ReportLocation) => void }) {
  const [endpoint, setEndpoint] = useState<'A' | 'B'>('A');
@@ -34,12 +35,12 @@ export function ReportLocationPicker({ value, onChange }: { value: ReportLocatio
  const onPoint = useCallback((requested: Point, pin: 'A' | 'B' = endpoint) => {
   const snapped = snapReportPoint(requested, pin === 'B' ? value.selectedRoadId : undefined);
   const point = snapped?.point ?? requested;
-  if (pin === 'B' && hasReportPoint(value)) { invalidate(); setLocating(false); setOpen(false); Keyboard.dismiss(); setNotice(snapped ? 'B snapped to the mapped road. Only the stretch between A and B is highlighted.' : 'No mapped road within 40 m. Move B closer to the same road; the preview currently shows a direct extent.'); onChange({ ...value, endPoint: point }); return; }
+  if (pin === 'B' && hasReportPoint(value)) { invalidate(); setLocating(false); setOpen(false); Keyboard.dismiss(); setNotice(snapped ? '' : 'Move B closer to the affected road.'); onChange({ ...value, endPoint: point }); return; }
   invalidate(); setLocating(false); const current = revision.current; const controller = new AbortController(); lookup.current = controller;
-  Keyboard.dismiss(); setOpen(false); setNotice('Finding the address for this pin…'); onChange({ ...pinnedLocation(point), endPoint: value.endPoint, selectedRoadId: snapped?.roadId });
+  Keyboard.dismiss(); setOpen(false); setNotice(''); onChange({ ...pinnedLocation(point), endPoint: value.endPoint, selectedRoadId: snapped?.roadId });
   reverseReportLocation(point, controller.signal).then(next => {
-   if (revision.current !== current) return; onChange({ ...next, endPoint: value.endPoint, selectedRoadId: snapped?.roadId }); setNotice(snapped ? 'A snapped to ' + snapped.name + '. Choose B along this road.' : next.address.startsWith('Near ') ? 'Address describes the nearest mapped place; your pin stays at the selected point.' : 'No street address is available here. The exact pin coordinates will be saved.');
-  }).catch(() => { if (revision.current === current) setNotice('Address lookup unavailable. The selected pin coordinates will still be saved.'); });
+   if (revision.current === current) onChange({ ...next, endPoint: value.endPoint, selectedRoadId: snapped?.roadId });
+  }).catch(() => { if (revision.current === current) setNotice('Address lookup unavailable. Your pin was kept.'); });
  }, [invalidate, onChange, endpoint, value]);
  const locate = async () => {
   invalidate(); const current = revision.current; setLocating(true); setNotice('');
@@ -72,10 +73,14 @@ export function ReportLocationPicker({ value, onChange }: { value: ReportLocatio
   </View> : null}
   <View style={styles.actions}><Pressable accessibilityRole="button" disabled={locating} onPress={locate} style={styles.smallButton}><Text style={styles.link}>{locating ? 'Finding your location…' : 'Use my location'}</Text></Pressable>
    {value.address ? <Pressable accessibilityRole="button" onPress={() => { invalidate(); setEndpoint('A'); setNotice(''); setLocating(false); onChange({ address: '' }); setOpen(true); }} style={styles.smallButton}><Text style={styles.link}>Clear</Text></Pressable> : null}</View>
-  <View style={styles.actions}>{(['A', 'B'] as const).map(pin => <Pressable key={pin} accessibilityRole="button" accessibilityState={{ selected: endpoint === pin }} disabled={pin === 'B' && !hasReportPoint(value)} onPress={() => { invalidate(); setEndpoint(pin); }} style={styles.smallButton}><Text style={styles.link}>{endpoint === pin ? '* ' : ''}{pin === 'A' ? 'A - Start' : 'B - End'}</Text></Pressable>)}{value.endPoint ? <Pressable accessibilityRole="button" onPress={() => { invalidate(); setEndpoint('A'); onChange({ ...value, endPoint: undefined }); }}><Text style={styles.link}>Remove B</Text></Pressable> : null}</View>
+  <View style={styles.actions}>
+   {(['A', 'B'] as const).map(pin => <Pressable key={pin} accessibilityRole="button" accessibilityState={{ selected: endpoint === pin }} disabled={pin === 'B' && !hasReportPoint(value)} onPress={() => { invalidate(); setLocating(false); setNotice(''); setEndpoint(pin); }} style={styles.smallButton}><Text style={styles.link}>{endpoint === pin ? '* ' : ''}{pin === 'A' ? 'A — Start' : 'B — End'}</Text></Pressable>)}
+   {value.endPoint ? <Pressable accessibilityRole="button" style={styles.smallButton} onPress={() => { invalidate(); setEndpoint('A'); setNotice(''); onChange({ ...value, endPoint: undefined }); }}><Text style={styles.link}>Remove B</Text></Pressable> : null}
+   <StatusInfoButton label="Report map help" icon="information-circle-outline" message="Tap the map to place A. For a stretch of road, select B and tap its end. Drag either pin to adjust it. The line marks the reported stretch." />
+  </View>
   <View style={styles.map}><ReportLocationMap value={value} endpoint={endpoint} onPoint={onPoint} onEndpoint={(point, pin) => { setEndpoint(pin); onPoint(point, pin); }} onError={setNotice} /></View>
-  <Text style={styles.help}>Select A, then B to mark the affected stretch. Tap the map or drag either pin. The connecting line shows the reported extent, not a navigation route.</Text>
-  {hasReportPoint(value) ? <Text style={styles.coordinate}>A: {value.latitude.toFixed(6)}, {value.longitude.toFixed(6)}{value.endPoint ? ` · B: ${value.endPoint.latitude.toFixed(6)}, ${value.endPoint.longitude.toFixed(6)}` : ''}</Text> : <Text style={styles.help}>Select a suggestion or place a pin before submitting.</Text>}
+  {!hasReportPoint(value) ? <Text style={styles.help}>Add point A to submit.</Text> : null}
+  {value.endPoint && !hasValidReportLocation(value) ? <Text style={styles.help}>Choose two distinct points inside Balagtas.</Text> : null}
   {notice ? <Text accessibilityLiveRegion="polite" style={styles.help}>{notice}</Text> : null}
   <Text style={styles.credit}>Place search: © OpenStreetMap contributors · Photon</Text>
  </View>;
@@ -85,7 +90,7 @@ const styles = StyleSheet.create({
  input: { minHeight: 46, borderRadius: radius.md, backgroundColor: colors.surface.elevated, padding: 12, fontSize: 13, color: colors.text.primary },
  box: { borderWidth: 1, borderColor: '#D6E3FB', borderRadius: radius.md, overflow: 'hidden', backgroundColor: colors.surface.default },
  listHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingLeft: 12 }, list: { maxHeight: 200 },
- smallButton: { padding: 10, minHeight: 44, justifyContent: 'center' }, actions: { flexDirection: 'row', justifyContent: 'space-between' }, link: { color: colors.primary, fontSize: 13, fontFamily: fontFamily.medium },
+ smallButton: { padding: 10, minHeight: 44, justifyContent: 'center' }, actions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center' }, link: { color: colors.primary, fontSize: 13, fontFamily: fontFamily.medium },
  suggestion: { padding: 12, minHeight: 56, borderTopWidth: 1, borderTopColor: '#edf2f7', gap: 3 }, name: { color: colors.text.primary, fontSize: 13, fontFamily: fontFamily.medium },
- help: { fontSize: 12, lineHeight: 17, color: colors.text.secondary }, message: { padding: 12, fontSize: 12, color: colors.text.secondary }, map: { height: 240, borderRadius: radius.md, overflow: 'hidden', borderWidth: 1, borderColor: '#D6E3FB' }, coordinate: { fontSize: 12, color: colors.primary }, credit: { fontSize: 10, color: colors.text.secondary },
+ help: { fontSize: 12, lineHeight: 17, color: colors.text.secondary }, message: { padding: 12, fontSize: 12, color: colors.text.secondary }, map: { height: 240, borderRadius: radius.md, overflow: 'hidden', borderWidth: 1, borderColor: '#D6E3FB' }, credit: { fontSize: 10, color: colors.text.secondary },
 });

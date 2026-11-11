@@ -43,11 +43,15 @@ export function householdQr(id: string) {
 export function parseHouseholdQr(value: string) {
   let id = value.trim();
   if (id.startsWith('{')) {
-    const payload = JSON.parse(id);
-    if (payload.app !== 'ligtas' || payload.version !== 1) throw new Error('This is not a LigTAS household QR.');
-    id = String(payload.householdId ?? '');
+    try {
+      const payload = JSON.parse(id);
+      if (payload?.app !== 'ligtas' || payload.version !== 1 || typeof payload.householdId !== 'string') throw new Error();
+      id = payload.householdId.trim();
+    } catch {
+      throw new Error('This is not a LigTAS household QR.');
+    }
   }
-  if (!/^H-[A-Z0-9-]{5,36}$/i.test(id) && !/^HH-\d{5,}$/i.test(id)) throw new Error('Enter a valid household ID or reference number, or scan its QR code.');
+  if (!/^H-[A-Z0-9-]{5,36}$/i.test(id) && !/^HH-\d{4,36}$/i.test(id)) throw new Error('Enter a valid household ID or reference number, or scan its QR code.');
   return id.toUpperCase();
 }
 

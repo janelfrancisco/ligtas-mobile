@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { colors, fontFamily, radius } from '@/theme';
 
 type Props = { active: boolean; officialActive: boolean; onSelect: (active: boolean) => void };
 export function EmergencyModeToggle({ active, officialActive, onSelect }: Props) {
   const { width } = useWindowDimensions();
+  const { t } = useLanguage();
   const compact = width < 360;
   const segmentWidth = compact ? 76 : 88;
   const reduceMotion = useReducedMotion();
@@ -16,8 +18,8 @@ export function EmergencyModeToggle({ active, officialActive, onSelect }: Props)
   }, [active, progress, reduceMotion]);
   return <View style={styles.track}>
     <Animated.View pointerEvents="none" style={[styles.indicator, { width: segmentWidth, backgroundColor: active ? '#FEE2E2' : '#FFFFFF', transform: [{ translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [0, segmentWidth] }) }] }]} />
-    {[false, true].map(emergency => <Pressable key={String(emergency)} accessibilityRole="button" accessibilityLabel={emergency ? 'Emergency' : 'Regular'} accessibilityState={{ selected: active === emergency, disabled: officialActive && !emergency }} accessibilityHint={officialActive ? "Official Emergency Mode is active" : "Changes your view only"} disabled={officialActive && !emergency} onPress={() => onSelect(emergency)} style={[styles.button, { width: segmentWidth }]}>
-      <Text style={[styles.text, compact && styles.compactText, active === emergency && { color: emergency ? '#B91C1C' : colors.primary }]}>{emergency ? 'Emergency' : 'Regular'}</Text>
+    {[false, true].map(emergency => <Pressable key={String(emergency)} accessibilityRole="button" accessibilityLabel={t(emergency ? 'Emergency' : 'Regular')} accessibilityState={{ selected: active === emergency, disabled: officialActive && !emergency }} accessibilityHint={t(officialActive ? 'Official Emergency Mode is active.' : 'Changes your view only')} disabled={officialActive && !emergency} onPress={() => onSelect(emergency)} style={[styles.button, { width: segmentWidth }]}>
+      <Text style={[styles.text, compact && styles.compactText, active === emergency && { color: emergency ? '#B91C1C' : colors.primary }]}>{t(emergency ? 'Emergency' : 'Regular')}</Text>
     </Pressable>)}
   </View>;
 }
