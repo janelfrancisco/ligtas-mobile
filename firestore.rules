@@ -1,3 +1,8 @@
+// Household membership model: households contain stable member IDs, optional userId links,
+// and memberUids for access. users.householdId/householdMemberId identify the approved link.
+// householdRequests contain requester name, selected memberId, requestType and decision.
+// Membership writes and household creation use authenticated backend transactions.
+// Residents read only their own requests, and heads read requests for their household.
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -14,38 +19,25 @@ service cloud.firestore {
     function published(data) { return data.get('status', '') in ['active', 'published', 'monitoring', 'Active', 'Published', 'Monitoring']; }
     function ownProfileChange() {
       let fields = request.resource.data.diff(resource.data).affectedKeys();
-      let id = request.resource.data.get('householdId', null);
-      return fields.hasOnly(['name', 'displayName', 'phone', 'address', 'barangayId', 'householdId', 'pendingHouseholdId',
+      return fields.hasOnly(['name', 'displayName', 'phone', 'address', 'barangayId',
         'notificationPreferences', 'readNotifications', 'language', 'preparednessChecklist', 'updatedAt'])
         && (request.resource.data.get('barangayId', null) == resource.data.get('barangayId', null)
-          || (resident() && exists(/databases/$(database)/documents/barangays/$(request.resource.data.barangayId))))
-        && (id == resource.data.get('householdId', null)
-          || (id != null && request.auth.uid in getAfter(/databases/$(database)/documents/households/$(id)).data.memberUids));
-    }
-    function headLinksMember(userId) {
-      let householdId = resource.data.get('pendingHouseholdId', '');
-      let requestId = householdId + '_' + userId;
-      let decision = getAfter(/databases/$(database)/documents/householdRequests/$(requestId)).data;
-      return head(householdId) && resource.data.get('householdId', null) == null
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['householdId', 'pendingHouseholdId', 'updatedAt'])
-        && request.resource.data.pendingHouseholdId == null
-        && decision.status in ['Approved', 'Rejected']
-        && (decision.status != 'Rejected' || request.resource.data.get('householdId', null) == resource.data.get('householdId', null))
-        && (decision.status != 'Approved' || (request.resource.data.householdId == householdId
-          && userId in getAfter(/databases/$(database)/documents/households/$(householdId)).data.memberUids));
+          || (resident() && exists(/databases/$(database)/documents/barangays/$(request.resource.data.barangayId))));
     }
     match /users/{id} {
-      allow get: if owner(id) || admin() || (official() && inArea(resource.data))
-        || head(resource.data.get('pendingHouseholdId', '__none__'));
+      allow get: if owner(id) || admin() || (official() && inArea(resource.data));
       allow list: if admin() || (official() && inArea(resource.data));
       allow create: if (owner(id) && request.resource.data.role == 'RESIDENT'
         && request.resource.data.get('householdId', null) == null
+        && request.resource.data.get('householdMemberId', null) == null
+        && request.resource.data.get('pendingHouseholdId', null) == null
+        && request.resource.data.get('pendingHouseholdRequestId', null) == null
         && ((request.resource.data.email is string && request.resource.data.email.size() > 0
               && request.resource.data.email == request.auth.token.get('email', null))
           || (request.resource.data.email == '' && request.auth.token.get('phone_number', null) is string
               && request.resource.data.phone == request.auth.token.phone_number))
         && exists(/databases/$(database)/documents/barangays/$(request.resource.data.barangayId))) || admin();
-      allow update: if admin() || (owner(id) && ownProfileChange()) || headLinksMember(id);
+      allow update: if admin() || (owner(id) && ownProfileChange());
       allow delete: if admin();
       match /devices/{deviceId} {
         allow read, delete: if owner(id);
@@ -157,38 +149,19 @@ service cloud.firestore {
         && mirror.get('photoUrl', null) == report.get('photoUrl', null)
         && mirror.status == report.roadStatus;
     }
+    function validHouseholdDetails() {
+      let next = request.resource.data;
+      return next.name is string && next.name.size() > 0 && next.name.size() <= 120
+        && next.street is string && next.street.size() > 0 && next.street.size() <= 250
+        && next.contact is string && next.contact.matches('9[0-9]{9}')
+        && next.updatedAt == request.time;
+    }
     match /households/{id} {
       allow read: if member(id, resource.data) || inArea(resource.data);
-      allow create: if signedIn() && request.resource.data.createdBy == request.auth.uid
-        && !request.resource.data.keys().hasAny(['displayId'])
-        && request.resource.data.memberUids == [request.auth.uid] && profile().get('householdId', null) == null
-        && profile().get('pendingHouseholdId', null) == null
-        && request.resource.data.barangayId == profile().barangayId
-        && request.resource.data.members is list && request.resource.data.members.size() > 0 && request.resource.data.members.size() <= 100
-        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.householdId == id;
-      allow update: if admin() || (head(id)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'street', 'contact', 'members', 'memberUids', 'updatedAt'])
-        && request.resource.data.members.size() <= 100
-        && ((request.resource.data.members == resource.data.members
-          && request.resource.data.memberUids == resource.data.memberUids)
-          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'memberUids', 'updatedAt'])
-            && validMemberAddition(id))));
-      allow delete: if admin();
-    }
-    function validMemberAddition(id) {
-      let before = resource.data.get('memberUids', [resource.data.createdBy]).toSet();
-      let after = request.resource.data.memberUids.toSet();
-      let added = after.difference(before);
-      let last = request.resource.data.memberUids[request.resource.data.memberUids.size() - 1];
-      let beforeMembers = resource.data.members.toSet();
-      let afterMembers = request.resource.data.members.toSet();
-      let newMember = request.resource.data.members[request.resource.data.members.size() - 1];
-      return after.hasAll(before) && (added.size() == 1 && added.hasOnly([last])
-        && afterMembers.hasAll(beforeMembers) && afterMembers.difference(beforeMembers).size() == 1
-        && newMember.id == last && newMember.userId == last
-        && getAfter(/databases/$(database)/documents/householdRequests/$(id + '_' + last)).data.status == 'Approved'
-        && getAfter(/databases/$(database)/documents/users/$(last)).data.householdId == id
-        && noActiveEvacuation(id));
+      // Admin SDK creates households and performs all member/link changes.
+      allow create, delete: if admin();
+      allow update: if admin() || (head(id) && validHouseholdDetails()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'street', 'contact', 'updatedAt']));
     }
     function noActiveEvacuation(id) {
       let path = /databases/$(database)/documents/activeEvacuations/$(id);
@@ -197,15 +170,7 @@ service cloud.firestore {
     }
     match /householdRequests/{id} {
       allow read: if owner(resource.data.userId) || head(resource.data.householdId);
-      allow create, update: if signedIn() && owner(request.resource.data.userId)
-        && id == request.resource.data.householdId + '_' + request.auth.uid
-        && request.resource.data.status == 'Pending' && profile().get('householdId', null) == null
-        && exists(/databases/$(database)/documents/households/$(request.resource.data.householdId))
-        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.pendingHouseholdId == request.resource.data.householdId;
-      allow update: if head(resource.data.householdId) && resource.data.status == 'Pending'
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'decidedBy', 'updatedAt'])
-        && request.resource.data.status in ['Approved', 'Rejected'] && request.resource.data.decidedBy == request.auth.uid
-        && (request.resource.data.status != 'Approved' || (resource.data.userId in getAfter(/databases/$(database)/documents/households/$(resource.data.householdId)).data.memberUids));
+      allow write: if false;
     }
     match /activeEvacuations/{id} {
       allow get: if signedIn() && (

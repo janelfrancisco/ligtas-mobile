@@ -10,7 +10,16 @@ export type HouseholdRecord = {
   name: string; id: string; displayId?: string; street: string; barangay: string; barangayId?: string;
   contact: string; head: string; members: HouseholdMember[]; createdBy?: string; memberUids?: string[];
 };
-export type HouseholdRequest = { id: string; householdId: string; userId: string; name: string; relationship: string; status: 'Pending' | 'Approved' | 'Rejected' };
+export type HouseholdRequest = {
+  id: string; householdId: string; userId: string; name: string; relationship: string;
+  status: 'Pending' | 'Approved' | 'Rejected'; requestType?: 'link_existing' | 'add_new';
+  memberId?: string | null; selectedMemberName?: string | null; decisionReason?: string | null;
+};
+export type HouseholdPreview = {
+  id: string; displayId?: string; name: string; head: string;
+  members: { id: string; name: string; relationship: string; linked: boolean }[];
+};
+export type MembershipSelection = { requestType: 'link_existing'; memberId: string } | { requestType: 'add_new'; relationship: string };
 function householdDisplayId(value: unknown) {
   if (typeof value !== 'string') return undefined;
   const normalized = value.trim().toUpperCase();
@@ -115,29 +124,38 @@ export async function requestHouseholdReference(id: string) {
     return displayId;
   } finally { clearTimeout(timer); }
 }
-export async function createHousehold(input: Omit<HouseholdRecord, 'id'>) {
+async function householdOperation<T>(path: string, body: object): Promise<T> {
   const user = currentUser();
-  const ref = doc(collection(db, 'households'));
-  const id = `H-${ref.id.toUpperCase()}`;
-  const profileRef = doc(db, 'users', user.uid);
-  if (!input.name.trim() || !input.street.trim() || !input.members.length) throw new Error('Complete household details and add its members.');
-  const contact = normalizePhone(input.contact);
-  if (input.members.length > 100 || input.members.some((member) => !member.name.trim() || !member.relationship.trim())
-    || new Set(input.members.map((member) => member.id)).size !== input.members.length) throw new Error('Check member names, relationships, and duplicate entries.');
-  await runTransaction(db, async (transaction) => {
-    const profile = (await transaction.get(profileRef)).data();
-    if (!profile?.barangayId) throw new Error('Select your barangay in your profile first.');
-    if (profile.householdId) throw new Error('You already belong to a household.');
-    if (profile.pendingHouseholdId) throw new Error('You have a membership request awaiting approval. Ask the household head to decide it first.');
-    const area = (await transaction.get(doc(db, 'barangays', profile.barangayId))).data();
-    if (!area) throw new Error('Your assigned barangay is unavailable. Update your profile.');
-    transaction.set(doc(db, 'households', id), { ...input, contact, householdId: id,
-      barangay: area.name || area.displayName || reportBarangayLabel(profile.barangayId),
-      barangayId: profile.barangayId, createdBy: user.uid, memberUids: [user.uid],
-      createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
-    transaction.update(profileRef, { householdId: id, updatedAt: serverTimestamp() });
-  });
-  return { ...input, id, contact, createdBy: user.uid, memberUids: [user.uid] };
+  const baseUrl = String(process.env.EXPO_PUBLIC_API_URL ?? '').trim().replace(/\/+$/, '');
+  if (!baseUrl.startsWith('https://') && !(__DEV__ && baseUrl.startsWith('http://'))) {
+    throw new Error('Household services are temporarily unavailable. Please try again.');
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 30_000);
+  try {
+    const token = await user.getIdToken();
+    if (auth.currentUser?.uid !== user.uid) throw new Error('Please sign in again.');
+    const response = await fetch(baseUrl + '/households' + path, {
+      method: 'POST', signal: controller.signal,
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+      body: JSON.stringify(body),
+    });
+    const payload = await response.json().catch(() => null);
+    if (!response.ok || !payload?.data) throw new Error(typeof payload?.error === 'string' ? payload.error : 'Unable to update household membership.');
+    return payload.data as T;
+  } catch (error) {
+    if (controller.signal.aborted || error instanceof TypeError) throw new Error('Unable to connect. Check your connection and try again.');
+    throw error;
+  } finally { clearTimeout(timer); }
+}
+
+export async function createHousehold(input: Omit<HouseholdRecord, 'id'>) {
+  const saved = await householdOperation<HouseholdRecord>('', input);
+  return fromDoc(saved.id, saved);
+}
+
+export function previewHouseholdMembership(reference: string) {
+  return householdOperation<HouseholdPreview>('/preview', { reference: parseHouseholdQr(reference) });
 }
 
 export async function updateHouseholdDetails(id: string, input: { name: string; street: string; contact: string }) {
@@ -187,65 +205,15 @@ export async function saveHouseholdWithMembers(household: HouseholdRecord, input
   } finally { clearTimeout(timer); }
 }
 
-export async function requestHouseholdMembership(value: string, relationship: string) {
-  const reference = parseHouseholdQr(value);
-  const relation = relationship.trim();
-  if (!relation || relation.length > 120) throw new Error('Enter your relationship to the household head (up to 120 characters).');
-  const user = currentUser();
-  const baseUrl = String(process.env.EXPO_PUBLIC_API_URL ?? '').trim().replace(/\/+$/, '');
-  if (!baseUrl.startsWith('https://') && !(__DEV__ && baseUrl.startsWith('http://'))) {
-    throw new Error('Household requests are temporarily unavailable. Please try again.');
-  }
-  const controller = new AbortController();
-  const request = async () => {
-    const token = await user.getIdToken();
-    if (controller.signal.aborted || auth.currentUser?.uid !== user.uid) throw new Error();
-    const response = await fetch(`${baseUrl}/households/join`, {
-      method: 'POST', signal: controller.signal,
-      headers: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ reference, relationship: relation }),
-    });
-    const payload = await response.json().catch(() => null) as { data?: { status?: unknown }; error?: unknown } | null;
-    return { status: response.status, payload };
-  };
-  const { status, payload } = await readWithTimeout(request().catch(() => {
-    throw new Error('Unable to connect to the household lookup service. Check your connection and try again.');
-  }), 45_000).finally(() => controller.abort());
-  if (status !== 201 || payload?.data?.status !== 'Pending') {
-    if (status === 401) throw new Error('Please log in again to request membership.');
-    throw new Error(typeof payload?.error === 'string' ? payload.error : 'Household requests are temporarily unavailable. Please try again.');
-  }
+export function requestHouseholdMembership(value: string, selection: MembershipSelection) {
+  return householdOperation<{ id: string; status: 'Pending' }>('/join', { reference: parseHouseholdQr(value), ...selection });
 }
+
 export function watchHouseholdRequests(householdId: string | null, onChange: (requests: HouseholdRequest[]) => void, onError: () => void) {
   const field = householdId ? 'householdId' : 'userId';
   return onSnapshot(query(collection(db, 'householdRequests'), where(field, '==', householdId ?? currentUser().uid)),
     (snapshot) => onChange(snapshot.docs.map((item) => ({ ...item.data(), id: item.id } as HouseholdRequest))), onError);
 }
-export async function decideHouseholdRequest(request: HouseholdRequest, approve: boolean) {
-  const user = currentUser();
-  const householdRef = doc(db, 'households', request.householdId);
-  const activeEvacuationRef = doc(db, 'activeEvacuations', request.householdId);
-  const requestRef = doc(db, 'householdRequests', request.id);
-  const applicantRef = doc(db, 'users', request.userId);
-  await runTransaction(db, async (transaction) => {
-    const household = (await transaction.get(householdRef)).data();
-    const pending = (await transaction.get(requestRef)).data();
-    const applicant = (await transaction.get(applicantRef)).data();
-    const activeEvacuation = approve ? await transaction.get(activeEvacuationRef) : null;
-    if (household?.createdBy !== user.uid || pending?.status !== 'Pending') throw new Error('This request is no longer available for approval.');
-    if (applicant?.householdId) throw new Error('This resident already belongs to a household.');
-    if (approve) {
-      const checkedInMembers = activeEvacuation?.data()?.memberIds;
-      if (activeEvacuation?.exists() && (!Array.isArray(checkedInMembers) || checkedInMembers.length > 0)) {
-        throw new Error('Household membership cannot change while there are active evacuation check-ins.');
-      }
-      transaction.update(householdRef, {
-        memberUids: Array.from(new Set([...(household.memberUids ?? [household.createdBy]), request.userId])),
-        members: [...household.members, { id: request.userId, userId: request.userId, name: pending.name, relationship: pending.relationship }],
-        updatedAt: serverTimestamp(),
-      });
-    }
-    transaction.update(requestRef, { status: approve ? 'Approved' : 'Rejected', decidedBy: user.uid, updatedAt: serverTimestamp() });
-    transaction.update(applicantRef, { ...(approve ? { householdId: request.householdId } : {}), pendingHouseholdId: null, updatedAt: serverTimestamp() });
-  });
+export function decideHouseholdRequest(request: HouseholdRequest, approve: boolean) {
+  return householdOperation<{ status: 'Approved' | 'Rejected' }>('/requests/' + encodeURIComponent(request.id) + '/decision', { approve });
 }

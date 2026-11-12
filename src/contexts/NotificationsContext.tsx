@@ -231,6 +231,19 @@ function emergencyNotification(mode: EmergencyModeState | null, readIds: string[
   };
 }
 
+function membershipDecisionNotification(id: string, data: any, readIds: string[], uid: string): AppNotification | null {
+  if (data.userId !== uid || !['Approved', 'Rejected'].includes(data.status)) return null;
+  const key = `household-request:${id}`;
+  const approved = data.status === 'Approved';
+  const date = data.decidedAt ?? data.updatedAt ?? data.createdAt;
+  return {
+    id: key, kind: 'household', title: approved ? 'Household Request Approved' : 'Household Request Rejected',
+    message: approved ? (data.requestType === 'link_existing' ? 'Your account has been linked to your existing household member record.' : 'Your household membership request has been approved.')
+      : String(data.decisionReason ?? 'The household head rejected your request.'),
+    timestamp: timestampText(date, 'Recently'), group: groupForDate(date), read: readIds.includes(key), targetId: data.householdId, sortAt: sortDate(date),
+  };
+}
+
 export function NotificationsProvider({ children }: { children: ReactNode }) {
   const { user, initializing } = useAuth();
   const { mode } = useEmergencyMode();
@@ -238,6 +251,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   const [preferences, setPreferences] = useState<Record<NotificationPreference, boolean>>(defaultPreferences);
   const [alertNotifications, setAlertNotifications] = useState<AppNotification[]>([]);
   const [reportNotifications, setReportNotifications] = useState<AppNotification[]>([]);
+  const [membershipNotifications, setMembershipNotifications] = useState<{ uid: string; items: AppNotification[] } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -288,6 +302,12 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     }));
 
     if (user?.id) {
+      const uid = user.id;
+      unsubscribes.push(onSnapshot(query(collection(db, 'householdRequests'), where('userId', '==', uid)), snapshot => {
+        const items = snapshot.docs.map(item => membershipDecisionNotification(item.id, item.data(), readIds, uid))
+          .filter((item): item is AppNotification => item !== null);
+        setMembershipNotifications({ uid, items });
+      }, () => undefined));
       unsubscribes.push(onSnapshot(query(collection(db, 'reports'), where('reporterId', '==', user.id)),  (snapshot) => {
         const next = snapshot.docs
           .map((item) => {
@@ -314,13 +334,14 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     const household = householdNotification(user, readIds);
     const emergency = emergencyNotification(mode, readIds, user);
     return [
+      ...(membershipNotifications?.uid === user?.id ? membershipNotifications?.items ?? [] : []),
       ...(emergency ? [emergency] : []),
       ...alertNotifications,
       ...reportNotifications,
       ...(household ? [household] : []),
     ].filter((notification) => isEnabledByPreference(notification, preferences))
       .sort((a, b) => (b.sortAt ?? 0) - (a.sortAt ?? 0));
-  }, [alertNotifications, preferences, readIds, reportNotifications, user, mode]);
+  }, [alertNotifications, preferences, readIds, reportNotifications, user, mode, membershipNotifications]);
 
   const persistReadIds = useCallback((nextIds: string[]) => {
     setReadIds(nextIds);

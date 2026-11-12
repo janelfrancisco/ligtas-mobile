@@ -15,7 +15,7 @@ import { AppHeader } from '@/components/layout/AppHeader';
 import { ScreenContainer } from '@/components/layout/ScreenContainer';
 import QRCode from 'react-native-qrcode-svg';
 import Svg, { G, Rect, Text as SvgText } from 'react-native-svg';
-import { createHousehold, watchHousehold, requestHouseholdMembership, watchHouseholdRequests, decideHouseholdRequest, saveHouseholdWithMembers, type HouseholdMember, type HouseholdRequest, type HouseholdRecord } from '@/services/households';
+import { createHousehold, watchHousehold, previewHouseholdMembership, requestHouseholdMembership, watchHouseholdRequests, decideHouseholdRequest, saveHouseholdWithMembers, type HouseholdPreview, type HouseholdMember, type HouseholdRequest, type HouseholdRecord } from '@/services/households';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAndroidBack } from '@/hooks/useAndroidBack';
@@ -38,6 +38,7 @@ function HouseholdScreenContent() {
   const [error, setError] = useState('');
   const [view, setView] = useState<ViewState>('landing');
   const [household, setHousehold] = useState<Household | null>(null);
+  const [pendingRequest, setPendingRequest] = useState(false);
   const showDashboard = (nextHousehold: Household) => { setHousehold(nextHousehold); setView('dashboard'); };
   useAndroidBack(() => {
     if (view !== 'join' && view !== 'create') return false;
@@ -54,8 +55,8 @@ function HouseholdScreenContent() {
   return (
     <ScreenContainer header={<AppHeader />} scrollable contentContainerStyle={styles.content} backgroundColor="#F8FAFC">
       {error ? <Text style={styles.error}>{error}</Text> : null}
-      {!user?.householdId ? <MembershipRequests key={user?.id ?? 'guest'} /> : null}
-      {view === 'landing' ? <Landing onCreate={() => setView('create')} onJoin={() => setView('join')} /> : null}
+      {!user?.householdId ? <MembershipRequests key={user?.id ?? 'guest'} onPendingChange={setPendingRequest} /> : null}
+      {view === 'landing' ? <Landing pending={pendingRequest} onCreate={() => setView('create')} onJoin={() => setView('join')} /> : null}
       {view === 'join' ? <JoinHousehold onBack={() => setView('landing')} /> : null}
       {view === 'create' ? <CreateHousehold onBack={() => setView('landing')} onCreate={showDashboard} /> : null}
       {view === 'dashboard' && household ? <HouseholdDashboard household={household} /> : null}
@@ -63,19 +64,21 @@ function HouseholdScreenContent() {
   );
 }
 
-function Landing({ onCreate, onJoin }: { onCreate: () => void; onJoin: () => void }) {
-  return <View style={styles.landing}><View style={styles.heroIcon}><Ionicons name="home-outline" size={62} color={colors.primary} /></View><Text style={styles.pageTitle}>Household</Text><Text style={styles.landingText}>To access evacuation check-in and household QR features, you must belong to a registered household.</Text><PrimaryButton title="Create Household" onPress={onCreate} style={styles.primaryAction} textStyle={styles.actionText} /><SecondaryButton title="Join Household" onPress={onJoin} style={styles.secondaryAction} textStyle={styles.secondaryActionText} /></View>;
+function Landing({ onCreate, onJoin, pending }: { onCreate: () => void; onJoin: () => void; pending?: boolean }) {
+  return <View style={styles.landing}><View style={styles.heroIcon}><Ionicons name="home-outline" size={62} color={colors.primary} /></View><Text style={styles.pageTitle}>Household</Text><Text style={styles.landingText}>To access evacuation check-in and household QR features, you must belong to a registered household.</Text><PrimaryButton title="Create Household" disabled={pending} onPress={onCreate} style={styles.primaryAction} textStyle={styles.actionText} /><SecondaryButton title="Join Household" disabled={pending} onPress={onJoin} style={styles.secondaryAction} textStyle={styles.secondaryActionText} /></View>;
 }
 
-function MembershipRequests({ householdId }: { householdId?: string }) {
+function MembershipRequests({ householdId, onPendingChange }: { householdId?: string; onPendingChange?: (pending: boolean) => void }) {
   const { user } = useAuth();
   const [requests, setRequests] = useState<HouseholdRequest[]>([]);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   useEffect(() => {
     if (!user?.id) return;
-    return watchHouseholdRequests(householdId ?? null, setRequests, () => setError('Unable to load membership requests.'));
-  }, [householdId, user?.id]);
+    return watchHouseholdRequests(householdId ?? null, requests => {
+      setRequests(requests); onPendingChange?.(requests.some(request => request.status === 'Pending'));
+    }, () => setError('Unable to load membership requests.'));
+  }, [householdId, user?.id, onPendingChange]);
   const decide = async (request: HouseholdRequest, approve: boolean) => {
     if (busy) return;
     setBusy(request.id); setError('');
@@ -83,10 +86,18 @@ function MembershipRequests({ householdId }: { householdId?: string }) {
     catch (err) { setError(err instanceof Error ? err.message : 'Unable to update request.'); }
     finally { setBusy(''); }
   };
-  return <View>{requests.filter((request) => !householdId || request.status === 'Pending').map((request) =>
+  const visible = requests.filter(request => !householdId || request.status === 'Pending');
+  return <View>
+    {householdId ? <Text style={styles.sectionTitle}>Pending Membership Requests</Text> : null}
+    {householdId && !visible.length ? <Text style={styles.helper}>No pending membership requests.</Text> : null}
+    {visible.map((request) =>
     <BaseCard key={request.id} style={styles.formCard}>
       <Text style={styles.label}>{householdId ? request.name : 'Household membership request'}</Text>
-      <Text>{request.relationship} - {request.status}</Text>
+      <Text style={styles.memberRelationship}>{request.requestType === 'link_existing' ? 'Link Existing Member' : 'Add New Member'}</Text>
+      {request.selectedMemberName ? <Text style={styles.memberName}>{request.selectedMemberName}</Text> : null}
+      <Text style={styles.memberRelationship}>{request.relationship}</Text>
+      <Text style={styles.accountStatus}>{request.status === 'Pending' ? 'Pending Approval' : request.status === 'Approved' ? 'Linked' : 'Rejected'}</Text>
+      {request.decisionReason ? <Text style={styles.helper}>{request.decisionReason}</Text> : null}
       {householdId && request.status === 'Pending' ? <View style={{ flexDirection: 'row', gap: 12 }}>
         <PrimaryButton title="Approve" disabled={!!busy} onPress={() => decide(request, true)} />
         <SecondaryButton title="Reject" disabled={!!busy} onPress={() => decide(request, false)} />
@@ -96,30 +107,91 @@ function MembershipRequests({ householdId }: { householdId?: string }) {
   </View>;
 }
 function JoinHousehold({ onBack }: { onBack: () => void }) {
+  const { user } = useAuth();
   const [householdId, setHouseholdId] = useState('');
+  const [preview, setPreview] = useState<HouseholdPreview | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [notListed, setNotListed] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [sent, setSent] = useState(false);
   const [relationship, setRelationship] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [scanner, setScanner] = useState(false);
-  const join = async () => {
-    if (busy) return;
-    Keyboard.dismiss();
-    setBusy(true); setError('');
-    try { await requestHouseholdMembership(householdId, relationship); onBack(); }
-    catch (err) { setError(err instanceof Error ? err.message : 'Unable to send request.'); }
-    finally { setBusy(false); }
+  const running = useRef(false);
+  const selected = preview?.members.find(member => member.id === selectedId && !member.linked);
+  const back = () => {
+    if (running.current) return;
+    if (sent) { onBack(); return; }
+    if (confirming) { setConfirming(false); return; }
+    if (preview) { setPreview(null); setSelectedId(null); setNotListed(false); setError(''); return; }
+    onBack();
   };
-  return <View><BackButton onPress={onBack} /><Text style={styles.pageTitle}>Join Household</Text>
-    <BaseCard style={styles.formCard}>
-      <FormField label="Household ID or Reference" value={householdId} setValue={setHouseholdId} placeholder="HH-00001 or scan QR" />
+  useAndroidBack(() => {
+    if (!preview && !confirming && !sent && !running.current) return false;
+    back(); return true;
+  });
+  const lookup = async (reference = householdId) => {
+    if (running.current) return;
+    Keyboard.dismiss(); running.current = true; setBusy(true); setError('');
+    try {
+      setPreview(await previewHouseholdMembership(reference));
+      setSelectedId(null); setNotListed(false); setConfirming(false);
+    } catch (err) { setError(err instanceof Error ? err.message : 'Unable to find household.'); }
+    finally { running.current = false; setBusy(false); }
+  };
+  const request = async () => {
+    if (running.current || !preview || (!notListed && !selected)) return;
+    if (notListed && (!relationship.trim() || relationship.trim().length > 120)) {
+      setError('Enter your relationship to the household head (up to 120 characters).'); return;
+    }
+    running.current = true; setBusy(true); setError('');
+    try {
+      await requestHouseholdMembership(preview.id, notListed
+        ? { requestType: 'add_new', relationship: relationship.trim() }
+        : { requestType: 'link_existing', memberId: selected!.id });
+      setSent(true);
+    } catch (err) { setError(err instanceof Error ? err.message : 'Unable to send request.'); }
+    finally { running.current = false; setBusy(false); }
+  };
+  return <View>
+    <BackButton onPress={back} />
+    <Text style={styles.pageTitle}>Join Household</Text>
+    {sent ? <BaseCard style={styles.formCard}>
+      <Text style={styles.sectionTitle}>Pending Approval</Text>
+      <Text style={styles.helper}>Your request has been sent to the household head for approval.</Text>
+      <PrimaryButton title="Done" onPress={onBack} style={styles.bottomAction} />
+    </BaseCard> : !preview ? <BaseCard style={styles.formCard}>
+      <FormField label="Household ID or Reference" value={householdId} setValue={setHouseholdId} placeholder="HH-00001 or scan QR" editable={!busy} />
       <SecondaryButton title="Scan Household QR" disabled={busy} onPress={() => { Keyboard.dismiss(); setScanner(true); }} />
-      <FormField label="Relationship to Head" value={relationship} setValue={setRelationship} placeholder="e.g. Daughter" />
-      {error ? <Text style={styles.error} accessibilityLiveRegion="polite">{error}</Text> : null}
-    </BaseCard><PrimaryButton title={busy ? 'Sending...' : 'Request Membership'} disabled={busy} onPress={join} style={styles.bottomAction} />
-    {scanner ? <HouseholdScanner onClose={() => setScanner(false)} onScan={(reference) => {
-      setHouseholdId(reference);
-      setError('');
-      setScanner(false);
+      <PrimaryButton title={busy ? 'Finding household...' : 'Find Household'} disabled={busy || !householdId.trim()} onPress={() => void lookup()} style={styles.bottomAction} />
+    </BaseCard> : <BaseCard style={styles.formCard}>
+      <Text style={styles.householdName}>{preview.name}</Text>
+      <Text style={styles.helper}>Head of Household: {preview.head}</Text>
+      {confirming ? <View style={styles.addMemberForm}>
+        <Text style={styles.label}>{notListed ? 'Add New Member' : 'Link Existing Member'}</Text>
+        {selected ? <><Text style={styles.memberName}>{selected.name}</Text><Text style={styles.memberRelationship}>{selected.relationship}</Text></> : <><Text style={styles.memberName}>{user?.name}</Text><Text style={styles.memberRelationship}>{relationship.trim()}</Text></>}
+        <Text style={styles.helper}>The household head must approve this request before your account is linked.</Text>
+        <PrimaryButton title={busy ? 'Sending...' : notListed ? 'Request Membership' : 'Request to Link Account'} disabled={busy} onPress={() => void request()} style={styles.bottomAction} />
+      </View> : <>
+        <Text style={styles.sectionTitle}>Select Your Name</Text>
+        {preview.members.map(member => <Pressable key={member.id} accessibilityRole="radio"
+          accessibilityState={{ checked: selectedId === member.id, disabled: member.linked || busy }}
+          disabled={member.linked || busy}
+          onPress={() => { setSelectedId(member.id); setNotListed(false); setError(''); }}
+          style={[styles.memberChoice, selectedId === member.id && styles.memberChoiceSelected, member.linked && styles.memberChoiceDisabled]}>
+          <Ionicons name={selectedId === member.id ? 'radio-button-on' : 'radio-button-off'} size={20} color={member.linked ? colors.text.disabled : colors.primary} />
+          <View style={styles.memberCopy}><Text style={styles.memberName}>{member.name}</Text><Text style={styles.memberRelationship}>{member.relationship}</Text>
+            <Text style={styles.accountStatus}>{member.linked ? 'Already Registered' : 'Manually Listed'}</Text></View>
+        </Pressable>)}
+        <SecondaryButton title="I'm Not Listed" disabled={busy} onPress={() => { setNotListed(true); setSelectedId(null); setError(''); }} style={styles.closeButton} />
+        {notListed ? <View style={styles.addMemberForm}><Text style={styles.label}>Add New Member</Text><FormField label="Relationship to Head" value={relationship} setValue={setRelationship} placeholder="e.g. Daughter" editable={!busy} /></View> : null}
+        <PrimaryButton title="Continue" disabled={busy || (!selected && !(notListed && relationship.trim()))} onPress={() => { Keyboard.dismiss(); setError(''); setConfirming(true); }} style={styles.bottomAction} />
+      </>}
+    </BaseCard>}
+    {error ? <Text style={styles.error} accessibilityLiveRegion="polite">{error}</Text> : null}
+    {scanner ? <HouseholdScanner onClose={() => setScanner(false)} onScan={reference => {
+      setHouseholdId(reference); setScanner(false); void lookup(reference);
     }} /> : null}
   </View>;
 }
@@ -199,22 +271,22 @@ const scannerStyles = StyleSheet.create({
 function CreateHousehold({ onBack, onCreate }: { onBack: () => void; onCreate: (household: Household) => void }) {
   const { user } = useAuth();
   const [busy, setBusy] = useState(false);
-  const [name, setName] = useState(''); const [street, setStreet] = useState(''); const barangay = user?.barangayId ? reportBarangayLabel(user.barangayId) : ''; const [contact, setContact] = useState(user?.phone ?? ''); const [head, setHead] = useState(user?.name ?? '');
+  const [name, setName] = useState(''); const [street, setStreet] = useState(''); const barangay = user?.barangayId ? reportBarangayLabel(user.barangayId) : ''; const [contact, setContact] = useState(user?.phone ?? ''); const [head] = useState(user?.name ?? '');
   const [memberName, setMemberName] = useState(''); const [relationship, setRelationship] = useState(''); const [members, setMembers] = useState<Member[]>([]); const [error, setError] = useState('');
-  const addMember = () => { if (!memberName.trim() || !relationship.trim()) return; setMembers((current) => [...current, { id: `${Date.now()}`, name: memberName.trim(), relationship: relationship.trim() }]); setMemberName(''); setRelationship(''); };
+  const addMember = () => { if (!memberName.trim() || !relationship.trim()) return; setMembers((current) => [...current, { id: randomUUID(), name: memberName.trim(), relationship: relationship.trim() }]); setMemberName(''); setRelationship(''); };
   const create = async () => {
     if (busy) return;
     if (!name.trim() || !street.trim() || !barangay.trim() || !contact.trim() || !head.trim()) { setError('Complete all Household Info fields before creating your household.'); return; }
     setBusy(true);
     const headMember: Member = { id: 'head', name: head.trim(), relationship: 'Head of Household' };
     try {
-      const household = await createHousehold({ name: name.trim(), street: street.trim(), barangay: barangay.trim(), contact: contact.trim(), head: head.trim(), members: [headMember, ...members.filter((member) => member.name !== headMember.name)] });
+      const household = await createHousehold({ name: name.trim(), street: street.trim(), barangay: barangay.trim(), contact: contact.trim(), head: head.trim(), members: [headMember, ...members] });
       onCreate(household);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to create household.');
     } finally { setBusy(false); }
   };
-  return <View><BackButton onPress={onBack} /><Text style={styles.pageTitle}>Create Household</Text><Text style={styles.pageSubtitle}>Register your household details for evacuation check-in.</Text><Text style={styles.sectionTitle}>Household Info</Text><BaseCard style={styles.formCard}>{[{ label: 'Household Name', value: name, setValue: setName, placeholder: 'e.g. Dela Cruz Household' }, { label: 'House No. / Street', value: street, setValue: setStreet, placeholder: 'e.g. 24 Rizal Street' }, { label: 'Barangay', value: barangay, editable: false, placeholder: 'e.g. Borol 1st' }, { label: 'Contact Number', value: contact, setValue: setContact, placeholder: 'e.g. 0917 123 4567', keyboardType: 'phone-pad' as const }, { label: 'Head of Household', value: head, setValue: setHead, placeholder: 'Full name' }].map((field) => <FormField key={field.label} {...field} />)}</BaseCard><Text style={styles.sectionTitle}>Household Members</Text><BaseCard style={styles.formCard}>{members.length ? members.map((member) => <MemberRow key={member.id} member={member} onRemove={() => setMembers((current) => current.filter((item) => item.id !== member.id))} />) : <Text style={styles.emptyMembers}>Add the people who live in this household.</Text>}<View style={styles.addMemberForm}><TextInput value={memberName} onChangeText={setMemberName} placeholder="Member name" placeholderTextColor={colors.text.disabled} style={styles.input} /><TextInput value={relationship} onChangeText={setRelationship} placeholder="Relationship" placeholderTextColor={colors.text.disabled} style={styles.input} /><Pressable style={styles.addMemberButton} onPress={addMember}><Ionicons name="add" size={19} color={colors.primary} /><Text style={styles.addMemberText}>Add Member</Text></Pressable></View></BaseCard>{error ? <Text style={styles.error}>{error}</Text> : null}<PrimaryButton title={busy ? "Creating..." : "Create Household"} disabled={busy} onPress={create} style={styles.bottomAction} textStyle={styles.actionText} /></View>;
+  return <View><BackButton onPress={onBack} /><Text style={styles.pageTitle}>Create Household</Text><Text style={styles.pageSubtitle}>Register your household details for evacuation check-in.</Text><Text style={styles.sectionTitle}>Household Info</Text><BaseCard style={styles.formCard}>{[{ label: 'Household Name', value: name, setValue: setName, placeholder: 'e.g. Dela Cruz Household' }, { label: 'House No. / Street', value: street, setValue: setStreet, placeholder: 'e.g. 24 Rizal Street' }, { label: 'Barangay', value: barangay, editable: false, placeholder: 'e.g. Borol 1st' }, { label: 'Contact Number', value: contact, setValue: setContact, placeholder: 'e.g. 0917 123 4567', keyboardType: 'phone-pad' as const }, { label: 'Head of Household', value: head, editable: false, placeholder: 'Full name' }].map((field) => <FormField key={field.label} {...field} />)}</BaseCard><Text style={styles.sectionTitle}>Household Members</Text><BaseCard style={styles.formCard}>{members.length ? members.map((member) => <MemberRow key={member.id} member={member} onRemove={() => setMembers((current) => current.filter((item) => item.id !== member.id))} />) : <Text style={styles.emptyMembers}>Add the people who live in this household.</Text>}<View style={styles.addMemberForm}><TextInput value={memberName} onChangeText={setMemberName} placeholder="Member name" placeholderTextColor={colors.text.disabled} style={styles.input} /><TextInput value={relationship} onChangeText={setRelationship} placeholder="Relationship" placeholderTextColor={colors.text.disabled} style={styles.input} /><Pressable style={styles.addMemberButton} onPress={addMember}><Ionicons name="add" size={19} color={colors.primary} /><Text style={styles.addMemberText}>Add Member</Text></Pressable></View></BaseCard>{error ? <Text style={styles.error}>{error}</Text> : null}<PrimaryButton title={busy ? "Creating..." : "Create Household"} disabled={busy} onPress={create} style={styles.bottomAction} textStyle={styles.actionText} /></View>;
 }
 
 function HouseholdDashboard({ household }: { household: Household }) {
@@ -263,7 +335,7 @@ function HouseholdDashboard({ household }: { household: Household }) {
     </BaseCard>
     {isHead ? <MembershipRequests householdId={household.id} /> : null}
     <Text style={styles.sectionTitle}>Household Members</Text>
-    <BaseCard style={styles.membersCard}>{household.members.map((member) => <MemberRow key={member.id} member={member} />)}</BaseCard>
+    <BaseCard style={styles.membersCard}>{household.members.map((member) => <MemberRow key={member.id} member={member} createdBy={household.createdBy} />)}</BaseCard>
     {isHead ? <SecondaryButton title="Add Household Member" onPress={() => setAddingMember(true)} style={{ ...styles.householdActionButton, marginTop: spacing.md }} textStyle={styles.secondaryActionText} /> : null}
     <Text style={styles.sectionTitle}>Household Information</Text>
     <BaseCard style={styles.infoCard}><InfoRow icon="location-outline" label="Address" value={`${household.street}, ${household.barangay}`} /><InfoRow icon="call-outline" label="Contact Number" value={household.contact} /><InfoRow icon="person-outline" label="Head of Household" value={household.head} /></BaseCard>
@@ -301,7 +373,8 @@ function EditHouseholdModal({ household, onClose, addOnly = false }: { household
       setError('Enter the member name and relationship.'); return;
     }
     const nextMembers = addOnly ? [...members, { id: randomUUID(), name: memberName.trim(), relationship: relationship.trim() }] : members;
-    if (nextMembers.some(member => !member.name.trim() || !member.relationship.trim())) {
+    if (new Set(nextMembers.map(member => member.id)).size !== nextMembers.length
+      || nextMembers.some(member => !member.name?.trim() || (!memberIsLinked(member, household.createdBy) && !member.relationship?.trim()))) {
       setError('Complete each member name and relationship.'); return;
     }
     saving.current = true;
@@ -325,8 +398,12 @@ function EditHouseholdModal({ household, onClose, addOnly = false }: { household
         <FormField label="Contact Number" value={contact} setValue={setContact} placeholder="09XX XXX XXXX" keyboardType="phone-pad" editable={!busy} />
         <Text style={styles.sectionTitle}>Household Members</Text>
         {members.map((member, index) => <View key={member.id}>
-          <FormField label={`Member ${index + 1} name`} value={member.name} setValue={value => updateMember(member.id, 'name', value)} placeholder="Full name" editable={!busy} />
-          <FormField label="Relationship to Head" value={member.relationship} setValue={value => updateMember(member.id, 'relationship', value)} placeholder="Relationship" editable={!busy && member.id !== 'head'} />
+          <Text style={styles.accountStatus}>{memberIsLinked(member, household.createdBy) ? 'Linked' : 'Manually Listed'}</Text>
+          <FormField label={`Member ${index + 1} name`} value={member.name} setValue={value => updateMember(member.id, 'name', value)} placeholder="Full name" editable={!busy && !memberIsLinked(member, household.createdBy)} />
+          <FormField label="Relationship to Head" value={member.relationship ?? ''} setValue={value => updateMember(member.id, 'relationship', value)} placeholder="Relationship" editable={!busy && !memberIsLinked(member, household.createdBy)} />
+          {!memberIsLinked(member, household.createdBy) ? <SecondaryButton title="Remove Member" disabled={busy} textStyle={{ color: colors.danger }} style={{ marginBottom: 16, backgroundColor: colors.background.default, borderColor: colors.danger }} onPress={() => Alert.alert('Remove Member?', 'Their previous evacuation attendance will be kept.', [
+            { text: 'Cancel', style: 'cancel' }, { text: 'Remove Member', style: 'destructive', onPress: () => setMembers(current => current.filter(item => item.id !== member.id)) },
+          ])} /> : null}
         </View>)}
         </> : null}
         {addOnly ? <>
@@ -344,7 +421,18 @@ function EditHouseholdModal({ household, onClose, addOnly = false }: { household
 
 function BackButton({ onPress }: { onPress: () => void }) { return <Pressable style={styles.backButton} onPress={onPress}><Ionicons name="arrow-back" size={21} color={colors.text.primary} /><Text style={styles.backText}>Back</Text></Pressable>; }
 function FormField({ label, value, setValue, placeholder, keyboardType, editable = true }: { label: string; value: string; setValue?: (value: string) => void; placeholder: string; keyboardType?: 'phone-pad'; editable?: boolean }) { return <View style={styles.field}><Text style={styles.label}>{label}</Text><TextInput accessibilityLabel={label} value={value} onChangeText={setValue} placeholder={placeholder} placeholderTextColor={colors.text.disabled} keyboardType={keyboardType} editable={editable} style={styles.input} /></View>; }
-function MemberRow({ member, onRemove }: { member: Member; onRemove?: () => void }) { return <View style={styles.memberRow}><View style={styles.memberAvatar}><Ionicons name="person" size={17} color={colors.primary} /></View><View style={styles.memberCopy}><Text style={styles.memberName}>{member.name}</Text><Text style={styles.memberRelationship}>{member.relationship}</Text></View>{onRemove ? <Pressable onPress={onRemove} hitSlop={8}><Ionicons name="close-circle-outline" size={21} color={colors.text.secondary} /></Pressable> : null}</View>; }
+function memberIsLinked(member: HouseholdMember, createdBy?: string) {
+  return Boolean(member.userId || (createdBy && (member.id === 'head' || member.id === createdBy)));
+}
+function MemberRow({ member, onRemove, createdBy }: { member: HouseholdMember; onRemove?: () => void; createdBy?: string }) {
+  return <View style={styles.memberRow}>
+    <View style={styles.memberAvatar}><Ionicons name="person" size={17} color={colors.primary} /></View>
+    <View style={styles.memberCopy}><Text style={styles.memberName}>{member.name}</Text><Text style={styles.memberRelationship}>{member.relationship}</Text>
+      <Text style={styles.accountStatus}>{memberIsLinked(member, createdBy) ? 'Linked' : 'Manually Listed'}</Text></View>
+    {onRemove ? <Pressable onPress={onRemove} hitSlop={8}><Ionicons name="close-circle-outline" size={21} color={colors.text.secondary} /></Pressable> : null}
+  </View>;
+}
+
 function InfoRow({ icon, label, value }: { icon: 'location-outline' | 'call-outline' | 'person-outline'; label: string; value: string }) { return <View style={styles.infoRow}><Ionicons name={icon} size={19} color={colors.primary} /><View style={styles.infoCopy}><Text style={styles.infoLabel}>{label}</Text><Text style={styles.infoValue}>{value}</Text></View></View>; }
 function HouseholdQr({ size, value, reference, imageRef }: {
   size: number; value: string; reference?: string; imageRef?: RefObject<Svg | null>;
@@ -361,5 +449,9 @@ function HouseholdQr({ size, value, reference, imageRef }: {
 }
 
 const styles = StyleSheet.create({
+  accountStatus: { fontFamily: fontFamily.medium, fontSize: 11, lineHeight: 17, color: colors.primary, marginTop: 4, marginBottom: 6 },
+  memberChoice: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderColor: colors.border.default, borderRadius: radius.md, padding: 12, marginBottom: 8 },
+  memberChoiceSelected: { borderColor: colors.primary, backgroundColor: '#EFF6FF' },
+  memberChoiceDisabled: { backgroundColor: colors.neutral[100], opacity: 0.7 },
   content: { paddingHorizontal: 24, paddingTop: spacing.md, paddingBottom: spacing.xl, backgroundColor: '#F8FAFC' }, landing: { alignItems: 'center', paddingTop: 40 }, heroIcon: { width: 124, height: 124, borderRadius: 62, backgroundColor: '#EAF3FF', alignItems: 'center', justifyContent: 'center', marginBottom: 20 }, pageTitle: { ...typography.styles.screenTitle, color: colors.text.primary, marginBottom: 7 }, landingText: { ...typography.styles.body, fontSize: 15, lineHeight: 22, color: colors.text.secondary, textAlign: 'center', maxWidth: 315 }, primaryAction: { alignSelf: 'stretch', minHeight: 52, marginTop: 26 }, secondaryAction: { alignSelf: 'stretch', minHeight: 52, marginTop: 12, borderColor: colors.primary, backgroundColor: colors.background.default }, actionText: { fontSize: 15, lineHeight: 21 }, secondaryActionText: { fontSize: 15, lineHeight: 21, color: colors.primary }, backButton: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginBottom: 18 }, backText: { ...typography.styles.body, fontFamily: fontFamily.medium, fontSize: 15, lineHeight: 21, color: colors.text.primary }, pageSubtitle: { ...typography.styles.body, fontSize: 14, lineHeight: 21, color: colors.text.secondary, marginBottom: 20 }, sectionTitle: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 17, lineHeight: 23, color: colors.text.primary, marginTop: 20, marginBottom: 10 }, formCard: { padding: 16 }, label: { ...typography.styles.caption, fontFamily: fontFamily.semibold, fontSize: 13, lineHeight: 18, color: colors.text.primary, marginBottom: 6 }, input: { minHeight: 48, borderRadius: radius.md, borderWidth: 1, borderColor: '#CBD5E1', paddingHorizontal: 12, ...typography.styles.body, fontSize: 14, lineHeight: 20, color: colors.text.primary, backgroundColor: colors.background.default }, inputError: { borderColor: colors.danger }, helper: { ...typography.styles.caption, fontSize: 13, lineHeight: 18, color: colors.text.secondary, marginTop: 8 }, error: { ...typography.styles.caption, fontFamily: fontFamily.medium, fontSize: 13, lineHeight: 18, color: colors.danger, marginTop: 10 }, bottomAction: { minHeight: 52, marginTop: 22 }, field: { marginBottom: 13 }, emptyMembers: { ...typography.styles.body, fontSize: 14, lineHeight: 20, color: colors.text.secondary }, addMemberForm: { gap: 9, marginTop: 14 }, addMemberButton: { minHeight: 42, borderRadius: radius.md, borderWidth: 1, borderColor: '#BFDBFE', backgroundColor: '#EAF3FF', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 }, addMemberText: { ...typography.styles.button, fontSize: 14, lineHeight: 20, color: colors.primary }, summaryCard: { flexDirection: 'row', alignItems: 'center', padding: 17 }, householdActions: { gap: 9, marginTop: 12 }, householdActionButton: { minHeight: 44, borderColor: '#BFDBFE', backgroundColor: colors.background.default }, editModal: { width: '100%', maxWidth: 390, backgroundColor: colors.background.elevated, borderRadius: radius.lg, padding: 22 }, summaryIcon: { width: 50, height: 50, borderRadius: 25, backgroundColor: '#EAF3FF', alignItems: 'center', justifyContent: 'center', marginRight: 13 }, summaryCopy: { flex: 1 }, householdName: { ...typography.styles.body, fontFamily: fontFamily.bold, fontSize: 18, lineHeight: 24, color: colors.text.primary }, householdId: { ...typography.styles.caption, fontFamily: fontFamily.medium, fontSize: 13, lineHeight: 18, color: colors.primary, marginTop: 2 }, memberCount: { ...typography.styles.caption, fontSize: 13, lineHeight: 18, color: colors.text.secondary, marginTop: 2 }, qrCard: { alignItems: 'center', paddingVertical: 20 }, qrCode: { flexDirection: 'row', flexWrap: 'wrap', padding: 7, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#CBD5E1' }, qrCell: { backgroundColor: '#FFFFFF' }, qrCellDark: { backgroundColor: '#111827' }, qrDescription: { ...typography.styles.body, fontSize: 14, lineHeight: 20, color: colors.text.secondary, textAlign: 'center', marginTop: 14 }, enlargeButton: { flexDirection: 'row', gap: 7, alignItems: 'center', paddingVertical: 10, paddingHorizontal: 14, borderRadius: radius.md, backgroundColor: '#EAF3FF', marginTop: 13 }, enlargeText: { ...typography.styles.button, fontSize: 14, lineHeight: 20, color: colors.primary }, membersCard: { paddingVertical: 4 }, memberRow: { minHeight: 60, flexDirection: 'row', alignItems: 'center', paddingVertical: 10 }, memberAvatar: { width: 35, height: 35, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: '#EAF3FF', marginRight: 11 }, memberCopy: { flex: 1 }, memberName: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 15, lineHeight: 21, color: colors.text.primary }, memberRelationship: { ...typography.styles.caption, fontSize: 13, lineHeight: 18, color: colors.text.secondary, marginTop: 1 }, infoCard: { paddingVertical: 4 }, infoRow: { flexDirection: 'row', alignItems: 'flex-start', paddingVertical: 12 }, infoCopy: { flex: 1, marginLeft: 11 }, infoLabel: { ...typography.styles.caption, fontFamily: fontFamily.medium, fontSize: 13, lineHeight: 18, color: colors.text.secondary }, infoValue: { ...typography.styles.body, fontSize: 15, lineHeight: 21, color: colors.text.primary, marginTop: 2 }, modalOverlay: { flex: 1, backgroundColor: 'rgba(15,23,42,0.55)', alignItems: 'center', justifyContent: 'center', padding: 24 }, qrModal: { width: '100%', maxWidth: 330, alignItems: 'center', backgroundColor: colors.background.elevated, borderRadius: radius.lg, padding: 24 }, modalTitle: { ...typography.styles.body, fontFamily: fontFamily.bold, fontSize: 18, lineHeight: 24, color: colors.text.primary, textAlign: 'center', marginBottom: 18 }, modalId: { ...typography.styles.body, fontFamily: fontFamily.medium, fontSize: 14, lineHeight: 20, color: colors.primary, marginTop: 14 }, closeButton: { alignSelf: 'stretch', marginTop: 20 },
 });

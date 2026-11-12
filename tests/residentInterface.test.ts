@@ -9,14 +9,14 @@ import * as registration from '../src/services/residentRegistration';
 import { roadCauseValue } from '../src/services/roadCause';
 
 const jsx = (type: unknown, props: any) => ({ type, props });
-function load(file: string, imports: Record<string, unknown>, globals: Record<string, unknown> = {}) {
+function load(file: string, imports: Record<string, unknown>, globals: Record<string, unknown> = {}, expose = '') {
   const exports: any = {};
-  const code = ts.transpileModule(readFileSync(new URL(`../${file}`, import.meta.url), 'utf8'), {
+  const code = ts.transpileModule(readFileSync(new URL(`../${file}`, import.meta.url), 'utf8') + expose, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
   }).outputText;
   vm.runInNewContext(code, { exports, Set, Promise, JSON, ...globals, require: (name: string) => {
     if (name === 'react/jsx-runtime') return { jsx, jsxs: jsx };
-    if (name === '@/theme') return { colors: { text: {}, surface: {}, border: {}, neutral: {}, danger: '#DC2626' }, spacing: {}, radius: {}, fontFamily: {}, typography: { styles: {} } };
+    if (name === '@/theme') return { colors: { text: {}, surface: {}, border: {}, background: {}, neutral: {}, danger: '#DC2626' }, spacing: {}, radius: {}, fontFamily: {}, typography: { styles: {} } };
     return imports[name] ?? {};
   } });
   return exports;
@@ -27,14 +27,14 @@ function nodes(tree: any): any[] {
   return tree?.props ? [tree, ...nodes(tree.props.children)] : [];
 }
 
-function renderHooks(file: string, imports: Record<string, unknown>) {
+function renderHooks(file: string, imports: Record<string, unknown>, expose = '') {
   const state: any[] = [], refs: any[] = [];
   let cursor = 0, refCursor = 0;
   const exported = load(file, { ...imports, react: {
     useState: (initial: any) => { const index = cursor++; if (!(index in state)) state[index] = initial;
       return [state[index], (value: any) => { state[index] = typeof value === 'function' ? value(state[index]) : value; }]; },
     useRef: (initial: any) => refs[refCursor++] ?? (refs[refCursor - 1] = { current: initial }), useEffect() {},
-  }, 'react-native': { StyleSheet: { create: (value: any) => value }, View: 'View', Pressable: 'Pressable', TextInput: 'NativeInput' } });
+  }, 'react-native': { StyleSheet: { create: (value: any) => value }, View: 'View', Pressable: 'Pressable', TextInput: 'NativeInput', Keyboard: { dismiss() {} }, Platform: { OS: 'android' } } }, {}, expose);
   return (name: string, props: any = {}) => { cursor = refCursor = 0; return nodes(exported[name](props)); };
 }
 
@@ -260,4 +260,81 @@ test('official activation switches a regular or manual-emergency resident and an
     sync(false, 3); sync(true, 4); await flush(); assert.equal(notices.length, 2);
     cleanup();
   }
+});
+
+const householdPreview = { id: 'H-ABCDE', name: 'Dela Cruz', head: 'Juan', members: [
+  { id: 'head', name: 'Juan', relationship: 'Head', linked: true },
+  { id: 'original-maria', name: 'Maria Dela Cruz', relationship: 'Wife', linked: false },
+] };
+function joinHarness() {
+  const requests: any[] = [];
+  const render = renderHooks('src/screens/HouseholdScreen.tsx', {
+    '@/contexts/AuthContext': { useAuth: () => ({ user: { id: 'maria', name: 'Registered Maria' } }) },
+    '@/hooks/useAndroidBack': { useAndroidBack() {} },
+    '@/services/households': {
+      previewHouseholdMembership: async (code: string) => { assert.equal(code, 'HH-00001'); return householdPreview; },
+      requestHouseholdMembership: async (id: string, selection: any) => requests.push({ id, ...selection }),
+    },
+    '@/components/buttons/PrimaryButton': { PrimaryButton: 'Primary' },
+    '@/components/buttons/SecondaryButton': { SecondaryButton: 'Secondary' },
+  }, '\nexport { JoinHousehold, EditHouseholdModal };');
+  const tree = () => render('JoinHousehold', { onBack() {} });
+  const press = async (title: string) => { const node = tree().find(node => node.props.title === title); assert.ok(node); assert.ok(!node.props.disabled); node.props.onPress(); await flush(); };
+  return { render, tree, press, requests };
+}
+
+test('joining selects a manual member and confirms the existing ID before requesting approval', async () => {
+  const { tree, press, requests } = joinHarness();
+  tree().find(node => node.props.label === 'Household ID or Reference').props.setValue('HH-00001');
+  await press('Find Household');
+  const choices = tree().filter(node => node.props.accessibilityRole === 'radio');
+  assert.equal(choices[0].props.disabled, true);
+  assert.equal(choices[1].props.disabled, false);
+  assert.ok(tree().some(node => node.props.children === 'Already Registered'));
+  assert.equal(tree().find(node => node.props.title === 'Continue').props.disabled, true);
+  choices[1].props.onPress(); await press('Continue');
+  assert.ok(tree().some(node => node.props.children === 'Maria Dela Cruz'));
+  assert.ok(tree().some(node => node.props.children === 'Wife'));
+  assert.equal(requests.length, 0);
+  await press('Request to Link Account');
+  assert.deepEqual(requests, [{ id: 'H-ABCDE', requestType: 'link_existing', memberId: 'original-maria' }]);
+  assert.ok(tree().some(node => node.props.children === 'Pending Approval'));
+});
+
+test('not-listed residents must enter a relationship and request approval without adding a member locally', async () => {
+  const { tree, press, requests } = joinHarness();
+  tree().find(node => node.props.label === 'Household ID or Reference').props.setValue('HH-00001');
+  await press('Find Household'); await press("I'm Not Listed");
+  assert.equal(Boolean(tree().find(node => node.props.title === 'Continue').props.disabled), true);
+  tree().find(node => node.props.label === 'Relationship to Head').props.setValue('Daughter');
+  await press('Continue');
+  assert.ok(tree().some(node => node.props.children === 'Registered Maria'));
+  assert.equal(requests.length, 0);
+  await press('Request Membership');
+  assert.deepEqual(requests, [{ id: 'H-ABCDE', requestType: 'add_new', relationship: 'Daughter' }]);
+  assert.equal(householdPreview.members.length, 2);
+});
+
+test('household editing locks linked identities and permits editing and removing manually listed people', () => {
+  const { render } = joinHarness();
+  const tree = render('EditHouseholdModal', { household: { ...householdPreview, createdBy: 'head', street: 'Street', contact: '9171234567',
+    members: [{ id: 'head', name: 'Juan', userId: 'head', relationship: 'Head' }, { id: 'original-maria', name: 'Maria', relationship: 'Wife' }] }, onClose() {} });
+  assert.equal(tree.find(node => node.props.label === 'Member 1 name').props.editable, false);
+  assert.equal(tree.find(node => node.props.label === 'Member 2 name').props.editable, true);
+  assert.equal(tree.filter(node => node.props.title === 'Remove Member').length, 1);
+});
+
+test('membership decisions notify only their resident after approval or rejection', () => {
+  const { membershipDecisionNotification: notify } = load('src/contexts/NotificationsContext.tsx', {
+    react: { createContext: () => ({}) },
+    '@/services/firestoreMappers': { timestampText: () => 'Now' },
+  }, {}, '\nexport { membershipDecisionNotification };');
+  const data = { userId: 'maria', householdId: 'H-ABCDE', requestType: 'link_existing', status: 'Pending' };
+  assert.equal(notify('request', data, [], 'maria'), null);
+  assert.equal(notify('request', { ...data, status: 'Approved' }, [], 'other'), null);
+  const approval = notify('request', { ...data, status: 'Approved' }, [], 'maria');
+  assert.equal(approval.kind, 'household'); assert.equal(approval.read, false);
+  assert.match(approval.message, /linked to your existing household member record/);
+  assert.equal(notify('request', { ...data, status: 'Approved' }, ['household-request:request'], 'maria').read, true);
+  assert.equal(notify('request', { ...data, status: 'Rejected', decisionReason: 'Already linked' }, [], 'maria').message, 'Already linked');
 });

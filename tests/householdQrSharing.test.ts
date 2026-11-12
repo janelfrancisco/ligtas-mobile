@@ -8,7 +8,7 @@ import { translateText } from '../src/i18n/translations';
 
 type Element = { type: unknown; props: Record<string, any> };
 const jsx = (type: unknown, props: Element['props']) => ({ type, props });
-const theme = { colors: { text: {}, background: {}, surface: {}, primary: '#2563EB' }, radius: {}, spacing: {}, typography: { styles: {} }, fontFamily: {} };
+const theme = { colors: { text: {}, background: {}, surface: {}, border: {}, neutral: {}, primary: '#2563EB' }, radius: {}, spacing: {}, typography: { styles: {} }, fontFamily: {} };
 
 function load(file: string, imports: Record<string, unknown>, expose = '') {
   const source = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
