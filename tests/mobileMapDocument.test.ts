@@ -2,6 +2,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { buildMobileMapDocument, mapScriptData } from '../src/services/mobileMapDocument';
+
+test('emergency map credits can move to the top left while other maps keep their placement', () => {
+ const regular = buildMobileMapDocument([]);
+ const emergency = buildMobileMapDocument([], {evacuationCenterMap:true, creditsPosition:'topleft'});
+ assert.ok(regular.includes("L.control.attribution({position:'bottomright'"));
+ assert.ok(emergency.includes("L.control.attribution({position:'topleft'"));
+ assert.ok(emergency.includes('Show map provider credits'));
+ assert.ok(emergency.includes('https://www.openstreetmap.org/copyright'));
+});
 test('map data cannot break out of its script when a record contains HTML', () => {
  const input = { name: '</script><script>bad()</script>', id: 'road-1' };
  const serialized = mapScriptData(input);

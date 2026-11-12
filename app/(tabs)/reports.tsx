@@ -5,6 +5,7 @@ import { ScrollView, StyleSheet, View } from "react-native";
 import { LocalizedText as Text } from "@/components/common/LocalizedText";
 import { SyncStatus } from "@/components/common/SyncStatus";
 import { useAuth } from '@/contexts/AuthContext';
+import { useAndroidBack } from '@/hooks/useAndroidBack';
 import { AppHeader } from "@/components/layout/AppHeader";
 import { FeedCard, type FeedReport } from "@/components/reports/FeedCard";
 import { FloodReportForm } from "@/components/reports/FloodReportForm";
@@ -38,6 +39,10 @@ export default function ReportsTabScreen() {
       : "submit",
   );
   const [type, setType] = useState<ReportType | null>(null);
+  useAndroidBack(() => {
+    if (!type) return false;
+    setType(null); return true;
+  });
   const [successVisible, setSuccessVisible] = useState(false);
   const [feed, setFeed] = useState<FeedReport[]>([]);
   const [myReports, setMyReports] = useState<MyReport[]>([]);

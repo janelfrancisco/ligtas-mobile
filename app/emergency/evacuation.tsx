@@ -87,7 +87,7 @@ export default function EvacuationScreen() {
     <View style={styles.screen}>
       <AppHeader />
       <View style={styles.map}>
-        <BalagtasStreetMap data={mapData} selectedCenterId={selectedCenter?.id} recenterLocationRequest={recenterRevision} evacuationCenterMap onCenter={id => setSelected(balagtasCenters.find(center => center.id === id) ?? null)} onRoad={() => undefined} />
+        <BalagtasStreetMap data={mapData} selectedCenterId={selectedCenter?.id} recenterLocationRequest={recenterRevision} evacuationCenterMap creditsPosition="topleft" onCenter={id => setSelected(balagtasCenters.find(center => center.id === id) ?? null)} onRoad={() => undefined} />
 
         <MapLegend />
         {centerSyncState !== 'verified' ? <StatusInfoButton label="Evacuation center status" style={styles.centerInfo}
@@ -163,7 +163,7 @@ export default function EvacuationScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#FFF' },
   map: { flex: 1, backgroundColor: '#B7CCCE', position: 'relative', overflow: 'hidden' },
-  centerInfo: { position: 'absolute', top: spacing.md, left: spacing.md, zIndex: 4, borderRadius: 22, backgroundColor: colors.background.elevated, elevation: 3 },
+  centerInfo: { position: 'absolute', bottom: 116, left: spacing.md, zIndex: 4, borderRadius: 22, backgroundColor: colors.background.elevated, elevation: 3 },
   recenterButton: { position: 'absolute', top: 62, right: spacing.md, width: 44, height: 44, zIndex: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background.elevated, borderRadius: 22, elevation: 3 },
   recenterButtonDisabled: { opacity: 0.7 },
   currentMarker: { width: 26, height: 26, borderRadius: 13, backgroundColor: 'rgba(59,130,246,0.18)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(59,130,246,0.28)', ...shadows.sm },

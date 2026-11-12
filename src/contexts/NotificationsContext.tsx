@@ -3,12 +3,14 @@ import { collection, doc, onSnapshot, query, where, updateDoc, arrayUnion, serve
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { useAuth } from '@/contexts/AuthContext';
+import { useEmergencyMode } from '@/contexts/EmergencyModeContext';
 import { db } from '@/services/firebase';
 import { isPublished } from '@/services/validation';
 import { timestampText } from '@/services/firestoreMappers';
 import type { User } from '@/services/api';
+import type { EmergencyModeState } from '@/services/emergencyModeState';
 
-export type NotificationKind = 'alert' | 'evacuation' | 'report' | 'household' | 'system';
+export type NotificationKind = 'alert' | 'evacuation' | 'report' | 'household' | 'system' | 'emergency';
 export type NotificationPreference = 'Flood Alerts' | 'Evacuation Updates' | 'Report Updates' | 'Household Updates';
 
 export type AppNotification = {
@@ -209,6 +211,7 @@ function householdNotification(user: User | null, readIds: string[]): AppNotific
 }
 
 function isEnabledByPreference(notification: AppNotification, preferences: Record<NotificationPreference, boolean>) {
+  if (notification.kind === 'emergency') return preferences['Flood Alerts'];
   if (notification.kind === 'alert') return preferences['Flood Alerts'];
   if (notification.kind === 'evacuation') return preferences['Evacuation Updates'];
   if (notification.kind === 'report') return preferences['Report Updates'];
@@ -216,8 +219,21 @@ function isEnabledByPreference(notification: AppNotification, preferences: Recor
   return true;
 }
 
+function emergencyNotification(mode: EmergencyModeState | null, readIds: string[], user: User | null): AppNotification | null {
+  if (user?.role !== 'RESIDENT' || !mode?.active) return null;
+  const id = `emergency:${mode.revision}:${mode.changedAtMillis ?? ''}`;
+  const date = mode.changedAtMillis === null ? null : new Date(mode.changedAtMillis);
+  return {
+    id, kind: 'emergency', title: 'Emergency mode activated',
+    message: 'LGU or MDRRMO personnel activated emergency mode. Your resident interface is now in emergency mode.',
+    timestamp: date ? timestampText(date, 'Recently') : 'Recently', group: groupForDate(date),
+    read: readIds.includes(id), targetId: 'emergencyMode', sortAt: mode.changedAtMillis ?? 0,
+  };
+}
+
 export function NotificationsProvider({ children }: { children: ReactNode }) {
   const { user, initializing } = useAuth();
+  const { mode } = useEmergencyMode();
   const [readIds, setReadIds] = useState<string[]>([]);
   const [preferences, setPreferences] = useState<Record<NotificationPreference, boolean>>(defaultPreferences);
   const [alertNotifications, setAlertNotifications] = useState<AppNotification[]>([]);
@@ -296,13 +312,15 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
 
   const notifications = useMemo(() => {
     const household = householdNotification(user, readIds);
+    const emergency = emergencyNotification(mode, readIds, user);
     return [
+      ...(emergency ? [emergency] : []),
       ...alertNotifications,
       ...reportNotifications,
       ...(household ? [household] : []),
     ].filter((notification) => isEnabledByPreference(notification, preferences))
       .sort((a, b) => (b.sortAt ?? 0) - (a.sortAt ?? 0));
-  }, [alertNotifications, preferences, readIds, reportNotifications, user]);
+  }, [alertNotifications, preferences, readIds, reportNotifications, user, mode]);
 
   const persistReadIds = useCallback((nextIds: string[]) => {
     setReadIds(nextIds);

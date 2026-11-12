@@ -4,6 +4,7 @@ import { resolveBalagtasCoordinate } from '@/services/balagtasLocations';
 import { isPublished } from '@/services/validation';
 import { db } from '@/services/firebase';
 import { timestampText } from '@/services/firestoreMappers';
+import { canNavigateEvacuationAlert } from '@/services/alertNavigation';
 
 export type EmergencyContact = {
   id: string;
@@ -22,6 +23,7 @@ export type EmergencyAlert = {
   source: string;
   timestamp: string;
   locationQuery: string;
+  canNavigate: boolean;
   latitude?: number;
   longitude?: number;
 };
@@ -76,6 +78,7 @@ function emergencyAlertFromDoc(id: string, data: any): EmergencyAlert {
     source: String(data.source ?? (String(data.createdBy ?? '').includes('lgu') ? 'LGU' : 'MDRRMO')),
     timestamp: timestampText(data.publishedAt ?? data.createdAt ?? data.updatedAt, 'Recently'),
     locationQuery,
+    canNavigate: canNavigateEvacuationAlert(data),
     latitude: Number.isFinite(latitude) ? latitude : undefined,
     longitude: Number.isFinite(longitude) ? longitude : undefined,
   };

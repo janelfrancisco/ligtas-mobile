@@ -3,6 +3,20 @@ export type AppLanguage = 'English' | 'Filipino';
 export const LANGUAGE_STORAGE_KEY = 'ligtas:language';
 
 const filipino: Record<string, string> = {
+  'A password reset link was sent via email.': 'Naipadala sa email ang link para i-reset ang password.',
+  'Your report has been saved for verification.': 'Nai-save ang iyong ulat para sa beripikasyon.',
+  'Your report has been saved.': 'Nai-save ang iyong ulat.',
+  'Specify other cause': 'Tukuyin ang ibang sanhi',
+  'Describe the other cause': 'Ilarawan ang ibang sanhi',
+  'Specify the other cause.': 'Tukuyin ang ibang sanhi.',
+  'Enter a valid Philippine mobile number (e.g. 9123456789).': 'Maglagay ng wastong numero ng mobile sa Pilipinas (hal. 9123456789).',
+  'Select your barangay.': 'Piliin ang iyong barangay.',
+  'Use 8–128 characters for your password.': 'Gumamit ng 8–128 character para sa iyong password.',
+  'Enter your full name using letters, spaces, apostrophes, periods or hyphens (2–120 characters).': 'Ilagay ang buong pangalan gamit ang mga letra, espasyo, kudlit, tuldok o gitling (2–120 character).',
+  'Checked-in Households': 'Mga Naka-check in na Sambahayan',
+  'Track center capacity and household check-ins.': 'Subaybayan ang kapasidad ng mga evacuation center at pag-check in ng mga sambahayan.',
+  'Emergency mode activated': 'Na-activate ang emergency mode',
+  'LGU or MDRRMO personnel activated emergency mode. Your resident interface is now in emergency mode.': 'In-activate ng kawani ng LGU o MDRRMO ang emergency mode. Nasa emergency mode na ang inyong interface.',
   'Read more': 'Magbasa pa',
   'Show less': 'Ipakita ang mas kaunti',
   'Call': 'Tumawag',

@@ -33,7 +33,7 @@ export default function OfficialSubmitReport() {
       setFormKey((value) => value + 1);
       Alert.alert(
         t("Report saved"),
-        t("Saved on this device. It uploads when a connection is available."),
+        t("Your report has been saved."),
       );
     } catch (error) {
       Alert.alert(
@@ -53,7 +53,7 @@ export default function OfficialSubmitReport() {
       setFormKey((value) => value + 1);
       Alert.alert(
         t("Road update saved"),
-        t("Saved on this device. It uploads when a connection is available."),
+        t("Your report has been saved."),
       );
     } catch (error) {
       Alert.alert(

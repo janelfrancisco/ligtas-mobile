@@ -13,7 +13,7 @@ import { TextButton } from '@/components/buttons/TextButton';
 import { Checkbox } from '@/components/common/Checkbox';
 import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { useAuth } from '@/contexts/AuthContext';
-import { validateResidentRegistration } from '@/services/residentRegistration';
+import { registrationErrors, registrationServerErrors, registrationNameInput, registrationPhoneInput, type RegistrationErrors, type RegistrationField } from '@/services/residentRegistration';
 import { watchBarangays, type Barangay } from '@/services/barangays';
 
 const registrationBarangays = ['Borol 1st', 'Borol 2nd', 'Dalig', 'Longos', 'Panginay', 'Pulong Gubat', 'San Juan', 'Santol', 'Wawa'];
@@ -32,30 +32,40 @@ export default function RegisterScreen() {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<RegistrationErrors>({});
   const [loading, setLoading] = useState(false);
   const busy = useRef(false);
 
   useEffect(() => watchBarangays(setBarangays), []);
+  const input = { name, phone, email, password, barangayId };
+  const validateField = (field: RegistrationField) => {
+    const errors = registrationErrors(input, confirmPassword);
+    setFieldErrors(current => ({ ...current, [field]: errors[field] }));
+  };
+  const change = (field: RegistrationField, value: string, setter: (value: string) => void) => {
+    setter(value); setError('');
+    if (fieldErrors[field]) {
+      const errors = registrationErrors({ ...input, [field]: value }, field === 'confirmPassword' ? value : confirmPassword);
+      setFieldErrors(current => ({ ...current, [field]: errors[field] }));
+    }
+  };
 
   const createAccount = async () => {
     if (busy.current) return;
     setError('');
-    if (!isTermsAccepted || !name.trim() || !phone.trim() || !password) {
-      setError('Please complete all required fields.');
-      return;
-    }
-    if (password !== confirmPassword) {
-      setError('Passwords do not match.');
-      return;
-    }
+    const errors = registrationErrors(input, confirmPassword);
+    setFieldErrors(errors);
+    if (Object.keys(errors).length) return;
+    if (!isTermsAccepted) { setError('Accept the terms before creating an account.'); return; }
     busy.current = true; setLoading(true);
     try {
-      validateResidentRegistration({ name, phone, email, password, barangayId });
       const delivery = await signUpResident({ name, phone, email, password, barangayId });
       if (!delivery.verificationRequired) { router.replace('/(tabs)/home'); return; }
       router.replace({ pathname: '/verify-email', params: { sent: delivery.verificationSent ? '1' : '0', deliveryError: delivery.verificationError || '' } });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to create account');
+      const errors = registrationServerErrors(err);
+      if (Object.keys(errors).length) setFieldErrors(errors);
+      else setError(err instanceof Error ? err.message : 'Unable to create account');
     } finally {
       busy.current = false; setLoading(false);
     }
@@ -72,10 +82,10 @@ export default function RegisterScreen() {
           <Text style={styles.profileLabel}>CREATE ACCOUNT</Text>
 
           <View style={styles.fieldGroup}>
-            <InputField style={{ fontSize: 14, lineHeight: 21 }} editable={!loading} label="Full Name" placeholder="e.g. Juan Dela Cruz" autoCapitalize="words" value={name} onChangeText={setName} />
+            <InputField style={{ fontSize: 14, lineHeight: 21 }} editable={!loading} label="Full Name" placeholder="e.g. Juan Dela Cruz" autoCapitalize="words" value={name} maxLength={120} onChangeText={value => change('name', registrationNameInput(value), setName)} onBlur={() => validateField('name')} errorMessage={fieldErrors.name} />
             <View style={styles.inputFieldSpacing}>
               <Text style={styles.dropdownLabel}>Barangay</Text>
-              <Pressable accessibilityRole="button" accessibilityLabel="Choose barangay" accessibilityState={{ expanded: barangayOpen, disabled: loading }} disabled={loading} style={styles.dropdownField} onPress={() => setBarangayOpen(open => !open)}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Choose barangay" accessibilityState={{ expanded: barangayOpen, disabled: loading }} disabled={loading} style={[styles.dropdownField, fieldErrors.barangayId && { borderColor: colors.danger }]} onPress={() => setBarangayOpen(open => !open)}>
                 <Text style={styles.dropdownText}>{barangay || 'Choose barangay'}</Text>
                 <Ionicons name={barangayOpen ? 'chevron-up' : 'chevron-down'} size={18} color={colors.text.secondary} />
               </Pressable>
@@ -83,10 +93,11 @@ export default function RegisterScreen() {
                 {registrationBarangays.map(name => <Pressable key={name} accessibilityRole="radio" accessibilityState={{ checked: barangay === name }} style={[styles.dropdownOption, barangay === name && styles.barangayOptionActive]} onPress={() => {
                   const existing = barangays.find(item => item.name.trim().toLowerCase() === name.toLowerCase());
                   setBarangay(name);
-                  setBarangayId(existing?.id ?? `barangay_${name.toLowerCase().replace(/ /g, '_')}`);
+                  change('barangayId', existing?.id ?? `barangay_${name.toLowerCase().replace(/ /g, '_')}`, setBarangayId);
                   setBarangayOpen(false);
                 }}><Text translate={false} style={styles.dropdownText}>{name}</Text>{barangay === name ? <Ionicons name="checkmark" size={18} color={colors.primary} /> : null}</Pressable>)}
               </ScrollView> : null}
+              {fieldErrors.barangayId ? <Text accessibilityLiveRegion="polite" style={styles.fieldError}>{fieldErrors.barangayId}</Text> : null}
             </View>
             <InputField style={{ fontSize: 14, lineHeight: 21 }}
               editable={!loading}
@@ -94,7 +105,10 @@ export default function RegisterScreen() {
               placeholder="912 345 6789"
               keyboardType="phone-pad"
               value={phone}
-              onChangeText={setPhone}
+              maxLength={32}
+              onChangeText={value => change('phone', registrationPhoneInput(value), setPhone)}
+              onBlur={() => validateField('phone')}
+              errorMessage={fieldErrors.phone}
               leftElement={
                 <View style={styles.prefixContainer}>
                   <Text style={styles.prefixText}>+63</Text>
@@ -102,10 +116,9 @@ export default function RegisterScreen() {
               }
               containerStyle={styles.inputFieldSpacing}
             />
-            <InputField style={{ fontSize: 14, lineHeight: 21 }} label="Email (optional)" placeholder="you@example.com" keyboardType="email-address" autoCapitalize="none" autoCorrect={false} value={email} onChangeText={setEmail} containerStyle={styles.inputFieldSpacing} />
-            <Text style={styles.termsText}>Add an email if you want email sign-in and password recovery.</Text>
-            <PasswordInput style={{ fontSize: 14, lineHeight: 21 }} label="Password" placeholder="••••••••" value={password} onChangeText={setPassword} containerStyle={styles.inputFieldSpacing} />
-            <PasswordInput style={{ fontSize: 14, lineHeight: 21 }} label="Confirm Password" placeholder="••••••••" value={confirmPassword} onChangeText={setConfirmPassword} containerStyle={styles.inputFieldSpacing} errorMessage={error} />
+            <InputField style={{ fontSize: 14, lineHeight: 21 }} editable={!loading} label="Email" placeholder="you@example.com" keyboardType="email-address" autoCapitalize="none" autoCorrect={false} maxLength={254} value={email} onChangeText={value => change('email', value.replace(/\s/g, ''), setEmail)} onBlur={() => validateField('email')} errorMessage={fieldErrors.email} containerStyle={styles.inputFieldSpacing} />
+            <PasswordInput style={{ fontSize: 14, lineHeight: 21 }} editable={!loading} label="Password" placeholder="••••••••" maxLength={128} value={password} onChangeText={value => change('password', value, setPassword)} onBlur={() => validateField('password')} errorMessage={fieldErrors.password} helperText="Use 8–128 characters for your password." containerStyle={styles.inputFieldSpacing} />
+            <PasswordInput style={{ fontSize: 14, lineHeight: 21 }} editable={!loading} label="Confirm Password" placeholder="••••••••" maxLength={128} value={confirmPassword} onChangeText={value => change('confirmPassword', value, setConfirmPassword)} onBlur={() => validateField('confirmPassword')} containerStyle={styles.inputFieldSpacing} errorMessage={fieldErrors.confirmPassword} />
             {error ? <Text accessibilityRole="alert" style={{ color: colors.danger }}>{error}</Text> : null}
           </View>
 
@@ -142,6 +155,7 @@ export default function RegisterScreen() {
 }
 
 const styles = StyleSheet.create({
+  fieldError: { ...typography.styles.caption, color: colors.danger, marginTop: spacing.xs },
   dropdownLabel: { ...typography.styles.body, color: colors.text.primary, marginBottom: spacing.xs },
   dropdownField: { minHeight: 48, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, borderWidth: 1, borderColor: colors.border.default, borderRadius: radius.md, backgroundColor: colors.surface.default },
   dropdownText: { ...typography.styles.body, fontSize: 14, lineHeight: 21, color: colors.text.primary, flexShrink: 1 },

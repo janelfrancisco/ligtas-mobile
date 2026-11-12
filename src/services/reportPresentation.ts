@@ -5,6 +5,12 @@ export function reportBarangayLabel(value: unknown) {
     .replace(/\b[a-z]/g, letter => letter.toUpperCase());
 }
 
+export function reportedWaterLevel(data: { type?: unknown; reportType?: unknown; waterLevel?: unknown; floodingLevel?: unknown }) {
+  const road = /road/i.test(String(data.type ?? data.reportType ?? ''));
+  const value = road ? data.floodingLevel : data.waterLevel ?? data.floodingLevel;
+  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
+}
+
 export function reportDisplayId(value: unknown): string | undefined {
   const raw = typeof value === 'string' ? value.trim() : '';
   const match = /^(?:RP-|RPT)(\d+)$/i.exec(raw);

@@ -1,6 +1,15 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { reportBarangayLabel, reportDisplayId, reportLocationLabel } from '../src/services/reportPresentation';
+import { reportBarangayLabel, reportDisplayId, reportLocationLabel, reportedWaterLevel } from '../src/services/reportPresentation';
+
+test('report cards receive the selected flood or road water level without inventing missing readings', () => {
+  assert.equal(reportedWaterLevel({ type: 'flood', waterLevel: 'Knee Deep' }), 'Knee Deep');
+  assert.equal(reportedWaterLevel({ type: 'road', floodingLevel: 'Gutter Level' }), 'Gutter Level');
+  assert.equal(reportedWaterLevel({ reportType: 'road', floodingLevel: 'None', waterLevel: 'Knee Deep' }), 'None');
+  assert.equal(reportedWaterLevel({ waterLevel: '  Waist Deep  ' }), 'Waist Deep');
+  assert.equal(reportedWaterLevel({ waterLevel: '  ' }), undefined);
+  assert.equal(reportedWaterLevel({}), undefined);
+});
 test('stored barangay identifiers become readable without changing their scope', () => {
   assert.equal(reportBarangayLabel('barangay_borol_1st'), 'Borol 1st');
   assert.equal(reportBarangayLabel('barangay_pulong_gubat'), 'Pulong Gubat');

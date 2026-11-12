@@ -7,6 +7,7 @@ import { alertCacheKey, readAlertCache, type AlertCacheEntry } from '@/services/
 import { db } from '@/services/firebase';
 import type { AlertCardData } from '@/components/alerts/AlertCard';
 import type { AlertStatus } from '@/components/alerts/AlertStatusBadge';
+import { canNavigateEvacuationAlert } from '@/services/alertNavigation';
 
 function toDateText(value: any) {
   const millis = alertTimestampMillis(value);
@@ -82,9 +83,14 @@ export type SavedAlertDetails = {
   affectedAreas: string[];
   recommendations: string[];
   status: AlertStatus;
+  navigationQuery?: string;
 };
 
 function alertDetailsFromDoc(id: string, data: any): SavedAlertDetails {
+  const latitude = Number(data.latitude ?? data.locationPoint?.latitude ?? data.coordinates?.latitude);
+  const longitude = Number(data.longitude ?? data.locationPoint?.longitude ?? data.coordinates?.longitude);
+  const navigationQuery = Number.isFinite(latitude) && Number.isFinite(longitude) && Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180
+    ? `${latitude},${longitude}` : String(data.location ?? data.address ?? data.title ?? '');
   const scope = data.locationScope;
   const affectedAreas = Array.isArray(data.affectedAreas)
     ? data.affectedAreas.map(String)
@@ -103,6 +109,7 @@ function alertDetailsFromDoc(id: string, data: any): SavedAlertDetails {
     affectedAreas,
     recommendations: Array.isArray(data.recommendations) ? data.recommendations.map(String) : [],
     status: alertStatus(data),
+    navigationQuery: canNavigateEvacuationAlert(data) ? navigationQuery : undefined,
   };
 }
 

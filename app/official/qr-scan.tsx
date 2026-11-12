@@ -11,6 +11,7 @@ import { ScreenContainer } from "@/components/layout/ScreenContainer";
 import type { EvacuationCenter } from "@/components/map/EvacuationCenterCard";
 import { useEvacuationCheckins } from "@/contexts/EvacuationCheckinsContext";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useAndroidBack } from '@/hooks/useAndroidBack';
 import { getHousehold, type HouseholdRecord } from "@/services/households";
 import { watchAttendanceCenters } from "@/services/operationalCache";
 import { colors, fontFamily, radius, spacing, typography } from "@/theme";
@@ -46,6 +47,13 @@ export default function OfficialQrScan() {
   const [selectedMembers, setSelectedMembers] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  useAndroidBack(() => {
+    if (loading) return true;
+    if (stage === 'center') return false;
+    setStage(stage === 'lookup' ? 'center' : 'lookup');
+    scanLock.current = false;
+    setError(''); return true;
+  });
 
   useEffect(
     () =>
@@ -169,9 +177,6 @@ export default function OfficialQrScan() {
         {stage === "center" ? (
           <>
             <Text style={styles.title}>Evacuation Check-in</Text>
-            <Text style={styles.subtitle}>
-              Select the evacuation center where the household will be recorded.
-            </Text>
             <View style={styles.list}>
               {centers.map((item) => (
                 <Pressable
@@ -211,9 +216,6 @@ export default function OfficialQrScan() {
           <>
             <ActiveCenter center={center} onChange={() => setStage("center")} />
             <Text style={styles.title}>Scan Household QR</Text>
-            <Text style={styles.subtitle}>
-              Scan the household QR or enter its ID.
-            </Text>
             <View style={styles.scannerCard}>
               {permission?.granted && focused ? (
                 <CameraView
@@ -355,29 +357,47 @@ export default function OfficialQrScan() {
         ) : null}
 
         {stage === "manual" && center ? (
-          <View style={{ gap: 12 }}>
+          <View style={styles.manualForm}>
             <ActiveCenter center={center} onChange={() => setStage("center")} />
-            <Text style={styles.title}>Manual Registration</Text>
-            <Text>Household Name</Text>
+            <Text style={styles.manualTitle}>Manual Registration</Text>
+            <View style={styles.manualCard}>
+            <View style={styles.manualField}>
+            <Text style={styles.manualLabel}>Household Name</Text>
             <TextInput
+              accessibilityLabel="Household Name"
+              placeholder="e.g. Dela Cruz Household"
+              placeholderTextColor={colors.text.disabled}
               value={manualName}
               onChangeText={setManualName}
               style={styles.input}
             />
-            <Text>Contact Number</Text>
+            </View>
+            <View style={styles.manualField}>
+            <Text style={styles.manualLabel}>Contact Number</Text>
             <TextInput
+              accessibilityLabel="Contact Number"
+              placeholder="09XX XXX XXXX"
+              placeholderTextColor={colors.text.disabled}
               value={manualContact}
               onChangeText={setManualContact}
               keyboardType="phone-pad"
               style={styles.input}
             />
-            <Text>Present Members (one name per line)</Text>
+            </View>
+            <View style={styles.manualField}>
+            <Text style={styles.manualLabel}>Present Members (one name per line)</Text>
             <TextInput
+              accessibilityLabel="Present Members (one name per line)"
+              placeholder="Enter each member on a new line"
+              placeholderTextColor={colors.text.disabled}
               value={manualMembers}
               onChangeText={setManualMembers}
               multiline
-              style={[styles.input, { height: 120 }]}
+              textAlignVertical="top"
+              style={[styles.input, styles.manualMembersInput]}
             />
+            </View>
+            </View>
             {error ? <Notice text={error} /> : null}
             <PrimaryButton
               title={loading ? "Saving..." : "Save Attendance"}
@@ -500,6 +520,12 @@ function Notice({ text }: { text: string }) {
 }
 
 const styles = StyleSheet.create({
+  manualForm: { gap: spacing.md },
+  manualTitle: { ...typography.styles.screenTitle, fontWeight: 'normal', color: colors.text.primary },
+  manualCard: { gap: spacing.md, padding: spacing.md, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border.default, backgroundColor: colors.surface.default },
+  manualField: { gap: spacing.sm },
+  manualLabel: { fontFamily: fontFamily.medium, fontWeight: 'normal', fontSize: 13, lineHeight: 20, color: colors.text.primary },
+  manualMembersInput: { height: 128, paddingVertical: 12 },
   content: {
     paddingHorizontal: 18,
     paddingTop: spacing.lg,
@@ -512,6 +538,7 @@ const styles = StyleSheet.create({
     fontSize: 25,
     lineHeight: 32,
     color: colors.text.primary,
+    marginBottom: spacing.md,
   },
   subtitle: {
     ...typography.styles.body,
@@ -619,6 +646,10 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     paddingHorizontal: 12,
     ...typography.styles.body,
+    fontFamily: fontFamily.regular,
+    fontWeight: 'normal',
+    fontSize: 14,
+    lineHeight: 21,
     color: colors.text.primary,
   },
   find: { marginTop: 13 },

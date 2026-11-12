@@ -79,8 +79,9 @@ test('the dashboard retains its household sections, labelled QR, enlarge action 
   const household = { id: 'H-ABCDE12345', displayId: 'HH-00001', name: 'Fixture household', street: 'Fixture street',
     barangay: 'Wawa', contact: '09123456789', head: 'Head', createdBy: 'head', members: [{ id: 'head', name: 'Head', relationship: 'Head' }] };
   let uid = 'head';
+  const selections: unknown[] = [];
   const { HouseholdDashboard, HouseholdQr, MembershipRequests, InfoRow } = load('src/screens/HouseholdScreen.tsx', {
-    react: { useState: (value: unknown) => [Array.isArray(value) ? [{ id: 'request', name: 'Applicant', relationship: 'Sibling', status: 'Pending' }] : value, () => {}], useRef: (current: unknown) => ({ current }), useEffect: () => {} },
+    react: { useState: (value: unknown) => [Array.isArray(value) ? [{ id: 'request', name: 'Applicant', relationship: 'Sibling', status: 'Pending' }] : value, (next: unknown) => selections.push(next)], useRef: (current: unknown) => ({ current }), useEffect: () => {} },
     '@/contexts/AuthContext': { useAuth: () => ({ user: { id: uid } }) },
     '@/services/validation': { householdQr },
     'react-native-qrcode-svg': { __esModule: true, default: 'QRCode' },
@@ -93,6 +94,13 @@ test('the dashboard retains its household sections, labelled QR, enlarge action 
     for (const section of ['Household QR Code', 'Household Members', 'Household Information', 'Enlarge QR Code']) assert(labels.includes(section));
     assert(labels.flat().includes('HH-00001'));
     assert.equal(nodes.some((node) => node.type === MembershipRequests), uid === 'head');
+    const addIndex = nodes.findIndex(node => node.props.title === 'Add Household Member');
+    assert.equal(addIndex >= 0, uid === 'head');
+    if (uid === 'head') {
+      assert(addIndex > nodes.findIndex(node => node.props.children === 'Household Members'));
+      nodes[addIndex].props.onPress();
+      assert.equal(selections.at(-1), true);
+    }
     assert(nodes.some((node) => node.props.title === 'Share Household QR'));
     const details = nodes.filter((node) => node.type === InfoRow).map((node) => node.props.value);
     assert.deepEqual(details, ['Fixture street, Wawa', household.contact, household.head]);
@@ -108,6 +116,9 @@ test('the dashboard retains its household sections, labelled QR, enlarge action 
   const requestButtons = elements(MembershipRequests({ householdId: household.id })).map((node) => node.props.title);
   assert(requestButtons.includes('Approve'));
   assert(requestButtons.includes('Reject'));
+  const legacy = elements(HouseholdDashboard({ household: { ...household, displayId: undefined } }));
+  assert(legacy.some(node => Array.isArray(node.props.children) && node.props.children.includes(household.id)));
+  assert.equal(legacy.find(node => node.type === HouseholdQr)!.props.reference, household.id);
 });
 
 test('Remove clears only endpoint B for the shared Flooding and Road Update map picker', () => {

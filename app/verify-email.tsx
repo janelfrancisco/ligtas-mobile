@@ -20,21 +20,31 @@ export default function VerifyEmailScreen() {
   const [busy, setBusy] = useState(false);
   const [cooldown, setCooldown] = useState(params.sent === '1' ? 60 : 0);
   const running = useRef(false);
+  const [verified, setVerified] = useState<string | null>(null);
+  const account = useRef(user?.id);
   const check = async (automatic = false) => {
     if (running.current || !user) return;
-    running.current = true; setBusy(true); setError('');
+    const uid = user.id;
+    running.current = true;
+    if (!automatic) { setBusy(true); setError(''); }
     try {
-      if (await refreshVerification()) router.replace('/(tabs)/home');
-      else if (!automatic) setError('Email is not verified yet. Open the latest verification link and try again.');
-    } catch (err) { setError(err instanceof Error ? err.message : 'Unable to check verification.'); }
+      const confirmed = await refreshVerification();
+      if (account.current !== uid) return;
+      setVerified(confirmed ? uid : null);
+      if (confirmed && !automatic) router.replace('/(tabs)/home');
+      else if (!confirmed && !automatic) setError('Email is not verified yet. Open the latest verification link and try again.');
+    } catch (err) { if (!automatic) setError(err instanceof Error ? err.message : 'Unable to check verification.'); }
     finally { running.current = false; setBusy(false); }
   };
   useEffect(() => {
+    account.current = user?.id;
+    void Promise.resolve().then(() => check(true));
     const subscription = AppState.addEventListener('change', (state) => { if (state === 'active') void check(true); });
-    return () => subscription.remove();
+    const timer = setInterval(() => { if (AppState.currentState === 'active') void check(true); }, 5000);
+    return () => { account.current = undefined; subscription.remove(); clearInterval(timer); };
     // The listener needs the current signed-in account and refresh callback.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id, refreshVerification]);
+  }, [user?.id]);
   useEffect(() => {
     if (!cooldown) return;
     const timer = setTimeout(() => setCooldown(value => Math.max(0, value - 1)), 1000);
@@ -67,7 +77,7 @@ export default function VerifyEmailScreen() {
       <Text style={styles.body}>Tap the link sent by LigTAS, then come back to this screen. Use the latest email if you requested another link.</Text>
       {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
       {!user && !initializing ? <Text style={styles.body}>Sign in with your registered email to continue verification.</Text> : null}
-      <PrimaryButton title={busy ? 'Please wait...' : "I've verified my email"} onPress={() => void check()} disabled={busy || !user} fullWidth />
+      <PrimaryButton title={busy ? 'Please wait...' : "I've verified my email"} onPress={() => void check()} disabled={busy || !user || verified !== user.id} fullWidth />
       <TextButton title={cooldown ? 'Resend email (' + cooldown + 's)' : 'Resend email'} onPress={resend} disabled={busy || !user || cooldown > 0} />
       <TextButton title="Back to login" onPress={leave} disabled={busy} />
     </View>

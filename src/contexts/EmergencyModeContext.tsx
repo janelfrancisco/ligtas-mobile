@@ -1,9 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { doc, getDocFromServer, onSnapshot } from 'firebase/firestore';
-import { AppState } from 'react-native';
-import { createContext, useContext, useEffect, useReducer, type ReactNode } from 'react';
+import { Alert, AppState } from 'react-native';
+import { createContext, useContext, useEffect, useReducer, useRef, type ReactNode } from 'react';
 
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { isForegroundTransition } from '@/services/accountActivity';
 import { db } from '@/services/firebase';
 import {
@@ -16,6 +17,7 @@ import {
 } from '@/services/emergencyModeState';
 
 type EmergencyModeValue = {
+  mode: EmergencyModeState | null;
   active: boolean | null;
   viewActive: boolean;
   setViewMode: (active: boolean) => void;
@@ -28,6 +30,9 @@ const STARTUP_WAIT_MS = 4000;
 
 export function EmergencyModeProvider({ children }: { children: ReactNode }) {
   const { user, initializing } = useAuth();
+  const { t } = useLanguage();
+  const translate = useRef(t);
+  useEffect(() => { translate.current = t; }, [t]);
   const uid = user?.role === 'RESIDENT' ? user.id : null;
   const [state, dispatch] = useReducer(reduceEmergencyViewState, INITIAL_EMERGENCY_VIEW_STATE);
 
@@ -41,6 +46,20 @@ export function EmergencyModeProvider({ children }: { children: ReactNode }) {
     let serverUpdates = 0;
     let listenerFailed = false;
     let previousAppState = AppState.currentState;
+    const announced = new Set<string>();
+    const announceActivation = (next: EmergencyModeState) => {
+      if (!next.active) return;
+      const revision = `${next.revision}:${next.changedAtMillis ?? ''}`;
+      if (announced.has(revision)) return;
+      announced.add(revision);
+      const key = `ligtas:emergency-announcement:${uid}`;
+      void AsyncStorage.getItem(key).catch(() => null).then(previous => {
+        if (!active || previous === revision || !mode?.active
+          || mode.revision !== next.revision || mode.changedAtMillis !== next.changedAtMillis) return;
+        Alert.alert(translate.current('Emergency mode activated'), translate.current('LGU or MDRRMO personnel activated emergency mode. Your resident interface is now in emergency mode.'));
+        void AsyncStorage.setItem(key, revision).catch(() => undefined);
+      });
+    };
 
     const publish = () => {
       if (active) dispatch({ type: 'sync', uid, mode, ready });
@@ -60,6 +79,7 @@ export function EmergencyModeProvider({ children }: { children: ReactNode }) {
         serverUpdates += 1;
         clearTimeout(startupTimer);
         settle();
+        announceActivation(next);
         void AsyncStorage.setItem(CACHE_KEY, JSON.stringify(next)).catch(() => undefined);
       }
     };
@@ -81,6 +101,13 @@ export function EmergencyModeProvider({ children }: { children: ReactNode }) {
       });
     };
     let stopListening = listen();
+    const refreshFromServer = () => {
+      const latestUpdate = serverUpdates;
+      void getDocFromServer(setting).then((snapshot) => {
+        if (serverUpdates === latestUpdate) apply(normalizeEmergencyMode(snapshot.data()), false);
+      }).catch(() => undefined);
+    };
+    refreshFromServer();
     const subscription = AppState.addEventListener('change', (next) => {
       const resumed = isForegroundTransition(previousAppState, next);
       previousAppState = next;
@@ -89,10 +116,7 @@ export function EmergencyModeProvider({ children }: { children: ReactNode }) {
         stopListening();
         stopListening = listen();
       }
-      const latestUpdate = serverUpdates;
-      void getDocFromServer(setting).then((snapshot) => {
-        if (serverUpdates === latestUpdate) apply(normalizeEmergencyMode(snapshot.data()), false);
-      }).catch(() => undefined);
+      refreshFromServer();
     });
 
     return () => {
@@ -106,6 +130,7 @@ export function EmergencyModeProvider({ children }: { children: ReactNode }) {
 
   const current = uid && uid === state.uid ? state : INITIAL_EMERGENCY_VIEW_STATE;
   return <Context.Provider value={{
+    mode: current.mode,
     active: current.mode?.active ?? null,
     viewActive: emergencyViewActive(current),
     loading: initializing || (Boolean(uid) && !current.ready),

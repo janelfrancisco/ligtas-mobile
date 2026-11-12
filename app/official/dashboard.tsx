@@ -1,5 +1,6 @@
+import { CompactAlertCard } from '@/components/alerts/CompactAlertCard';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter, type Href } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { FeedState } from '@/components/common/FeedState';
@@ -48,14 +49,14 @@ export default function OfficialDashboard() {
         <SectionTitle title="Priority Feed" />
         <View style={styles.feedList}>
           {loading || error || !priorityAlerts.length ? <FeedState loading={loading} error={error} onRetry={retry} /> : null}
-          {!loading && !error && priorityAlerts.slice(0, 2).map((item) => <Pressable key={item.id} accessibilityRole="button" style={({ pressed }) => [styles.feedCard, item.priority === 'Critical' && styles.pinnedFeedCard, pressed && styles.pressed]} onPress={() => router.push(`/official/alert-details?alertId=${item.id}` as Href)}><View style={[styles.feedIcon, item.priority === 'Critical' && styles.pinnedFeedIcon]}><Ionicons name={item.priority === 'Critical' ? 'megaphone-outline' : 'water-outline'} size={20} color={item.priority === 'Critical' ? '#B45309' : colors.primary} /></View><View style={styles.feedCopy}><View style={styles.feedLabelRow}><Text style={[styles.feedCategory, item.priority === 'Critical' && styles.pinnedFeedCategory]}>{item.category.toUpperCase()}</Text>{item.priority === 'Critical' ? <View style={styles.pinnedBadge}><Ionicons name="pin" size={10} color="#92400E" /><Text style={styles.pinnedText}>Critical</Text></View> : null}</View><Text style={styles.feedMessage}>{item.description}</Text><Text style={styles.feedTime}>{item.timeAgo}</Text></View></Pressable>)}
+          {!loading && !error && priorityAlerts.slice(0, 2).map((item) => <CompactAlertCard key={item.id} title={item.title} description={item.description} category={item.category} timestamp={item.timeAgo} source={item.issuedBy} badge={item.priority} unread={!item.isRead} tone={item.priority === 'Critical' ? 'critical' : item.priority === 'High' ? 'warning' : 'info'} onPress={() => router.push({ pathname: '/official/alert-details', params: { alertId: item.id } })} />)}
         </View>
 
         <SectionTitle title="Quick Actions" />
         <View style={styles.actionsRow}>
-          <QuickAction label="Verify Reports" icon="checkmark-done-outline" onPress={() => goTo('/official/reports')} />
-          <QuickAction label="Submit Report" icon="create-outline" onPress={() => goTo('/official/submit-report')} />
-          <QuickAction label="Evac Monitor" icon="home-outline" onPress={() => goTo('/official/evacuation')} />
+          <QuickAction label="Verify Reports" icon="shield-checkmark" onPress={() => goTo('/official/reports')} />
+          <QuickAction label="Submit Report" icon="document-text" onPress={() => goTo('/official/submit-report')} />
+          <QuickAction label="Evac Monitor" icon="business" onPress={() => goTo('/official/evacuation')} />
         </View>
 
         <SectionTitle title="Recent Activity" />
@@ -70,7 +71,7 @@ export default function OfficialDashboard() {
 function SectionTitle({ title }: { title: string }) { return <Text style={styles.sectionTitle}>{title}</Text>; }
 
 function QuickAction({ label, icon, onPress }: { label: string; icon: keyof typeof Ionicons.glyphMap; onPress: () => void }) {
-  return <Pressable accessibilityRole="button" style={({ pressed }) => [styles.quickAction, pressed && styles.pressed]} onPress={onPress}><View style={styles.quickActionIcon}><Ionicons name={icon} size={24} color={colors.primary} /></View><Text style={styles.quickActionText}>{label}</Text></Pressable>;
+  return <Pressable accessibilityRole="button" style={({ pressed }) => [styles.quickAction, pressed && styles.pressed]} onPress={onPress}><View style={styles.quickActionIcon}><Ionicons name={icon} size={26} color={colors.primary} /></View><Text style={styles.quickActionText}>{label}</Text></Pressable>;
 }
 
 const styles = StyleSheet.create({
@@ -97,7 +98,7 @@ const styles = StyleSheet.create({
   feedTime: { ...typography.styles.caption, fontSize: 12, lineHeight: 16, color: colors.text.secondary, marginTop: 7 },
   actionsRow: { flexDirection: 'row', gap: 8 },
   quickAction: { flex: 1, minWidth: 0, minHeight: 103, borderRadius: radius.lg, borderWidth: 1, borderColor: '#BFDBFE', backgroundColor: '#F8FBFF', alignItems: 'center', justifyContent: 'center', padding: spacing.sm },
-  quickActionIcon: { width: 42, height: 42, borderRadius: radius.full, backgroundColor: '#EAF3FF', alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
+  quickActionIcon: { width: 48, height: 48, borderRadius: radius.md, backgroundColor: '#DBEAFE', alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
   quickActionText: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 12, lineHeight: 17, color: colors.primary, textAlign: 'center' },
   activityCard: { paddingVertical: 2 },
   activityRow: { minHeight: 74, flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.md, paddingVertical: 10 },

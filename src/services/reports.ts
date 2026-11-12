@@ -1,7 +1,8 @@
 import { reportLocationInput } from './reportLocations';
+import { roadCauseValue } from './roadCause';
 import { incidentRoadPath } from './approvedRoadIssues';
 import { assertBarangayReportReviewer, buildReportReview } from './reportReview';
-import { reportBarangayLabel, reportDisplayId } from '@/services/reportPresentation';
+import { reportBarangayLabel, reportDisplayId, reportedWaterLevel } from '@/services/reportPresentation';
 import { reportPhotoFile } from '@/services/reportPhotoFile';
 import {
   query, where, or, runTransaction,
@@ -238,6 +239,7 @@ async function requireOfficialProfile() {
 
 function feedReportFromDoc(id: string, data: any): FeedReport {
   return {
+    waterLevel: reportedWaterLevel(data),
     id,
     displayId: reportDisplayId(data.displayId),
     location: String(data.location ?? data.address ?? "No location provided."),
@@ -258,6 +260,7 @@ function feedReportFromDoc(id: string, data: any): FeedReport {
 
 function myReportFromDoc(id: string, data: any): MyReport {
   return {
+    waterLevel: reportedWaterLevel(data),
     id,
     displayId: reportDisplayId(data.displayId),
     type: reportType(data),
@@ -397,6 +400,7 @@ export async function updateReportStatus(id: string, status: 'Pending' | 'Verifi
   });
 }
 function queueReport(type: 'flood' | 'road', input: FloodReportInput | RoadReportInput, official = false) {
+  if (type === 'road') input = { ...input, cause: roadCauseValue((input as RoadReportInput).cause) } as RoadReportInput;
   if (!input.location.trim() || !input.description.trim()) throw new Error('Enter the location and description.');
   if (input.location.trim().length > 500 || input.description.trim().length > 5000) throw new Error('Use at most 500 characters for the location and 5,000 for the description.');
   return enqueue('report', { type, input, official });

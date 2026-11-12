@@ -100,9 +100,6 @@ export default function CreateOfficialAlert() {
         </Pressable>
 
         <Text style={styles.title}>Create Alert</Text>
-        <Text style={styles.subtitle}>
-          Official alerts, announcements, advisories, and evacuation instructions.
-        </Text>
 
         {!canCreateAlerts ? (
           <View style={styles.notice}>
@@ -198,7 +195,7 @@ const styles = StyleSheet.create({
   inner: { width: '100%', maxWidth: 560, alignSelf: 'center' },
   back: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6, minHeight: 38, marginBottom: 10 },
   backText: { ...typography.styles.button, color: colors.primary },
-  title: { ...typography.styles.title, fontFamily: fontFamily.bold, fontSize: 25, lineHeight: 32, color: colors.text.primary },
+  title: { ...typography.styles.title, fontFamily: fontFamily.bold, fontSize: 25, lineHeight: 32, color: colors.text.primary, marginBottom: 16 },
   subtitle: { ...typography.styles.body, fontSize: 14, lineHeight: 21, color: colors.text.secondary, marginTop: 5, marginBottom: 16 },
   notice: { flexDirection: 'row', gap: 9, padding: 12, borderRadius: radius.md, backgroundColor: '#FFF8E6', borderWidth: 1, borderColor: '#FDE68A', marginBottom: 16 },
   noticeText: { ...typography.styles.body, flex: 1, fontSize: 13, lineHeight: 19, color: '#92400E' },

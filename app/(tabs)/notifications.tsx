@@ -16,6 +16,7 @@ export default function NotificationsScreen() {
 
   const openNotification = (notification: AppNotification) => {
     markAsRead(notification.id);
+    if (notification.kind === 'emergency') router.push('/emergency/evacuation');
     if (notification.kind === 'alert' && notification.targetId) router.push(`/alert-details?alertId=${notification.targetId}`);
     if (notification.kind === 'evacuation' && notification.targetId) router.push({ pathname: '/alert-details', params: { alertId: notification.targetId } });
     if (notification.kind === 'report' && notification.targetId) router.push({ pathname: '/report-details', params: { reportId: notification.targetId } });

@@ -6,6 +6,7 @@ import type { AppNotification, NotificationKind } from '@/contexts/Notifications
 import { colors, fontFamily, radius, spacing, typography } from '@/theme';
 
 const iconByKind: Record<NotificationKind, keyof typeof Ionicons.glyphMap> = {
+  emergency: 'alert-circle-outline',
   alert: 'warning-outline',
   evacuation: 'home-outline',
   report: 'document-text-outline',

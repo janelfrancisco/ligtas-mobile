@@ -1,15 +1,17 @@
-import { ExpandableAlertMessage } from '@/components/alerts/ExpandableAlertMessage';
-import { Ionicons } from '@expo/vector-icons';
+import { CompactAlertCard } from '@/components/alerts/CompactAlertCard';
+import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { AppHeader } from '@/components/layout/AppHeader';
+import { useNotifications } from '@/contexts/NotificationsContext';
 import { ScreenContainer } from '@/components/layout/ScreenContainer';
 import { watchEmergencyAlerts, type EmergencyAlert } from '@/services/emergency';
 import { colors, fontFamily, radius, spacing, typography } from '@/theme';
 
 export default function EmergencyAlerts() {
+  const { isRead, markAsRead } = useNotifications();
   const [alerts, setAlerts] = useState<EmergencyAlert[]>([]);
   const [error, setError] = useState('');
 
@@ -20,15 +22,7 @@ export default function EmergencyAlerts() {
       <View style={styles.inner}>
         <Text style={styles.title}>Critical Alerts</Text>
         {alerts.length ? alerts.map((alert) => (
-          <View key={alert.id} style={styles.card}>
-            <View style={styles.icon}><Ionicons name="warning" size={22} color="#DC2626" /></View>
-            <Text style={styles.cardTitle}>{alert.title}</Text>
-            <ExpandableAlertMessage style={styles.description} message={alert.description} />
-            <Text style={styles.meta}>{alert.source}  •  {alert.timestamp}</Text>
-            <Pressable onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(alert.locationQuery)}`)} style={styles.button}>
-              <Text style={styles.buttonText}>Navigate Now</Text>
-            </Pressable>
-          </View>
+          <CompactAlertCard key={alert.id} title={alert.title} description={alert.description} category="Critical" timestamp={alert.timestamp} source={alert.source} tone="critical" unread={!isRead(`alert:${alert.id}`)} onPress={() => { markAsRead(`alert:${alert.id}`); router.push({ pathname: '/alert-details', params: { alertId: alert.id } }); }} />
         )) : <Text style={styles.empty}>{error || 'No active emergency alerts found.'}</Text>}
       </View>
     </ScreenContainer>

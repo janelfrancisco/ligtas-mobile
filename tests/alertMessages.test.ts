@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import * as validation from '../src/services/validation';
 import * as alertCache from '../src/services/alertCache';
+import * as alertNavigation from '../src/services/alertNavigation';
 
 test('published alerts update in the resident feed and open details, with scope and expiry enforced', () => {
   const source = readFileSync(new URL('../src/services/alerts.ts', import.meta.url), 'utf8');
@@ -43,6 +44,7 @@ test('published alerts update in the resident feed and open details, with scope 
       };
       if (name.includes('validation')) return validation;
       if (name.includes('alertCache')) return alertCache;
+      if (name.includes('alertNavigation')) return alertNavigation;
       if (name.includes('firebase')) return { db: {} };
       throw new Error(name);
     },

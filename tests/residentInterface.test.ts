@@ -1,0 +1,263 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import vm from 'node:vm';
+import ts from 'typescript';
+import { emergencyViewActive, INITIAL_EMERGENCY_VIEW_STATE, reduceEmergencyViewState } from '../src/services/emergencyModeState';
+import * as emergencyState from '../src/services/emergencyModeState';
+import * as registration from '../src/services/residentRegistration';
+import { roadCauseValue } from '../src/services/roadCause';
+
+const jsx = (type: unknown, props: any) => ({ type, props });
+function load(file: string, imports: Record<string, unknown>, globals: Record<string, unknown> = {}) {
+  const exports: any = {};
+  const code = ts.transpileModule(readFileSync(new URL(`../${file}`, import.meta.url), 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
+  }).outputText;
+  vm.runInNewContext(code, { exports, Set, Promise, JSON, ...globals, require: (name: string) => {
+    if (name === 'react/jsx-runtime') return { jsx, jsxs: jsx };
+    if (name === '@/theme') return { colors: { text: {}, surface: {}, border: {}, neutral: {}, danger: '#DC2626' }, spacing: {}, radius: {}, fontFamily: {}, typography: { styles: {} } };
+    return imports[name] ?? {};
+  } });
+  return exports;
+}
+const flush = async () => { for (let i = 0; i < 8; i++) await Promise.resolve(); };
+function nodes(tree: any): any[] {
+  if (Array.isArray(tree)) return tree.flatMap(nodes);
+  return tree?.props ? [tree, ...nodes(tree.props.children)] : [];
+}
+
+function renderHooks(file: string, imports: Record<string, unknown>) {
+  const state: any[] = [], refs: any[] = [];
+  let cursor = 0, refCursor = 0;
+  const exported = load(file, { ...imports, react: {
+    useState: (initial: any) => { const index = cursor++; if (!(index in state)) state[index] = initial;
+      return [state[index], (value: any) => { state[index] = typeof value === 'function' ? value(state[index]) : value; }]; },
+    useRef: (initial: any) => refs[refCursor++] ?? (refs[refCursor - 1] = { current: initial }), useEffect() {},
+  }, 'react-native': { StyleSheet: { create: (value: any) => value }, View: 'View', Pressable: 'Pressable', TextInput: 'NativeInput' } });
+  return (name: string, props: any = {}) => { cursor = refCursor = 0; return nodes(exported[name](props)); };
+}
+
+test('resident alert taps mark the alert read and clear its badge-adjacent indicator', () => {
+  const read = new Set<string>();
+  let opened = '';
+  const render = renderHooks('src/components/alerts/AlertCard.tsx', {
+    './CompactAlertCard': { CompactAlertCard: 'Compact' },
+    '@/contexts/NotificationsContext': { useNotifications: () => ({ isRead: (key: string) => read.has(key), markAsRead: (key: string) => read.add(key) }) },
+  });
+  const props = { id: 'alert-1', title: 'Alert', description: 'Full message', category: 'Critical', timestamp: 'Now', source: 'LGU', onPress: (alert: any) => { opened = alert.id; } };
+  let card = render('AlertCard', props)[0];
+  assert.equal(card.props.unread, true);
+  card.props.onPress();
+  card = render('AlertCard', props)[0];
+  assert.equal(card.props.unread, false);
+  assert.equal(opened, 'alert-1');
+});
+
+test('Android in-screen Back delegates when it has no prior step and removes its focused listener', () => {
+  let handler: () => boolean = () => false;
+  let cleanup: () => void = () => {};
+  let removed = false, hasStep = true;
+  const hook = load('src/hooks/useAndroidBack.ts', {
+    react: { useCallback: (callback: any) => callback },
+    'expo-router': { useFocusEffect: (callback: any) => { cleanup = callback(); } },
+    'react-native': { BackHandler: { addEventListener: (event: string, callback: () => boolean) => {
+      assert.equal(event, 'hardwareBackPress'); handler = callback; return { remove: () => { removed = true; } };
+    } } },
+  });
+  hook.useAndroidBack(() => { if (!hasStep) return false; hasStep = false; return true; });
+  assert.equal(handler(), true);
+  assert.equal(handler(), false);
+  cleanup(); assert.equal(removed, true);
+});
+
+test('a closed-app emergency notification waits for mode loading and opens only the current official emergency', async () => {
+  for (const mode of [{ loading: true, active: null }, { loading: false, active: true }, { loading: false, active: false }]) {
+    const routes: string[] = [];
+    let modules = 0;
+    const component = load('src/components/common/PushNotificationRouting.tsx', {
+      react: { useEffect: (callback: () => void) => callback() },
+      'expo-router': { useRootNavigationState: () => ({ key: 'root' }), router: { replace: (route: string) => routes.push(route) } },
+      '@/contexts/AuthContext': { useAuth: () => ({ user: { id: 'resident', role: 'RESIDENT' }, initializing: false, hasSessionLogin: true }) },
+      '@/contexts/EmergencyModeContext': { useEmergencyMode: () => mode },
+      '@/services/pushNotifications': { notificationModule: async () => {
+        modules++;
+        return { addNotificationResponseReceivedListener: () => ({ remove() {} }), addPushTokenListener: () => ({ remove() {} }),
+          getLastNotificationResponseAsync: async () => ({ notification: { request: { identifier: 'activation', content: { data: { userId: 'resident', kind: 'emergency', targetId: 'emergencyMode' } } } } }),
+          clearLastNotificationResponseAsync: async () => {} };
+      } },
+    });
+    component.PushNotificationRouting(); await flush();
+    assert.equal(modules, mode.loading ? 0 : 1);
+    assert.deepEqual(routes, mode.active === true ? ['/emergency/evacuation'] : []);
+  }
+});
+
+test('compact cards cap preview lines and retain a single tap action for full details', () => {
+  let opened = false;
+  const render = renderHooks('src/components/alerts/CompactAlertCard.tsx', { '@/components/common/LocalizedText': { LocalizedText: 'Text' } });
+  const message = 'Very long alert. '.repeat(100);
+  const tree = render('CompactAlertCard', { title: 'Flood warning', description: message, category: 'Critical', timestamp: 'Now', onPress: () => { opened = true; } });
+  const preview = tree.find(node => node.props.children === message.trim());
+  assert.equal(preview.props.numberOfLines, 2);
+  const button = tree.find(node => node.props.accessibilityRole === 'button');
+  assert.equal(tree.filter(node => node.props.onPress).length, 1);
+  button.props.onPress(); assert.equal(opened, true);
+});
+
+test('Others opens an input and blocks road submission until the cause is specified', () => {
+  const submitted: any[] = [];
+  const render = renderHooks('src/components/reports/RoadReportForm.tsx', {
+    '@/components/buttons/PrimaryButton': { PrimaryButton: 'PrimaryButton' },
+    '@/components/common/LocalizedTextInput': { LocalizedTextInput: 'Input' },
+    '@/services/roadCause': { roadCauseValue },
+    '@/services/reportLocations': { hasReportPoint: () => true, hasValidReportLocation: () => true, reportLocationInput: () => ({ location: 'Wawa', latitude: 14.8, longitude: 120.9 }) },
+  });
+  const props = { onBack() {}, onSubmit: (payload: any) => submitted.push(payload) };
+  const choose = (label: string, value: string) => render('RoadReportForm', props).find(node => node.props.label === label).props.onChange(value);
+  choose('Road Status', 'Passable'); choose('Flooding Level', 'None'); choose('Cause', 'Others');
+  let tree = render('RoadReportForm', props);
+  tree.find(node => node.props.label === 'Description').props.onChangeText('Construction on road');
+  tree = render('RoadReportForm', props);
+  assert.equal(tree.find(node => node.type === 'PrimaryButton').props.disabled, true);
+  tree.find(node => node.type === 'PrimaryButton').props.onPress(); assert.equal(submitted.length, 0);
+  tree.find(node => node.props.label === 'Specify other cause').props.onChangeText('Construction equipment');
+  tree = render('RoadReportForm', props);
+  assert.equal(tree.find(node => node.type === 'PrimaryButton').props.disabled, false);
+  tree.find(node => node.type === 'PrimaryButton').props.onPress();
+  assert.equal(submitted[0].cause, 'Other: Construction equipment');
+});
+
+test('registration renders an invalid mobile number error beneath that field and never submits it', async () => {
+  let submissions = 0;
+  const render = renderHooks('src/screens/RegisterScreen.tsx', {
+    '@/services/residentRegistration': registration,
+    '@/contexts/AuthContext': { useAuth: () => ({ signUpResident: async () => { submissions++; } }) },
+    'expo-router': { useRouter: () => ({}) },
+    '@/components/inputs/InputField': { InputField: 'InputField' },
+    '@/components/inputs/PasswordInput': { PasswordInput: 'PasswordInput' },
+    '@/components/common/Checkbox': { Checkbox: 'Checkbox' },
+    '@/components/buttons/PrimaryButton': { PrimaryButton: 'PrimaryButton' },
+  });
+  const update = (label: string, value: string) => render('default').find(node => node.props.label === label).props.onChangeText(value);
+  update('Full Name', 'Juan Dela Cruz'); update('Email', 'juan@example.org');
+  update('Password', 'Password123'); update('Confirm Password', 'Password123');
+  update('Mobile Number', 'abc123');
+  assert.equal(render('default').find(node => node.props.label === 'Mobile Number').props.value, '123');
+  render('default').find(node => node.props.accessibilityLabel === 'Choose barangay').props.onPress();
+  render('default').find(node => node.props.accessibilityRole === 'radio').props.onPress();
+  render('default').find(node => node.type === 'Checkbox').props.onToggle();
+  await render('default').find(node => node.type === 'PrimaryButton').props.onPress();
+  const tree = render('default');
+  const mobile = tree.find(node => node.props.label === 'Mobile Number');
+  assert.match(mobile.props.errorMessage, /valid Philippine mobile/);
+  assert.equal(tree.find(node => node.props.label === 'Confirm Password').props.errorMessage, undefined);
+  assert.equal(submissions, 0);
+  const field = renderHooks('src/components/inputs/InputField.tsx', {
+    '@/contexts/LanguageContext': { useLanguage: () => ({ t: (text: string) => text }) },
+    '@/components/common/LocalizedText': { LocalizedText: 'Text' },
+  })('InputField', mobile.props);
+  assert(field.some(node => Array.isArray(node.props.style) && node.props.style.some((style: any) => style?.borderColor === '#DC2626')));
+  assert(field.some(node => node.props.children === mobile.props.errorMessage && node.props.accessibilityLiveRegion === 'polite'));
+});
+
+test('household detail edits retain the existing direct save, while member edits use an authenticated atomic request', async () => {
+  const writes: any[] = [];
+  const requests: any[] = [];
+  const household = { id: 'H-ABCDE123', name: 'Home', street: 'Wawa', contact: '9123456789',
+    members: [{ id: 'head', name: 'Juan', relationship: 'Head of Household' }] };
+  const service = load('src/services/households.ts', {
+    '@/services/firebase': { auth: { currentUser: { uid: 'owner', getIdToken: async () => 'fixture-token' } }, db: {} },
+    '@/services/validation': { parseHouseholdQr: (id: string) => id, normalizePhone: (phone: string) => phone },
+    'firebase/firestore': { doc: () => ({}), serverTimestamp: () => 'server-time',
+      runTransaction: async (_db: any, callback: any) => callback({
+        get: async () => ({ exists: () => true, data: () => ({ createdBy: 'owner' }) }),
+        update: (_ref: any, data: any) => writes.push(data),
+      }) },
+  }, {
+    process: { env: { EXPO_PUBLIC_API_URL: 'https://backend.example.org' } },
+    AbortController, setTimeout, clearTimeout,
+    fetch: async (url: string, options: any) => { requests.push({ url, options }); return { ok: true, json: async () => ({ data: { saved: true } }) }; },
+  });
+  await service.saveHouseholdWithMembers(household, { ...household, street: 'New street' });
+  assert.equal(writes.length, 1);
+  assert.equal(writes[0].street, 'New street');
+  assert.equal(requests.length, 0);
+  await service.saveHouseholdWithMembers(household, { ...household, members: [...household.members, { id: 'child', name: 'Ana', relationship: 'Daughter' }] });
+  assert.equal(writes.length, 1);
+  assert.equal(requests[0].url, 'https://backend.example.org/households/H-ABCDE123/details');
+  assert.equal(requests[0].options.headers.Authorization, 'Bearer fixture-token');
+  const body = JSON.parse(requests[0].options.body);
+  assert.deepEqual(body.expectedMembers, household.members);
+  assert.equal(body.members.length, 2);
+});
+
+test('verification button stays disabled until Firebase confirms verification', async () => {
+  const values: any[] = [];
+  const refs: any[] = [];
+  let cursor = 0, refCursor = 0, confirmed = false;
+  const effects: (() => void)[] = [];
+  const intervals: (() => void)[] = [];
+  const routes: string[] = [];
+  const screen = load('app/verify-email.tsx', {
+    react: {
+      useState: (initial: any) => { const index = cursor++; if (!(index in values)) values[index] = initial;
+        return [values[index], (value: any) => { values[index] = typeof value === 'function' ? value(values[index]) : value; }]; },
+      useRef: (initial: any) => refs[refCursor++] ?? (refs[refCursor - 1] = { current: initial }),
+      useEffect: (callback: () => void) => effects.push(callback),
+    },
+    'react-native': { AppState: { currentState: 'active', addEventListener: () => ({ remove() {} }) }, StyleSheet: { create: (s: any) => s }, View: 'View' },
+    'expo-router': { useRouter: () => ({ replace: (route: string) => routes.push(route) }), useLocalSearchParams: () => ({}) },
+    '@/contexts/AuthContext': { useAuth: () => ({ user: { id: 'resident', email: 'resident@example.org' }, refreshVerification: async () => confirmed }) },
+    '@/components/buttons/PrimaryButton': { PrimaryButton: 'PrimaryButton' },
+  }, { setInterval: (callback: () => void) => { intervals.push(callback); return 1; }, clearInterval() {}, setTimeout: () => 1, clearTimeout() {} });
+  const render = () => { cursor = 0; refCursor = 0; return nodes(screen.default()).find(node => node.type === 'PrimaryButton'); };
+  assert.equal(render().props.disabled, true);
+  effects[0](); await flush();
+  assert.equal(render().props.disabled, true);
+  confirmed = true; intervals[0](); await flush();
+  const enabled = render();
+  assert.equal(enabled.props.disabled, false);
+  assert.equal(routes.length, 0);
+  enabled.props.onPress(); await flush();
+  assert.equal(routes[0], '/(tabs)/home');
+});
+
+test('official activation switches a regular or manual-emergency resident and announces each server activation once', async () => {
+  for (const manual of [false, true, null]) {
+    let state = reduceEmergencyViewState(INITIAL_EMERGENCY_VIEW_STATE, {
+      type: 'sync', uid: 'resident', mode: emergencyState.normalizeEmergencyMode({ active: false, revision: 1 }), ready: true,
+    });
+    state = manual === null ? INITIAL_EMERGENCY_VIEW_STATE : reduceEmergencyViewState(state, { type: 'select', uid: 'resident', active: manual });
+    const notices: unknown[] = [];
+    const cache = new Map<string, string>();
+    let snapshot: (value: any) => void = () => {};
+    let cleanup: any;
+    let startupRead: (snapshot: any) => void = () => {};
+    const startup = new Promise(resolve => { startupRead = resolve; });
+    const provider = load('src/contexts/EmergencyModeContext.tsx', {
+      react: { createContext: () => ({ Provider: 'Provider' }), useRef: (value: any) => ({ current: value }),
+        useReducer: () => [state, (action: any) => { state = reduceEmergencyViewState(state, action); }],
+        useEffect: (callback: () => any) => { cleanup = callback(); } },
+      'react-native': { Alert: { alert: (...args: any[]) => notices.push(args) }, AppState: { currentState: 'active', addEventListener: () => ({ remove() {} }) } },
+      '@react-native-async-storage/async-storage': { __esModule: true, default: { getItem: async (key: string) => cache.get(key) ?? null, setItem: async (key: string, value: string) => { cache.set(key, value); } } },
+      'firebase/firestore': { doc: () => ({}), getDocFromServer: () => startup, onSnapshot: (_ref: any, _options: any, next: any) => { snapshot = next; return () => {}; } },
+      '@/contexts/AuthContext': { useAuth: () => ({ user: { id: 'resident', role: 'RESIDENT' }, initializing: false }) },
+      '@/contexts/LanguageContext': { useLanguage: () => ({ t: (text: string) => text }) },
+      '@/services/emergencyModeState': emergencyState,
+    }, { setTimeout: () => 1, clearTimeout() {} });
+    provider.EmergencyModeProvider({ children: null });
+    const sync = (active: boolean, revision: number, fromCache = false) => snapshot({
+      exists: () => true, metadata: { fromCache, hasPendingWrites: false }, data: () => ({ active, revision }),
+    });
+    sync(manual !== null, manual === null ? 1 : 2, true); await flush(); assert.equal(notices.length, 0);
+    if (manual === null) assert.equal(state.ready, false);
+    startupRead({ data: () => ({ active: true, revision: 2 }) }); await flush();
+    assert.equal(state.ready, true);
+    assert.equal(emergencyViewActive(state), true);
+    assert.equal(notices.length, 1);
+    sync(true, 2); await flush(); assert.equal(notices.length, 1);
+    sync(false, 3); sync(true, 4); await flush(); assert.equal(notices.length, 2);
+    cleanup();
+  }
+});

@@ -5,15 +5,16 @@ import { BALAGTAS_BOUNDARY } from '@/services/balagtasBoundary';
 import { buildMobileMapDocument, mapScriptData, type StreetMapData } from '@/services/mobileMapDocument';
 
 const baseUrl = 'https://ligtas-d7a4c.firebaseapp.com/';
-export function BalagtasStreetMap({ data, selectedCenterId, selectedRoadId, recenterLocationRequest, evacuationCenterMap = false, evacuationCenterOnly = false, onCenter, onRoad }: {
+export function BalagtasStreetMap({ data, selectedCenterId, selectedRoadId, recenterLocationRequest, evacuationCenterMap = false, evacuationCenterOnly = false, creditsPosition = 'bottomright', onCenter, onRoad }: {
   data: StreetMapData; selectedCenterId?: string; selectedRoadId?: string; recenterLocationRequest?: number; evacuationCenterMap?: boolean; evacuationCenterOnly?: boolean; onCenter: (id: string) => void; onRoad: (id: string) => void;
+  creditsPosition?: 'topleft' | 'bottomright';
 }) {
   const centerOnly = evacuationCenterMap || evacuationCenterOnly;
   const webview = useRef<WebView>(null);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [revision, setRevision] = useState(0);
-  const source = useMemo(() => ({ html: buildMobileMapDocument(BALAGTAS_BOUNDARY, { evacuationCenterMap: centerOnly }), baseUrl }), [centerOnly]);
+  const source = useMemo(() => ({ html: buildMobileMapDocument(BALAGTAS_BOUNDARY, { evacuationCenterMap: centerOnly, creditsPosition }), baseUrl }), [centerOnly, creditsPosition]);
   const serialized = useMemo(() => mapScriptData(data), [data]);
   useEffect(() => {
     if (ready) webview.current?.injectJavaScript('window.updateMap(' + serialized + ');true;');

@@ -33,7 +33,7 @@ export default function ForgotPasswordScreen() {
     setLoading(true);
     try {
       await sendResetLink(account);
-      setMessage('If an account uses this email, a password reset link will arrive in its inbox.');
+      setMessage('A password reset link was sent via email.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to send reset link.');
     } finally {

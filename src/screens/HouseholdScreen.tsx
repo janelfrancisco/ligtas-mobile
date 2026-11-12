@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Camera, CameraView, scanFromURLAsync } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
+import { randomUUID } from 'expo-crypto';
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { Alert, Keyboard, Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Alert, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PrimaryButton } from '@/components/buttons/PrimaryButton';
@@ -14,9 +15,10 @@ import { AppHeader } from '@/components/layout/AppHeader';
 import { ScreenContainer } from '@/components/layout/ScreenContainer';
 import QRCode from 'react-native-qrcode-svg';
 import Svg, { G, Rect, Text as SvgText } from 'react-native-svg';
-import { createHousehold, watchHousehold, requestHouseholdMembership, watchHouseholdRequests, decideHouseholdRequest, updateHouseholdDetails, type HouseholdRequest, type HouseholdRecord } from '@/services/households';
+import { createHousehold, watchHousehold, requestHouseholdMembership, watchHouseholdRequests, decideHouseholdRequest, saveHouseholdWithMembers, type HouseholdMember, type HouseholdRequest, type HouseholdRecord } from '@/services/households';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useAndroidBack } from '@/hooks/useAndroidBack';
 import { shareHouseholdQr } from '@/services/householdQrSharing';
 import { reportBarangayLabel } from '@/services/reportPresentation';
 import { householdQr, parseHouseholdQr } from '@/services/validation';
@@ -37,6 +39,10 @@ function HouseholdScreenContent() {
   const [view, setView] = useState<ViewState>('landing');
   const [household, setHousehold] = useState<Household | null>(null);
   const showDashboard = (nextHousehold: Household) => { setHousehold(nextHousehold); setView('dashboard'); };
+  useAndroidBack(() => {
+    if (view !== 'join' && view !== 'create') return false;
+    setView('landing'); return true;
+  });
 
   useEffect(() => {
     if (!user?.householdId) return;
@@ -221,6 +227,7 @@ function HouseholdDashboard({ household }: { household: Household }) {
   const qr = useRef<Svg | null>(null);
   const isHead = household.createdBy === user?.id;
   const [editVisible, setEditVisible] = useState(false);
+  const [addingMember, setAddingMember] = useState(false);
   const shareHousehold = async () => {
     if (sharingRef.current) return;
     sharingRef.current = true;
@@ -241,68 +248,97 @@ function HouseholdDashboard({ household }: { household: Household }) {
       <View style={styles.summaryIcon}><Ionicons name="home" size={25} color={colors.primary} /></View>
       <View style={styles.summaryCopy}>
         <Text style={styles.householdName}>{household.name}</Text>
-        <Text style={styles.householdId}>Household ID: {household.displayId ?? 'Assigning reference…'}</Text>
+        <Text style={styles.householdId}>Household ID: {household.displayId ?? household.id}</Text>
         <Text style={styles.memberCount}>{household.members.length} household member{household.members.length === 1 ? '' : 's'}</Text>
       </View>
     </BaseCard>
     {isHead ? <View style={styles.householdActions}>
       <SecondaryButton title="Edit Household" onPress={() => setEditVisible(true)} style={styles.householdActionButton} textStyle={styles.secondaryActionText} />
-      <SecondaryButton title="Add Household Member" disabled={sharing} onPress={() => void shareHousehold()} style={styles.householdActionButton} textStyle={styles.secondaryActionText} />
     </View> : null}
     <Text style={styles.sectionTitle}>Household QR Code</Text>
     <BaseCard style={styles.qrCard}>
-      <HouseholdQr value={householdQr(household.id)} size={132} reference={household.displayId} imageRef={qr} />
+      <HouseholdQr value={householdQr(household.id)} size={132} reference={household.displayId ?? household.id} imageRef={qr} />
       <Text style={styles.qrDescription}>Show this Household QR code to Barangay Officials during evacuation check-in.</Text>
       <Pressable style={styles.enlargeButton} onPress={() => setQrVisible(true)}><Ionicons name="expand-outline" size={18} color={colors.primary} /><Text style={styles.enlargeText}>Enlarge QR Code</Text></Pressable>
     </BaseCard>
     {isHead ? <MembershipRequests householdId={household.id} /> : null}
     <Text style={styles.sectionTitle}>Household Members</Text>
     <BaseCard style={styles.membersCard}>{household.members.map((member) => <MemberRow key={member.id} member={member} />)}</BaseCard>
+    {isHead ? <SecondaryButton title="Add Household Member" onPress={() => setAddingMember(true)} style={{ ...styles.householdActionButton, marginTop: spacing.md }} textStyle={styles.secondaryActionText} /> : null}
     <Text style={styles.sectionTitle}>Household Information</Text>
     <BaseCard style={styles.infoCard}><InfoRow icon="location-outline" label="Address" value={`${household.street}, ${household.barangay}`} /><InfoRow icon="call-outline" label="Contact Number" value={household.contact} /><InfoRow icon="person-outline" label="Head of Household" value={household.head} /></BaseCard>
     <Modal transparent visible={qrVisible} animationType="fade" onRequestClose={() => setQrVisible(false)}>
       <Pressable style={styles.modalOverlay} onPress={() => setQrVisible(false)}>
         <Pressable style={styles.qrModal} onPress={() => {}}>
-          <Text style={styles.modalTitle}>{household.name}</Text><HouseholdQr value={householdQr(household.id)} size={Math.min(228, width - 96)} reference={household.displayId} />
+          <Text style={styles.modalTitle}>{household.name}</Text><HouseholdQr value={householdQr(household.id)} size={Math.min(228, width - 96)} reference={household.displayId ?? household.id} />
           <PrimaryButton title="Share Household QR" disabled={sharing} onPress={() => void shareHousehold()} style={styles.closeButton} />
           <PrimaryButton title="Close" onPress={() => setQrVisible(false)} style={styles.closeButton} />
         </Pressable>
       </Pressable>
     </Modal>
     {editVisible ? <EditHouseholdModal household={household} onClose={() => setEditVisible(false)} /> : null}
+    {addingMember ? <EditHouseholdModal household={household} addOnly onClose={() => setAddingMember(false)} /> : null}
   </View>;
 }
 
-function EditHouseholdModal({ household, onClose }: { household: Household; onClose: () => void }) {
+function EditHouseholdModal({ household, onClose, addOnly = false }: { household: Household; onClose: () => void; addOnly?: boolean }) {
+  const [original] = useState(household);
   const [name, setName] = useState(household.name);
   const [street, setStreet] = useState(household.street);
   const [contact, setContact] = useState(household.contact);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [members, setMembers] = useState<HouseholdMember[]>(household.members.map(member => ({ ...member })));
+  const [memberName, setMemberName] = useState('');
+  const [relationship, setRelationship] = useState('');
+  const saving = useRef(false);
+  const updateMember = (id: string, field: 'name' | 'relationship', value: string) => {
+    setMembers(current => current.map(member => member.id === id ? { ...member, [field]: value } : member));
+  };
   const save = async () => {
-    if (busy) return;
+    if (saving.current) return;
+    if (addOnly && (!memberName.trim() || !relationship.trim())) {
+      setError('Enter the member name and relationship.'); return;
+    }
+    const nextMembers = addOnly ? [...members, { id: randomUUID(), name: memberName.trim(), relationship: relationship.trim() }] : members;
+    if (nextMembers.some(member => !member.name.trim() || !member.relationship.trim())) {
+      setError('Complete each member name and relationship.'); return;
+    }
+    saving.current = true;
     setBusy(true); setError('');
     try {
-      await updateHouseholdDetails(household.id, { name, street, contact });
+      await saveHouseholdWithMembers(original, { name, street, contact, members: nextMembers });
       onClose();
       Alert.alert('Household updated', 'The saved household details have been refreshed.');
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : 'Unable to save household details.');
-    } finally { setBusy(false); }
+    } finally { saving.current = false; setBusy(false); }
   };
   return <Modal transparent visible animationType="fade" onRequestClose={() => { if (!busy) onClose(); }}>
-    <View style={styles.modalOverlay}>
-      <View style={styles.editModal}>
-        <Text style={styles.modalTitle}>Edit Household</Text>
-        <FormField label="Household Name" value={name} setValue={setName} placeholder="Household name" />
-        <FormField label="House No. / Street" value={street} setValue={setStreet} placeholder="Street address" />
-        <FormField label="Contact Number" value={contact} setValue={setContact} placeholder="09XX XXX XXXX" keyboardType="phone-pad" />
-        <Text style={styles.helper}>Household ID, barangay, head, members, and evacuation records are not changed here.</Text>
+    <KeyboardAvoidingView style={styles.modalOverlay} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <View style={[styles.editModal, { maxHeight: '90%', padding: 0, overflow: 'hidden' }]}>
+      <ScrollView style={{ flexGrow: 0 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 22 }}>
+        <Text style={styles.modalTitle}>{addOnly ? 'Add Household Member' : 'Edit Household'}</Text>
+        {!addOnly ? <>
+        <FormField label="Household Name" value={name} setValue={setName} placeholder="Household name" editable={!busy} />
+        <FormField label="House No. / Street" value={street} setValue={setStreet} placeholder="Street address" editable={!busy} />
+        <FormField label="Contact Number" value={contact} setValue={setContact} placeholder="09XX XXX XXXX" keyboardType="phone-pad" editable={!busy} />
+        <Text style={styles.sectionTitle}>Household Members</Text>
+        {members.map((member, index) => <View key={member.id}>
+          <FormField label={`Member ${index + 1} name`} value={member.name} setValue={value => updateMember(member.id, 'name', value)} placeholder="Full name" editable={!busy} />
+          <FormField label="Relationship to Head" value={member.relationship} setValue={value => updateMember(member.id, 'relationship', value)} placeholder="Relationship" editable={!busy && member.id !== 'head'} />
+        </View>)}
+        </> : null}
+        {addOnly ? <>
+        <FormField label="Member name" value={memberName} setValue={setMemberName} placeholder="Full name" editable={!busy} />
+        <FormField label="Relationship to Head" value={relationship} setValue={setRelationship} placeholder="e.g. Daughter" editable={!busy} />
+        </> : null}
         {error ? <Text style={styles.error}>{error}</Text> : null}
-        <PrimaryButton title={busy ? 'Saving…' : 'Save Changes'} disabled={busy} onPress={() => void save()} style={styles.closeButton} />
-        <SecondaryButton title="Cancel" disabled={busy} onPress={onClose} style={styles.closeButton} textStyle={styles.secondaryActionText} />
+        <PrimaryButton title={busy ? 'Saving…' : addOnly ? 'Add Member' : 'Save Changes'} disabled={busy} onPress={() => void save()} style={styles.closeButton} />
+        <SecondaryButton title="Cancel" disabled={busy} onPress={onClose} style={{ ...styles.closeButton, backgroundColor: colors.background.default, borderColor: colors.danger }} textStyle={{ ...styles.secondaryActionText, color: colors.danger }} />
+      </ScrollView>
       </View>
-    </View>
+    </KeyboardAvoidingView>
   </Modal>;
 }
 
@@ -318,7 +354,7 @@ function HouseholdQr({ size, value, reference, imageRef }: {
   return <Svg ref={imageRef} width={width} height={size + 34} viewBox={`0 0 ${width} ${size + 34}`}>
     <Rect width={width} height={size + 34} fill="#FFFFFF" />
     <G transform={`translate(${(width - size) / 2}, 0)`}><QRCode value={value} size={size} quietZone={12} /></G>
-    <SvgText x={width / 2} y={size + 28} textAnchor="middle" fontFamily={fontFamily.medium} fontSize={14} fill={colors.primary}>
+    <SvgText x={width / 2} y={size + 28} textAnchor="middle" fontFamily={fontFamily.medium} fontSize={reference && reference.length > 16 ? 10 : 14} fill={colors.primary}>
       {reference ?? t('Reference is being assigned')}
     </SvgText>
   </Svg>;

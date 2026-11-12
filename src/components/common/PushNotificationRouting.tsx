@@ -1,16 +1,18 @@
 import { useEffect } from 'react';
 import { router, useRootNavigationState } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
+import { useEmergencyMode } from '@/contexts/EmergencyModeContext';
 import { notificationModule, refreshRegisteredPushToken } from '@/services/pushNotifications';
 import { pushErrorMessage } from '@/services/pushNotificationRegistration';
 
 const handled = new Set<string>();
 export function PushNotificationRouting() {
   const { user, initializing, hasSessionLogin } = useAuth();
+  const { loading: modeLoading, active: officialEmergencyActive } = useEmergencyMode();
   const uid = user?.id;
   const navigation = useRootNavigationState();
   useEffect(() => {
-    if (!uid || initializing || !hasSessionLogin || !navigation?.key) return;
+    if (!uid || initializing || !hasSessionLogin || !navigation?.key || (user?.role === 'RESIDENT' && modeLoading)) return;
     let active = true;
     let responseSubscription: { remove: () => void } | undefined;
     let tokenSubscription: { remove: () => void } | undefined;
@@ -24,7 +26,9 @@ export function PushNotificationRouting() {
         const id = typeof data.targetId === 'string' ? data.targetId : '';
         if (!id || id.includes('/')) return;
         handled.add(request.identifier);
-        if (data.kind === 'report') router.push({ pathname: '/report-details', params: { reportId: id } });
+        if (data.kind === 'emergency') {
+          if (user?.role === 'RESIDENT' && officialEmergencyActive === true) router.replace('/emergency/evacuation');
+        } else if (data.kind === 'report') router.push({ pathname: '/report-details', params: { reportId: id } });
         else if (data.kind === 'household') router.push('/household');
         else if (data.kind === 'alert' || data.kind === 'evacuation') router.push({ pathname: '/alert-details', params: { alertId: id } });
         void notifications.clearLastNotificationResponseAsync().catch(() => undefined);
@@ -38,6 +42,6 @@ export function PushNotificationRouting() {
       open(await notifications.getLastNotificationResponseAsync());
     }).catch(() => console.warn('Unable to open notification. You can still use the notification inbox.'));
     return () => { active = false; responseSubscription?.remove(); tokenSubscription?.remove(); };
-  }, [uid, initializing, hasSessionLogin, navigation?.key]);
+  }, [uid, initializing, hasSessionLogin, navigation?.key, modeLoading, officialEmergencyActive, user?.role]);
   return null;
 }

@@ -1,4 +1,4 @@
-import { ExpandableAlertMessage } from '@/components/alerts/ExpandableAlertMessage';
+import { AlertCard } from '@/components/alerts/AlertCard';
 import { WeatherArtwork } from '@/components/common/WeatherArtwork';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
@@ -33,16 +33,7 @@ export default function HomeTabScreen() {
   const weatherLoaded = useRef(false);
   const lastManualWeatherRefresh = useRef(0);
 
-  const alerts = publishedAlerts.slice(0, 3).map(alert => ({
-      id: alert.id,
-      displayId: alert.displayId || alert.id,
-      title: alert.title,
-      description: alert.description,
-      meta: `${alert.source} • ${alert.timestamp}`,
-      accent: alert.category === 'Critical' ? '#F9D9D5' : alert.category === 'Weather' ? '#F7E2CE' : '#DDEFD8',
-      icon: alert.category === 'Critical' ? 'alert-circle-outline' : alert.category === 'Weather' ? 'rainy-outline' : 'megaphone-outline',
-      iconColor: alert.category === 'Critical' ? '#DC2626' : alert.category === 'Weather' ? '#D97706' : '#2E7D32',
-  }));
+  const alerts = publishedAlerts.slice(0, 3);
 
   useEffect(() => {
     let active = true;
@@ -138,22 +129,9 @@ export default function HomeTabScreen() {
       {loading || alerts.length === 0 ? (
         <View style={styles.feedState}><FeedState loading={loading} error={error} onRetry={retry} /></View>
       ) : <>
-      {alerts.map((alert) => (
-        <Pressable key={alert.id} accessibilityRole="button" accessibilityLabel={alert.title} onPress={() => router.push({ pathname: '/alert-details', params: { alertId: alert.id } })} style={({ pressed }) => pressed && { opacity: 0.75 }}><BaseCard style={[styles.alertItem, { backgroundColor: alert.accent }]} backgroundColor={alert.accent}>
-          <View style={styles.alertItemHeader}>
-            <View style={[styles.alertIconCircle, { backgroundColor: `${alert.iconColor}1A` }]}>
-              <Ionicons name={alert.icon as any} size={22} color={alert.iconColor} />
-            </View>
-
-            <View style={styles.alertTextContainer}>
-              <Text style={styles.alertTitle}>{alert.title}</Text>
-              <Text style={styles.alertId}>{alert.displayId}</Text>
-              <ExpandableAlertMessage style={styles.alertDescription} message={alert.description} />
-              <Text style={styles.alertMeta}>{alert.meta}</Text>
-            </View>
-          </View>
-        </BaseCard></Pressable>
-      ))}
+      <View style={styles.latestAlerts}>
+        {alerts.map((alert) => <AlertCard key={alert.id} {...alert} style={styles.latestAlertCard} onPress={() => router.push({ pathname: '/alert-details', params: { alertId: alert.id } })} />)}
+      </View>
       </>}
 
       <Text style={styles.sectionTitle}>Quick Actions</Text>
@@ -193,6 +171,8 @@ export default function HomeTabScreen() {
 }
 
 const styles = StyleSheet.create({
+  latestAlerts: { marginHorizontal: 18 },
+  latestAlertCard: { width: '100%', maxWidth: '100%' },
   feedState: { marginHorizontal: 18, marginBottom: 16 },
   viewAllButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 },
   scrollContent: {

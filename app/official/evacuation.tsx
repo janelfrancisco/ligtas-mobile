@@ -46,16 +46,15 @@ export default function OfficialEvacuation() {
   }, [centers]);
 
   return (
-    <ScreenContainer header={<BarangayOfficialHeader />} scrollable contentContainerStyle={styles.content} backgroundColor={colors.background.default}>
+    <ScreenContainer header={<BarangayOfficialHeader />} scrollable contentContainerStyle={styles.content} backgroundColor={colors.background.muted}>
       <View style={styles.inner}>
         <Text style={styles.title}>Evacuation Monitoring</Text>
         <SyncStatus />
         {syncError ? <Text style={styles.checkinMeta}>{syncError}</Text> : null}
-        <Text style={styles.subtitle}>Track center capacity and QR household check-ins for LGU/barangay response.</Text>
 
         <View style={styles.summaryRow}>
           <Summary label="Centers" value={centers.length} icon="home-outline" />
-          <Summary label="Occupancy" value={`${totals.occupied}/${totals.capacity}`} icon="people-outline" />
+          <Summary label="Occupancy" value={totals.occupied} icon="people-outline" />
           <Summary label="Today" value={checkinsToday} icon="qr-code-outline" />
         </View>
 
@@ -74,7 +73,7 @@ export default function OfficialEvacuation() {
                 <Text style={styles.checkinName}>{checkin.householdName ?? checkin.householdId}</Text>
                 <Text style={styles.checkinMeta}>{checkin.evacuationCenter}</Text>
                 <Text style={styles.checkinMeta}>{checkin.memberIds.length} member{checkin.memberIds.length === 1 ? '' : 's'} recorded</Text>
-                <Text style={styles.checkinMeta}>{checkin.status === 'checked_out' ? 'Checked out' : 'Currently checked in'}</Text>
+                <Text style={[styles.attendanceStatus, checkin.status === 'checked_out' && styles.attendanceStatusOut]}>{checkin.status === 'checked_out' ? 'Checked out' : 'Currently checked in'}</Text>
               </View>
               {checkin.status !== 'checked_out' ? <Pressable disabled={!!busy} onPress={() => checkout([checkin.id])} accessibilityLabel="Check out household members" style={{ padding: 10 }}>
                 <Ionicons name="exit-outline" size={24} color={busy === checkin.id ? colors.text.disabled : colors.primary} />
@@ -92,7 +91,7 @@ function Summary({ label, value, icon }: { label: string; value: number | string
   return (
     <BaseCard style={styles.summaryCard}>
       <View style={styles.summaryIcon}><Ionicons name={icon} size={18} color={colors.primary} /></View>
-      <Text style={styles.summaryValue}>{value}</Text>
+      <Text style={styles.summaryValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{value}</Text>
       <Text style={styles.summaryLabel}>{label}</Text>
     </BaseCard>
   );
@@ -109,15 +108,22 @@ function CenterCard({ center, households, busy, onCheckout }: { center: Evacuati
         <View style={styles.centerIcon}><Ionicons name="home" size={21} color={colors.primary} /></View>
         <View style={styles.centerCopy}>
           <Text style={styles.centerName}>{center.name}</Text>
+          <View style={styles.statusRow}>
+            <Text style={[styles.status, center.status === 'FULL' && styles.full, center.status === 'NEARLY FULL' && styles.nearlyFull, (center.status === 'CLOSED' || center.status === 'UNAVAILABLE') && styles.closed]}>{center.status}</Text>
+          </View>
         </View>
-        <Text style={[styles.status, center.status === 'FULL' && styles.full, center.status === 'NEARLY FULL' && styles.nearlyFull]}>{center.status}</Text>
         <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={16} color={colors.text.secondary} style={styles.chevron} />
       </View>
-      <View style={styles.capacityBar}><View style={[styles.capacityFill, { width: `${fill * 100}%` }]} /></View>
-      <Text style={styles.capacityText}>{center.occupied}/{center.capacity} <Text>occupied</Text> · {center.availableSpace ?? availableCenterSpace(center.capacity, center.occupied, center.status === 'CLOSED')} <Text>available</Text></Text>
+      <View style={styles.capacityBar}><View style={[styles.capacityFill, { width: `${fill * 100}%`, backgroundColor: center.status === 'FULL' ? colors.danger : center.status === 'NEARLY FULL' ? colors.warning : (center.status === 'CLOSED' || center.status === 'UNAVAILABLE') ? colors.neutral[400] : colors.primary }]} /></View>
+      <View style={styles.capacityRow}>
+        <Text style={styles.capacityText}><Text style={styles.capacityValue}>{center.occupied}</Text> / {center.capacity} <Text>occupied</Text></Text>
+        <Text style={styles.capacityText}><Text style={styles.capacityValue}>{center.availableSpace ?? availableCenterSpace(center.capacity, center.occupied, center.status === 'CLOSED')}</Text> <Text>available</Text></Text>
+      </View>
       </Pressable>
       {expanded ? <View style={styles.centerDetails}>
+        <Text style={styles.householdsLabel}>Checked-in Households</Text>
         {households.map((household) => <View key={household.id} style={styles.activeHousehold}>
+          <View style={styles.householdIcon}><Ionicons name="people-outline" size={17} color={colors.primary} /></View>
           <Text style={styles.activeHouseholdName} translate={false}>{household.name}</Text>
           <TextButton title="Check Out" disabled={busy} onPress={() => onCheckout(household.recordIds)} />
         </View>)}
@@ -134,36 +140,44 @@ function Empty({ text }: { text: string }) {
 const styles = StyleSheet.create({
   content: { paddingHorizontal: 18, paddingTop: spacing.md, paddingBottom: 116 },
   inner: { width: '100%', maxWidth: 560, alignSelf: 'center' },
-  title: { ...typography.styles.title, fontFamily: fontFamily.bold, fontSize: 25, lineHeight: 32, color: colors.text.primary },
+  title: { ...typography.styles.screenTitle, fontWeight: 'normal', color: colors.text.primary },
   subtitle: { ...typography.styles.body, fontSize: 14, lineHeight: 21, color: colors.text.secondary, marginTop: 5, marginBottom: 16 },
-  summaryRow: { flexDirection: 'row', gap: 8 },
-  summaryCard: { flex: 1, minHeight: 104, padding: 11 },
-  summaryIcon: { width: 31, height: 31, borderRadius: radius.full, backgroundColor: '#EAF3FF', alignItems: 'center', justifyContent: 'center' },
-  summaryValue: { ...typography.styles.title, fontFamily: fontFamily.bold, fontSize: 21, lineHeight: 27, color: colors.text.primary, marginTop: 8 },
-  summaryLabel: { ...typography.styles.caption, fontFamily: fontFamily.medium, fontSize: 11, color: colors.text.secondary, marginTop: 2 },
+  summaryRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
+  summaryCard: { flex: 1, minWidth: 0, minHeight: 116, padding: 12, borderWidth: 1, borderColor: colors.border.default },
+  summaryIcon: { width: 32, height: 32, borderRadius: radius.md, backgroundColor: '#EAF3FF', alignItems: 'center', justifyContent: 'center' },
+  summaryValue: { ...typography.styles.title, fontFamily: fontFamily.bold, fontWeight: 'normal', fontSize: 24, lineHeight: 32, color: colors.text.primary, marginTop: 8 },
+  summaryLabel: { ...typography.styles.caption, fontFamily: fontFamily.medium, fontWeight: 'normal', fontSize: 12, lineHeight: 18, color: colors.text.secondary, marginTop: 2 },
   sectionTitle: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 17, lineHeight: 23, color: colors.text.primary, marginTop: 22, marginBottom: 10 },
-  list: { gap: 10 },
-  centerCard: { borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border.default, backgroundColor: colors.surface.default, padding: 14 },
+  list: { gap: 12 },
+  centerCard: { borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border.default, backgroundColor: colors.surface.default, padding: spacing.md },
   centerTop: { flexDirection: 'row', alignItems: 'center' },
-  centerIcon: { width: 43, height: 43, borderRadius: 22, backgroundColor: '#EAF3FF', justifyContent: 'center', alignItems: 'center', marginRight: 12 },
+  centerIcon: { width: 44, height: 44, borderRadius: radius.md, backgroundColor: '#EAF3FF', justifyContent: 'center', alignItems: 'center', marginRight: 12 },
   centerCopy: { flex: 1, minWidth: 0 },
-  centerName: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 15, lineHeight: 21, color: colors.text.primary },
+  centerName: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontWeight: 'normal', fontSize: 15, lineHeight: 22, color: colors.text.primary },
   centerAddress: { ...typography.styles.body, fontSize: 13, lineHeight: 18, color: colors.text.secondary, marginTop: 2 },
-  status: { ...typography.styles.caption, fontFamily: fontFamily.bold, fontSize: 10, color: '#15803D', backgroundColor: '#DCFCE7', borderRadius: radius.full, paddingHorizontal: 8, paddingVertical: 4, flexShrink: 1 },
+  statusRow: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 6 },
+  status: { fontFamily: fontFamily.medium, fontSize: 10, lineHeight: 16, color: '#15803D', backgroundColor: '#DCFCE7', borderRadius: radius.full, paddingHorizontal: 8, paddingVertical: 3 },
+  closed: { color: colors.text.secondary, backgroundColor: colors.neutral[100] },
   chevron: { marginLeft: 6 },
-  centerDetails: { marginTop: 8 },
-  activeHousehold: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: colors.border.default },
-  activeHouseholdName: { ...typography.styles.body, fontSize: 13, color: colors.text.primary, flexShrink: 1, paddingVertical: 8 },
+  centerDetails: { marginTop: spacing.md, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.border.default },
+  householdsLabel: { fontFamily: fontFamily.semibold, fontSize: 13, lineHeight: 20, color: colors.text.secondary, marginBottom: 8 },
+  householdIcon: { width: 30, height: 30, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: '#EAF3FF', marginRight: 8 },
+  activeHousehold: { flexDirection: 'row', alignItems: 'center', paddingVertical: 4 },
+  activeHouseholdName: { ...typography.styles.body, fontFamily: fontFamily.medium, fontWeight: 'normal', fontSize: 13, lineHeight: 20, color: colors.text.primary, flex: 1, paddingVertical: 8 },
   full: { color: '#B91C1C', backgroundColor: '#FEE2E2' },
   nearlyFull: { color: '#B45309', backgroundColor: '#FFF4E5' },
-  capacityBar: { height: 8, borderRadius: radius.full, backgroundColor: colors.neutral[100], marginTop: 13, overflow: 'hidden' },
+  capacityBar: { height: 6, borderRadius: radius.full, backgroundColor: colors.neutral[100], marginTop: 16, overflow: 'hidden' },
   capacityFill: { height: '100%', borderRadius: radius.full, backgroundColor: colors.primary },
-  capacityText: { ...typography.styles.caption, fontFamily: fontFamily.medium, fontSize: 12, color: colors.text.secondary, marginTop: 7 },
+  capacityRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 6, marginTop: 8 },
+  capacityValue: { fontFamily: fontFamily.semibold, color: colors.text.primary },
+  capacityText: { ...typography.styles.caption, fontSize: 12, lineHeight: 18, color: colors.text.secondary },
   checkinCard: { flexDirection: 'row', alignItems: 'center', padding: 13 },
   checkinIcon: { width: 38, height: 38, borderRadius: radius.full, backgroundColor: '#DCFCE7', alignItems: 'center', justifyContent: 'center', marginRight: 11 },
   checkinCopy: { flex: 1 },
   checkinName: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 14, color: colors.text.primary },
   checkinMeta: { ...typography.styles.caption, fontSize: 12, color: colors.text.secondary, marginTop: 2 },
+  attendanceStatus: { alignSelf: 'flex-start', fontFamily: fontFamily.medium, fontSize: 10, lineHeight: 16, color: '#15803D', backgroundColor: '#DCFCE7', borderRadius: radius.full, paddingHorizontal: 8, paddingVertical: 3, marginTop: 8 },
+  attendanceStatusOut: { color: colors.text.secondary, backgroundColor: colors.neutral[100] },
   empty: { alignItems: 'center', paddingVertical: 24 },
   emptyText: { ...typography.styles.body, fontSize: 14, color: colors.text.secondary, marginTop: 8, textAlign: 'center' },
   pressed: { opacity: .76 },

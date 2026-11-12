@@ -28,3 +28,14 @@ test('mobile notification inbox excludes drafts and includes published alerts',(
  assert.ok(notificationFromAlert('draft',{...data,status:'published'},[],user));
  }
 });
+
+test('active emergency activation has one resident inbox item that can be marked read',()=>{
+ const {emergencyNotification} = load('../src/contexts/NotificationsContext.tsx',['emergencyNotification']);
+ const mode={active:true,revision:4,changedAtMillis:1794441600000};
+ const user={id:'resident',role:'RESIDENT'};
+ const item=emergencyNotification(mode,[],user);
+ assert.equal(item.kind,'emergency'); assert.equal(item.read,false);
+ assert.equal(emergencyNotification(mode,[item.id],user).read,true);
+ assert.equal(emergencyNotification({...mode,active:false},[],user),null);
+ assert.equal(emergencyNotification(mode,[],{...user,role:'BARANGAY_OFFICIAL'}),null);
+});

@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, Share, StyleSheet, View } from 'react-native';
+import { Alert, Linking, Platform, Pressable, Share, StyleSheet, View } from 'react-native';
 
 import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { AlertStatusBadge } from '@/components/alerts/AlertStatusBadge';
@@ -12,6 +12,7 @@ import { BaseCard } from '@/components/cards/BaseCard';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { ScreenContainer } from '@/components/layout/ScreenContainer';
 import { useAuth } from '@/contexts/AuthContext';
+import { useNotifications } from '@/contexts/NotificationsContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { openAlertShareSheet } from '@/services/alertSharing';
 import { watchAlertDetails, type SavedAlertDetails } from '@/services/alerts';
@@ -26,6 +27,7 @@ const severityStyles = {
 export function AlertDetailsScreen() {
   const { t } = useLanguage();
   const { user } = useAuth();
+  const { markAsRead } = useNotifications();
   const barangayId = user?.barangayId;
   const uid = user?.id;
   const { alertId } = useLocalSearchParams<{ alertId?: string }>();
@@ -47,6 +49,8 @@ export function AlertDetailsScreen() {
 
   const current = result?.key === key ? result : null;
   const currentAlert = current?.alert ?? null;
+  const openedAlertId = currentAlert?.id;
+  useEffect(() => { if (openedAlertId) markAsRead(`alert:${openedAlertId}`); }, [openedAlertId, markAsRead]);
   const shareAlert = async () => {
     if (!currentAlert || shareBusy.current) return;
     shareBusy.current = true;
@@ -102,6 +106,9 @@ export function AlertDetailsScreen() {
         ))}
       </BaseCard>
 
+      {currentAlert.navigationQuery ? <PrimaryButton title="Navigate Now" style={{ marginBottom: spacing.md }} onPress={() => {
+        void Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(currentAlert.navigationQuery!)}`).catch(() => Alert.alert(t('Unable to open navigation'), t('Please try again.')));
+      }} fullWidth /> : null}
       <View style={styles.recommendationsContainer}>
         <RecommendationCard recommendations={currentAlert.recommendations.length ? currentAlert.recommendations : ['Monitor official LGU and MDRRMO updates.']} />
       </View>

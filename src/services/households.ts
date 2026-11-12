@@ -81,14 +81,39 @@ export function watchHousehold(id: string, onChange: (household: HouseholdRecord
   const key = cacheKey(id);
   let live = false;
   let active = true;
+  let referenceRequested = false;
   void AsyncStorage.getItem(key).then((cached) => { if (active && !live && cached) onChange(fromDoc(id, JSON.parse(cached))); }).catch(() => undefined);
   const stop = onSnapshot(doc(db, 'households', id), (snapshot) => {
     live = true;
     const household = snapshot.exists() ? fromDoc(id, snapshot.data()) : null;
     onChange(household);
+    if (household && !household.displayId && !referenceRequested) {
+      referenceRequested = true;
+      void requestHouseholdReference(id).catch(() => undefined);
+    }
     if (household) void AsyncStorage.setItem(key, JSON.stringify(household)).catch(() => undefined);
   }, (error) => onError(error.code === 'permission-denied' ? 'You cannot access this household.' : 'Unable to refresh household. Showing saved information.'));
   return () => { active = false; stop(); };
+}
+
+export async function requestHouseholdReference(id: string) {
+  const baseUrl = String(process.env.EXPO_PUBLIC_API_URL ?? '').trim().replace(/\/+$/, '');
+  if (!/^https?:\/\//i.test(baseUrl)) return null;
+  const user = currentUser();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 20_000);
+  try {
+    const token = await user.getIdToken();
+    if (auth.currentUser?.uid !== user.uid) return null;
+    const response = await fetch(`${baseUrl}/households/${encodeURIComponent(id)}/reference`, {
+      method: 'POST', signal: controller.signal,
+      headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
+    });
+    const payload = await response.json().catch(() => null);
+    const displayId = householdDisplayId(payload?.data?.displayId);
+    if (!response.ok || !displayId) throw new Error('Household reference assignment is temporarily unavailable.');
+    return displayId;
+  } finally { clearTimeout(timer); }
 }
 export async function createHousehold(input: Omit<HouseholdRecord, 'id'>) {
   const user = currentUser();
@@ -131,6 +156,35 @@ export async function updateHouseholdDetails(id: string, input: { name: string; 
     if (snapshot.data().createdBy !== user.uid) throw new Error('Only the household head can edit these details.');
     transaction.update(householdRef, { name, street, contact, updatedAt: serverTimestamp() });
   });
+}
+
+export async function saveHouseholdWithMembers(household: HouseholdRecord, input: {
+  name: string; street: string; contact: string; members: HouseholdMember[];
+}) {
+  if (JSON.stringify(input.members) === JSON.stringify(household.members)) {
+    return updateHouseholdDetails(household.id, input);
+  }
+  const user = currentUser();
+  const baseUrl = String(process.env.EXPO_PUBLIC_API_URL ?? '').trim().replace(/\/+$/, '');
+  if (!/^https?:\/\//i.test(baseUrl)) throw new Error('Household editing is unavailable in this app configuration.');
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 30_000);
+  try {
+    const token = await user.getIdToken();
+    const response = await fetch(`${baseUrl}/households/${encodeURIComponent(household.id)}/details`, {
+      method: 'PATCH', signal: controller.signal,
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ ...input, expectedMembers: household.members,
+        expectedDetails: { name: household.name, street: household.street, contact: household.contact } }),
+    });
+    const payload = await response.json().catch(() => null);
+    if (!response.ok || payload?.data?.saved !== true) {
+      throw new Error(typeof payload?.error === 'string' ? payload.error : 'Household editing is temporarily unavailable. Please try again later.');
+    }
+  } catch (error) {
+    if (controller.signal.aborted || error instanceof TypeError) throw new Error('Unable to connect. Check your connection and refresh the household before retrying.');
+    throw error;
+  } finally { clearTimeout(timer); }
 }
 
 export async function requestHouseholdMembership(value: string, relationship: string) {

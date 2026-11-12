@@ -9,6 +9,7 @@ import { UploadPhotoCard } from "@/components/reports/UploadPhotoCard";
 import { ReportLocationPicker } from './ReportLocationPicker';
 import { hasReportPoint, hasValidReportLocation, reportLocationInput, type ReportLocation } from '@/services/reportLocations';
 import type { RoadReportInput } from "@/services/reports";
+import { roadCauseValue } from '@/services/roadCause';
 import { colors, fontFamily, radius, spacing, typography } from "@/theme";
 
 type Props = {
@@ -24,7 +25,7 @@ const floodLevels = [
   "Knee Level",
   "Above Knee Level",
 ];
-const causes = ["Flooding", "Fallen Tree", "Debris", "Other"];
+const causes = ["Flooding", "Fallen Tree", "Debris", "Others"];
 export function RoadReportForm({
   onBack,
   onSubmit,
@@ -32,11 +33,12 @@ export function RoadReportForm({
 }: Props) {
   const [status, setStatus] = useState("");
   const [cause, setCause] = useState("");
+  const [otherCause, setOtherCause] = useState('');
   const [floodingLevel, setFloodingLevel] = useState("");
   const [location, setLocation] = useState<ReportLocation>({ address: '' });
   const [description, setDescription] = useState("");
   const [photoUri, setPhotoUri] = useState<string | null>(null);
-  const canSubmit = Boolean(status && floodingLevel && cause && hasValidReportLocation(location) && description.trim());
+  const canSubmit = Boolean(status && floodingLevel && cause && (cause !== 'Others' || otherCause.trim()) && hasValidReportLocation(location) && description.trim());
 
   const pickPhoto = async () => {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -52,11 +54,11 @@ export function RoadReportForm({
   };
 
   const submit = () => {
-    if (!hasReportPoint(location) || submitting) return;
+    if (!canSubmit || !hasReportPoint(location) || submitting) return;
     onSubmit({
       roadStatus: status,
       floodingLevel,
-      cause,
+      cause: roadCauseValue(cause, otherCause),
       ...reportLocationInput(location),
       description: description.trim(),
       photoUri,
@@ -91,6 +93,7 @@ export function RoadReportForm({
         value={cause}
         onChange={setCause}
       />
+      {cause === 'Others' ? <Field label="Specify other cause" placeholder="Describe the other cause" value={otherCause} onChangeText={setOtherCause} maxLength={200} /> : null}
       <ReportLocationPicker value={location} onChange={setLocation} />
       <Field
         label="Description"
@@ -146,12 +149,14 @@ function Field({
   value,
   onChangeText,
   multiline = false,
+  maxLength,
 }: {
   label: string;
   placeholder: string;
   value: string;
   onChangeText: (value: string) => void;
   multiline?: boolean;
+  maxLength?: number;
 }) {
   return (
     <View>
@@ -162,6 +167,8 @@ function Field({
         value={value}
         onChangeText={onChangeText}
         multiline={multiline}
+        accessibilityLabel={label}
+        maxLength={maxLength}
         style={[styles.input, multiline && styles.textarea]}
       />
     </View>

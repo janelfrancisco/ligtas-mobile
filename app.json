@@ -1,10 +1,10 @@
 {
   "expo": {
-    "name": "LigTAS: Flood Alert and Emergency App",
+    "name": "LigTAS",
     "slug": "ligtas-mobile",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/ligtas-logo-blue.jpg",
+    "icon": "./assets/images/ligtas-logo-blue-transparent.png",
     "scheme": "ligtasmobile",
     "userInterfaceStyle": "automatic",
     "ios": {
@@ -15,7 +15,7 @@
       "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "backgroundColor": "#B3D2FA",
-        "foregroundImage": "./assets/images/ligtas-logo-blue.jpg"
+        "foregroundImage": "./assets/images/ligtas-logo-blue-transparent.png"
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.anonymous.ligtasmobile",
