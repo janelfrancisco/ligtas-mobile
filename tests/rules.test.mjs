@@ -504,3 +504,13 @@ function watchServerSnapshots(ref) {
       : error ? Promise.reject(error) : new Promise((resolve, reject) => pending.push({ resolve, reject })),
   };
 }
+
+test('audit logs are server-owned: clients cannot forge, change, delete or read them',async()=>{
+ await env.withSecurityRulesDisabled(async context=>{await setDoc(doc(context.firestore(),'auditLogs/test'),{actorId:'official',action:'report_verified'});await setDoc(doc(context.firestore(),'users/super'),profile('SUPER_ADMIN'));});
+ for(const store of [env.unauthenticatedContext().firestore(),db('resident'),db('official'),db('admin'),db('super')]){
+  await assertFails(setDoc(doc(store,'auditLogs/new'),{actorId:'admin',action:'fake'}));
+  await assertFails(updateDoc(doc(store,'auditLogs/test'),{action:'fake'}));
+  await assertFails(deleteDoc(doc(store,'auditLogs/test')));
+  await assertFails(getDoc(doc(store,'auditLogs/test')));
+ }
+});

@@ -36,11 +36,11 @@ function worker(overrides = {}) {
     'firebase-admin/firestore': { getFirestore: () => db,
       Timestamp: { now: () => timestamp(Date.now()), fromMillis: timestamp },
       FieldValue: { delete: () => null } },
-    'firebase-functions/v2/firestore': { onDocumentWritten: (_options, fn) => fn,
+    'firebase-functions/v2/firestore': { onDocumentWrittenWithAuthContext: (_options,fn)=>fn, onDocumentWritten: (_options, fn) => fn,
       onDocumentCreated: (options, fn) => { handlers.options = options; return fn; } },
     'firebase-functions/v2/scheduler': { onSchedule: (_options, fn) => fn },
     'firebase-functions/v2': { setGlobalOptions() {} },
-    './notificationPolicy': policy,
+    './notificationPolicy': policy, './activityAudit': require('./activityAudit'),
   };
   const exported = {};
   runInNewContext(readFileSync(require.resolve('./index'), 'utf8'), {

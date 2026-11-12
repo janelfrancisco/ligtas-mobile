@@ -117,6 +117,7 @@ function statusFromData(data: any): OfficialAlertStatus {
 }
 
 function officialCanSeeAlert(data: any, user: any) {
+  if (String(data.status ?? '').toLowerCase() === 'draft') return false;
   if (user?.role === 'LGU_ADMIN') return true;
   return user?.role === 'BARANGAY_OFFICIAL'
     && isPublished(data) && alertInArea(data, user.barangayId);

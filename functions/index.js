@@ -144,3 +144,10 @@ exports.cleanupNotificationHistory = onSchedule('every 24 hours', async () => {
   old.docs.forEach((item) => batch.delete(item.ref));
   await batch.commit();
 });
+
+// Server-owned audit entries for committed mobile/client operations, including offline outbox sync.
+const {onDocumentWrittenWithAuthContext}=require('firebase-functions/v2/firestore');
+const {createActivityHandler}=require('./activityAudit');
+for(const collection of ['reports','users','alerts','evacuationCenters','evacuationRecords','activeEvacuations']){
+ exports['audit_'+collection]=onDocumentWrittenWithAuthContext({document:collection+'/{id}',retry:true},createActivityHandler(db,collection));
+}

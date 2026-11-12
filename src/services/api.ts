@@ -1,13 +1,12 @@
+import {backendOperation} from './backendOperation';
 import {
   onAuthStateChanged,
-  sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithCustomToken,
   signOut as firebaseSignOut,
   updateProfile,
   EmailAuthProvider,
   reauthenticateWithCredential,
-  updatePassword,
   verifyBeforeUpdateEmail,
   sendEmailVerification,
   type User as FirebaseUser,
@@ -230,7 +229,7 @@ async function finishLogin(
 
 export function loginOfficial(email: string, password: string, remember = false) {
   const identifier = email.trim();
-  return finishLogin(identifier, remember, 'official', () => signInWithEmailAndPassword(auth, identifier, password));
+  return finishLogin(identifier, remember, 'official', async () => { const session=await backendOperation<{token:string}>('auth/mobile-login',{email:identifier,password},'POST',false);return signInWithCustomToken(auth,session.token); });
 }
 
 export function loginResident(identifier: string, password: string, remember = false) {
@@ -350,6 +349,7 @@ export async function logout() {
   try { await unregisterPushBeforeLogout(); }
   catch (error) { console.warn('Unable to unregister push notifications before logout.', error); }
   const uid = auth.currentUser?.uid;
+  try { if(uid) await backendOperation('auth/logout'); } catch { /* Local sign-out must remain possible offline. */ }
   await firebaseSignOut(auth);
   if (uid) await loginSession.clearProfile(uid).catch(() => undefined);
 }
@@ -358,7 +358,7 @@ export async function sendResetLink(emailOrPhone: string) {
   try {
     const trimmed = emailOrPhone.trim();
     if (!validEmail(trimmed)) throw new Error('Enter your registered email. For an older mobile-only account, sign in and connect an email under Change Password, or contact your administrator.');
-    await sendPasswordResetEmail(auth, trimmed);
+    await backendOperation('auth/forgot-password',{email:trimmed},'POST',false);
   } catch (error) {
     throw new Error(friendlyAuthError(error));
   }
@@ -369,8 +369,8 @@ export async function changePassword(currentPassword: string, password: string) 
   if (!user?.email) throw new Error('Please log in first.');
   validatePassword(password);
   try {
-    await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, currentPassword));
-    await updatePassword(user, password);
+    await backendOperation('profile/password',{currentPassword,newPassword:password},'PATCH');
+    await user.getIdToken(true);
   } catch (error) { throw new Error(friendlyAuthError(error)); }
 }
 
