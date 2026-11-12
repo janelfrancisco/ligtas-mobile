@@ -56,7 +56,7 @@ export default function ResetPasswordScreen() {
             <PasswordInput style={{ fontSize: 14, lineHeight: 21 }} label="New Password" value={password} onChangeText={setPassword} containerStyle={styles.inputSpacing} />
             <PasswordInput style={{ fontSize: 14, lineHeight: 21 }} label="Confirm Password" value={confirm} onChangeText={setConfirm} containerStyle={styles.inputSpacing} />
             <PrimaryButton title={busy ? 'Saving...' : 'Change Password'} disabled={busy} onPress={() => save()} style={styles.inputSpacing} />
-            <Text style={[styles.subtitle, styles.inputSpacing]}>Account email: {user.email.endsWith('@ligtas.local') ? 'Not connected' : user.email}</Text>
+            <Text style={[styles.subtitle, styles.inputSpacing]}>Account email: {user.email || 'Not connected'}</Text>
             <InputField style={{ fontSize: 14, lineHeight: 21 }} label="New Account Email" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
             <TextButton title="Verify New Email" onPress={() => save(true)} disabled={busy} />
           </>}

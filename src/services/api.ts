@@ -59,6 +59,7 @@ function roleFromData(value: unknown): UserRole {
 
 function friendlyAuthError(error: unknown) {
   const code = typeof error === 'object' && error && 'code' in error ? String(error.code) : '';
+  if (code === 'auth/missing-password') return 'Please enter your password.';
   if (code === 'auth/invalid-email') return 'Enter a valid email address.';
   if (code === 'auth/weak-password' || code === 'auth/password-does-not-meet-requirements') return 'Choose a stronger password that meets the account requirements.';
   if (code === 'auth/email-already-in-use') return 'That email address is already registered. Log in or use Forgot Password.';
@@ -70,6 +71,7 @@ function friendlyAuthError(error: unknown) {
   if (code === 'auth/too-many-requests') return 'Too many attempts. Please wait and try again.';
   if (code === 'auth/user-disabled') return 'This account is disabled. Contact your administrator.';
   if (code === 'auth/configuration-not-found' || code === 'auth/operation-not-allowed') return 'Account sign-in is not configured. Please contact your administrator.';
+  if (code.startsWith('auth/') || (error instanceof Error && /^Firebase:/i.test(error.message))) return 'Unable to complete this request. Please try again.';
   return error instanceof Error ? error.message : 'Request failed.';
 }
 
@@ -227,12 +229,14 @@ async function finishLogin(
   }
 }
 
-export function loginOfficial(email: string, password: string, remember = false) {
+export async function loginOfficial(email: string, password: string, remember = false) {
+  if (!password) throw new Error('Please enter your password.');
   const identifier = email.trim();
   return finishLogin(identifier, remember, 'official', async () => { const session=await backendOperation<{token:string}>('auth/mobile-login',{email:identifier,password},'POST',false);return signInWithCustomToken(auth,session.token); });
 }
 
-export function loginResident(identifier: string, password: string, remember = false) {
+export async function loginResident(identifier: string, password: string, remember = false) {
+  if (!password) throw new Error('Please enter your password.');
   if (identifier.includes('@')) {
     const email = identifier.trim();
     return finishLogin(email, remember, 'resident', () => signInWithEmailAndPassword(auth, email, password));
@@ -243,6 +247,9 @@ export function loginResident(identifier: string, password: string, remember = f
       const { token } = await residentAuthRequest<{ token: string }>('login', { phone, password });
       await signInWithCustomToken(auth, token);
     } catch (error) {
+      if (error instanceof ResidentAuthRequestError && error.status === 401) {
+        throw new Error('Invalid mobile number or password. Try your registered email or contact LigTAS support.');
+      }
       // Keep the old Firebase alias available when Render is down, but only
       // when the device can confirm which UID this number previously opened.
       if (!(error instanceof ResidentAuthRequestError) || ![0, 404, 502, 503, 504].includes(error.status)) throw error;
@@ -255,16 +262,6 @@ export function loginResident(identifier: string, password: string, remember = f
           throw error;
         }
       } catch { throw error; }
-    }
-  });
-}
-
-export function loginRecoveredResident(phone: string, password: string, recovered: { uid: string; alias: string }, remember: boolean) {
-  return finishLogin(`0${normalizePhone(phone)}`, remember, 'resident', async () => {
-    const result = await signInWithEmailAndPassword(auth, recovered.alias, password);
-    if (result.user.uid !== recovered.uid) {
-      await firebaseSignOut(auth);
-      throw new Error('The recovered account could not be confirmed. Contact LigTAS support.');
     }
   });
 }
@@ -355,11 +352,11 @@ export async function logout() {
 }
 
 export async function sendResetLink(emailOrPhone: string) {
+  if (!validEmail(emailOrPhone)) throw new Error('Enter a valid email address.');
   try {
-    const trimmed = emailOrPhone.trim();
-    if (!validEmail(trimmed)) throw new Error('Enter your registered email. For an older mobile-only account, sign in and connect an email under Change Password, or contact your administrator.');
-    await backendOperation('auth/forgot-password',{email:trimmed},'POST',false);
+    await backendOperation('auth/forgot-password', { email: emailOrPhone.trim() }, 'POST', false);
   } catch (error) {
+    if ((error as { code?: string }).code === 'auth/user-not-found') return;
     throw new Error(friendlyAuthError(error));
   }
 }

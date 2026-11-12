@@ -13,6 +13,7 @@ import { useNotifications, type NotificationPreference } from '@/contexts/Notifi
 import { disablePushNotifications, getPushRegistrationState, registerForPushNotifications } from '@/services/pushNotifications';
 import { pushErrorMessage } from '@/services/pushNotificationRegistration';
 import { SyncStatus } from '@/components/common/SyncStatus';
+import { reportBarangayLabel } from '@/services/reportPresentation';
 import { colors, fontFamily, radius, spacing, typography } from '@/theme';
 
 const preferenceIcons = {
@@ -87,14 +88,14 @@ export default function SettingsScreen() {
           <View style={styles.accountSummary}>
             <Text style={styles.accountName}>{user?.name ?? 'Guest'}</Text>
             <Text style={styles.accountMeta}>{user?.phone ?? user?.email ?? 'Not signed in'}</Text>
-            {user?.barangayId ? <Text style={styles.accountMeta}>Barangay: {user.barangayId}</Text> : null}
+            {user?.barangayId ? <Text style={styles.accountMeta}>Barangay: {reportBarangayLabel(user.barangayId)}</Text> : null}
           </View>
           <View style={styles.divider} />
           <SettingLinkRow icon="person-outline" label="Edit Profile" description="Update your name, barangay, address, and contact details." onPress={() => router.push('/profile')} />
           <View style={styles.divider} />
           <SettingLinkRow icon="home-outline" label="Household Profile" description={user?.householdId ? 'View your household details and reference number.' : 'Create or update your household record.'} onPress={() => router.push('/household')} />
           <View style={styles.divider} />
-          <>{user && !user.email ? <Text style={styles.accountMeta}>This account uses SMS codes instead of a password.</Text> : <SettingLinkRow icon="lock-closed-outline" label="Change Password" description="Update your password or connect a recovery email." onPress={() => router.push('/reset-password')} />}</>
+          <SettingLinkRow icon="lock-closed-outline" label="Change Password" description="Update your password or connect a recovery email." onPress={() => router.push('/reset-password')} />
         </SettingSection>
 
         <SettingSection title="Notifications">

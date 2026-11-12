@@ -2,7 +2,7 @@ export class ResidentAuthRequestError extends Error {
   constructor(message: string, readonly status: number) { super(message); }
 }
 
-export async function residentAuthRequest<T>(path: 'register' | 'login' | 'recover/check', body: object): Promise<T> {
+export async function residentAuthRequest<T>(path: 'register' | 'login', body: object): Promise<T> {
   const baseUrl = String(process.env.EXPO_PUBLIC_API_URL ?? '').trim().replace(/\/+$/, '');
   if (!baseUrl || (!baseUrl.startsWith('https://') && !(__DEV__ && baseUrl.startsWith('http://')))) {
     throw new Error('Resident authentication is unavailable in this app configuration.');

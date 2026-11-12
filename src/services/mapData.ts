@@ -7,6 +7,7 @@ import { resolveBalagtasCoordinate } from '@/services/balagtasLocations';
 import { db } from '@/services/firebase';
 import { timestampText } from '@/services/firestoreMappers';
 import { availableCenterSpace, evacuationCenterStatus } from '@/services/evacuationCenterMetrics';
+import { reportBarangayLabel } from '@/services/reportPresentation';
 
 export type MapReport = {
   id: string;
@@ -69,7 +70,7 @@ export function watchEvacuationCenters(onChange: (centers: EvacuationCenter[]) =
         occupied,
         capacity,
         availableSpace: availableCenterSpace(capacity, occupied, status === 'CLOSED' || status === 'UNAVAILABLE'),
-        barangay: String(data.barangayName ?? data.barangay ?? data.barangayId ?? ''),
+        barangay: data.barangayName || data.barangay || data.barangayId ? reportBarangayLabel(data.barangayName || data.barangay || data.barangayId) : '',
         facilities: Array.isArray(data.facilities) ? data.facilities.filter((item: unknown): item is string => typeof item === 'string') : [],
         contactPerson: String(data.contactPerson ?? ''),
         contactNumber: String(data.contactNumber ?? ''),

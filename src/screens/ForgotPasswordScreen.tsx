@@ -1,6 +1,7 @@
 import { BrandLogo } from '@/components/common/BrandLogo';
 import { useState } from 'react';
-import { SafeAreaView, ScrollView, StyleSheet, View, Pressable } from 'react-native';
+import { StyleSheet, View, Pressable } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { colors, radius, spacing, typography, fontFamily } from '@/theme';
@@ -9,6 +10,8 @@ import { PrimaryButton } from '@/components/buttons/PrimaryButton';
 import { TextButton } from '@/components/buttons/TextButton';
 import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { sendResetLink } from '@/services/api';
+import { validEmail } from '@/services/validation';
+import { AuthScrollView } from '@/components/layout/AuthScrollView';
 
 export default function ForgotPasswordScreen() {
   const router = useRouter();
@@ -22,8 +25,8 @@ export default function ForgotPasswordScreen() {
     setMessage('');
     setError('');
 
-    if (!account.trim()) {
-      setError('Enter your email or mobile number.');
+    if (!validEmail(account)) {
+      setError('Enter a valid email address.');
       return;
     }
 
@@ -40,7 +43,7 @@ export default function ForgotPasswordScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+      <AuthScrollView contentContainerStyle={styles.container}>
         <View style={styles.headerRow}>
           <Pressable
             accessibilityRole="button"
@@ -81,7 +84,7 @@ export default function ForgotPasswordScreen() {
             <TextButton title="Back to Login" onPress={() => router.replace('/')} />
           </View>
         </View>
-      </ScrollView>
+      </AuthScrollView>
     </SafeAreaView>
   );
 }

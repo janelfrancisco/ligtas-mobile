@@ -1,4 +1,4 @@
-import { doc, getDoc, runTransaction, serverTimestamp } from 'firebase/firestore';
+import { doc, getDoc, getDocFromServer, runTransaction, serverTimestamp } from 'firebase/firestore';
 import { auth, db } from '@/services/firebase';
 import { enqueue, registerOutboxHandler, type OutboxJob } from '@/services/outbox';
 import { planAttendance } from '@/services/attendanceValidation';
@@ -58,8 +58,8 @@ async function saveAttendance(job: OutboxJob) {
 }
 export async function checkoutAttendance(id: string) {
   const official = await officialProfile();
+  const ref = doc(db, 'evacuationRecords', id);
   await runTransaction(db, async (transaction) => {
-    const ref = doc(db, 'evacuationRecords', id);
     const record = (await transaction.get(ref)).data();
     if (!record || record.status === 'checked_out') return;
     if (official.role !== 'LGU_ADMIN' && record.barangayId !== official.barangayId) throw new Error('This record belongs to another barangay.');
@@ -67,14 +67,25 @@ export async function checkoutAttendance(id: string) {
     const activeRef = doc(db, 'activeEvacuations', record.householdId);
     const center = (await transaction.get(centerRef)).data();
     const active = (await transaction.get(activeRef)).data();
-    if (!center || !active) throw new Error('This older attendance record needs an administrator to reconcile its occupancy.');
+    if (!center || !active || active.evacuationCenterId !== record.evacuationCenterId) throw new Error('This older attendance record needs an administrator to reconcile its occupancy.');
     const before: string[] = active.memberIds ?? [];
     const after = before.filter((member) => !record.memberIds.includes(member));
-    const occupied = Math.max(0, Number(center.occupied ?? center.currentOccupancy ?? 0) - (before.length - after.length));
+    const currentOccupancy = Number(center.occupied ?? center.currentOccupancy ?? center.occupancyCount ?? 0);
+    const removed = before.length - after.length;
+    if (record.status !== 'checked_in' || !Number.isSafeInteger(currentOccupancy) || currentOccupancy < removed
+      || removed !== record.peopleCount || removed < 1 || new Set(before).size !== before.length) {
+      throw new Error('Attendance totals need reconciliation by an administrator. No changes were made.');
+    }
+    const occupied = currentOccupancy - removed;
     transaction.update(ref, { status: 'checked_out', checkedOutAt: serverTimestamp(), checkedOutBy: official.uid, updatedAt: serverTimestamp() });
-    if (before.length - after.length !== record.peopleCount) throw new Error('Attendance totals need reconciliation by an administrator. No changes were made.');
     transaction.update(activeRef, { memberIds: after, lastAttendanceId: id, updatedAt: serverTimestamp() });
     transaction.update(centerRef, { occupied, currentOccupancy: occupied, occupancyCount: occupied, lastAttendanceId: id, updatedAt: serverTimestamp() });
+  }).catch(async (error: unknown) => {
+    if ((error as { code?: string }).code === 'permission-denied' && auth.currentUser?.uid === official.uid) {
+      const current = (await getDocFromServer(ref).catch(() => null))?.data();
+      if (current?.status === 'checked_out' && (official.role === 'LGU_ADMIN' || current.barangayId === official.barangayId)) return;
+    }
+    throw error;
   });
 }
 registerOutboxHandler('checkin', saveAttendance);

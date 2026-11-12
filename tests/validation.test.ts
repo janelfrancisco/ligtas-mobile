@@ -18,6 +18,15 @@ test('recovery requires a reachable email and passwords have a minimum length', 
   assert.throws(() => validatePassword('123'));
   assert.doesNotThrow(() => validatePassword('LongPassword!'));
 });
+
+test('email syntax accepts standard providers and rejects malformed local and domain parts', () => {
+  for (const email of ['resident@gmail.com', 'official@outlook.com', 'name+alerts@sub.example.org.ph', 'a.b@example.co', "o'hara@example.museum"]) {
+    assert.equal(validEmail(email), true, email);
+  }
+  for (const email of ['a@@example.com', 'a@.com', 'a@domain.c', 'a@domain.c0m', 'a@domain.com.', 'a@-domain.com', 'a@domain-.com', 'a@domain..com', '.a@example.com', 'a.@example.com', 'a..b@example.com', 'a b@example.com', ' a@example.com', 'a@example.com ', 'a@domain_com']) {
+    assert.equal(validEmail(email), false, email);
+  }
+});
 test('household QR contains only a versioned identifier', () => {
   const id = 'H-ABCDE12345';
   assert.equal(parseHouseholdQr(householdQr(id)), id);

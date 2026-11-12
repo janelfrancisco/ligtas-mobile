@@ -4,28 +4,33 @@ export type EmergencyModeState = {
   changedAtMillis: number | null;
 };
 
-export type EmergencyViewMode = 'regular' | 'emergency';
 export type EmergencyViewState = {
   uid: string | null;
-  selectedMode: EmergencyViewMode;
-  officialActive: boolean | null;
+  mode: EmergencyModeState | null;
+  ready: boolean;
+  preview: boolean;
 };
 export type EmergencyViewAction =
-  | { type: 'official-status'; active: boolean | null }
-  | { type: 'select'; mode: EmergencyViewMode; uid?: string | null }
-  | { type: 'reset'; uid?: string | null };
+  | { type: 'sync'; uid: string; mode: EmergencyModeState | null; ready: boolean }
+  | { type: 'select'; uid: string; active: boolean }
+  | { type: 'reset'; uid: string };
 
 export const INITIAL_EMERGENCY_VIEW_STATE: EmergencyViewState = {
   uid: null,
-  selectedMode: 'regular',
-  officialActive: null,
+  mode: null,
+  ready: false,
+  preview: false,
 };
 
-/** System synchronization updates status only; the resident selects their own view. */
 export function reduceEmergencyViewState(state: EmergencyViewState, action: EmergencyViewAction): EmergencyViewState {
-  if (action.type === 'reset') return { ...INITIAL_EMERGENCY_VIEW_STATE, uid: action.uid ?? null };
-  if (action.type === 'official-status') return { ...state, officialActive: action.active };
-  return { ...state, uid: action.uid ?? state.uid, selectedMode: action.mode };
+  if (action.type === 'reset') return state.uid === action.uid ? INITIAL_EMERGENCY_VIEW_STATE : state;
+  if (action.type === 'select') {
+    if (state.uid !== action.uid || !state.ready || state.mode?.active === true) return state;
+    return { ...state, preview: action.active };
+  }
+  const sameSetting = state.uid === action.uid && state.mode?.active === action.mode?.active
+    && state.mode?.revision === action.mode?.revision && state.mode?.changedAtMillis === action.mode?.changedAtMillis;
+  return { uid: action.uid, mode: action.mode, ready: action.ready, preview: sameSetting && state.preview };
 }
 
 function timestampMillis(value: unknown): number | null {
@@ -87,16 +92,6 @@ export function shouldApplyEmergencyMode(
   return candidate.active === current.active;
 }
 
-export function shouldRefreshEmergencyModeOnForeground(
-  previousState: string,
-  nextState: string,
-  lastServerSyncAt: number,
-  now: number,
-  minIntervalMs: number,
-): boolean {
-  return previousState !== 'active' && nextState === 'active' && now - lastServerSyncAt >= minIntervalMs;
-}
-
-export function emergencyViewActive(officialActive: boolean | null, personalChoice: boolean | null) {
-  return officialActive === true || personalChoice === true;
+export function emergencyViewActive(state: EmergencyViewState) {
+  return state.mode?.active === true || state.preview;
 }

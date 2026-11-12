@@ -55,7 +55,7 @@ export function ProfileScreen({ header }: { header?: ReactNode } = {}) {
 
   const details = [
     { icon: 'call-outline' as const, label: 'Mobile Number', value: user?.phone || 'Not set' },
-    { icon: 'mail-outline' as const, label: 'Email', value: user?.email || 'Not set' },
+    { icon: 'mail-outline' as const, label: user?.role === 'BARANGAY_OFFICIAL' ? 'Official ID' : 'Email', value: user?.email || 'Not set' },
     { icon: 'location-outline' as const, label: 'Barangay', value: user?.barangayId ? reportBarangayLabel(user.barangayId) : 'Not assigned' },
     { icon: 'navigate-outline' as const, label: 'Address', value: user?.address || 'Not set' },
   ];

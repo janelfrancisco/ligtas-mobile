@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
 import { BaseCard } from '@/components/cards/BaseCard';
@@ -13,25 +13,29 @@ import { watchAttendanceCenters } from '@/services/operationalCache';
 import { checkoutAttendance } from '@/services/attendance';
 import { availableCenterSpace, centerOccupancyPercentage } from '@/services/evacuationCenterMetrics';
 import { SyncStatus } from '@/components/common/SyncStatus';
+import { TextButton } from '@/components/buttons/TextButton';
+import { activeHouseholdsAtCenter, type ActiveHousehold } from '@/services/activeHouseholds';
 import { colors, fontFamily, radius, spacing, typography } from '@/theme';
 
 export default function OfficialEvacuation() {
-  const { checkins, checkinsToday } = useEvacuationCheckins();
+  const { checkins, recent, checkinsToday } = useEvacuationCheckins();
   const { t } = useLanguage();
   const [centers, setCenters] = useState<EvacuationCenter[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
+  const checkoutBusy = useRef(false);
   const [syncError, setSyncError] = useState('');
 
   useEffect(() => watchAttendanceCenters(setCenters, () => setSyncError('Unable to refresh centers. Showing saved information.')), []);
 
-  const checkout = (id: string) => Alert.alert(t('Check out these members?'), t('Their attendance history is kept and the center occupancy is updated.'), [
+  const checkout = (ids: string[]) => Alert.alert(t('Check out these members?'), t('Their attendance history is kept and the center occupancy is updated.'), [
     { text: t('Cancel'), style: 'cancel' },
     { text: t('Check Out'), onPress: async () => {
-      if (busy) return;
-      setBusy(id);
-      try { await checkoutAttendance(id); }
+      if (checkoutBusy.current) return;
+      checkoutBusy.current = true;
+      setBusy(ids[0]);
+      try { for (const id of ids) await checkoutAttendance(id); }
       catch (error) { Alert.alert(t('Unable to check out'), t(error instanceof Error ? error.message : 'Please try again.')); }
-      finally { setBusy(null); }
+      finally { checkoutBusy.current = false; setBusy(null); }
     } },
   ]);
 
@@ -57,13 +61,13 @@ export default function OfficialEvacuation() {
 
         <Text style={styles.sectionTitle}>Evacuation Centers</Text>
         <View style={styles.list}>
-          {centers.map((center) => <CenterCard key={center.id} center={center} />)}
+          {centers.map((center) => <CenterCard key={center.id} center={center} households={activeHouseholdsAtCenter(checkins, center.id)} busy={!!busy} onCheckout={checkout} />)}
           {!centers.length ? <Empty text="No evacuation centers found." /> : null}
         </View>
 
         <Text style={styles.sectionTitle}>Recent Check-ins</Text>
         <View style={styles.list}>
-          {checkins.slice(0, 8).map((checkin) => (
+          {recent.slice(0, 8).map((checkin) => (
             <BaseCard key={checkin.id} style={styles.checkinCard}>
               <View style={styles.checkinIcon}><Ionicons name="checkmark-circle-outline" size={22} color="#15803D" /></View>
               <View style={styles.checkinCopy}>
@@ -72,12 +76,12 @@ export default function OfficialEvacuation() {
                 <Text style={styles.checkinMeta}>{checkin.memberIds.length} member{checkin.memberIds.length === 1 ? '' : 's'} recorded</Text>
                 <Text style={styles.checkinMeta}>{checkin.status === 'checked_out' ? 'Checked out' : 'Currently checked in'}</Text>
               </View>
-              {checkin.status !== 'checked_out' ? <Pressable disabled={!!busy} onPress={() => checkout(checkin.id)} accessibilityLabel="Check out household members" style={{ padding: 10 }}>
+              {checkin.status !== 'checked_out' ? <Pressable disabled={!!busy} onPress={() => checkout([checkin.id])} accessibilityLabel="Check out household members" style={{ padding: 10 }}>
                 <Ionicons name="exit-outline" size={24} color={busy === checkin.id ? colors.text.disabled : colors.primary} />
               </Pressable> : null}
             </BaseCard>
           ))}
-          {!checkins.length ? <Empty text="No evacuation check-ins recorded yet." /> : null}
+          {!recent.length ? <Empty text="No check-ins in the past 24 hours." /> : null}
         </View>
       </View>
     </ScreenContainer>
@@ -94,21 +98,32 @@ function Summary({ label, value, icon }: { label: string; value: number | string
   );
 }
 
-function CenterCard({ center }: { center: EvacuationCenter }) {
+function CenterCard({ center, households, busy, onCheckout }: { center: EvacuationCenter; households: ActiveHousehold[]; busy: boolean; onCheckout: (ids: string[]) => void }) {
+  const [expanded, setExpanded] = useState(false);
   const fill = centerOccupancyPercentage(center.capacity, center.occupied) / 100;
   return (
-    <Pressable accessibilityRole="button" style={({ pressed }) => [styles.centerCard, pressed && styles.pressed]}>
+    <View style={styles.centerCard}>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded((current) => !current)}
+        style={({ pressed }) => pressed && styles.pressed}>
       <View style={styles.centerTop}>
         <View style={styles.centerIcon}><Ionicons name="home" size={21} color={colors.primary} /></View>
         <View style={styles.centerCopy}>
           <Text style={styles.centerName}>{center.name}</Text>
-          <Text style={styles.centerAddress}>{center.address}</Text>
         </View>
-      <Text style={[styles.status, center.status === 'FULL' && styles.full, center.status === 'NEARLY FULL' && styles.nearlyFull]}>{center.status}</Text>
+        <Text style={[styles.status, center.status === 'FULL' && styles.full, center.status === 'NEARLY FULL' && styles.nearlyFull]}>{center.status}</Text>
+        <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={16} color={colors.text.secondary} style={styles.chevron} />
       </View>
       <View style={styles.capacityBar}><View style={[styles.capacityFill, { width: `${fill * 100}%` }]} /></View>
-    <Text style={styles.capacityText}>{center.occupied}/{center.capacity} <Text>occupied</Text> · {center.availableSpace ?? availableCenterSpace(center.capacity, center.occupied, center.status === 'CLOSED')} <Text>available</Text></Text>
-    </Pressable>
+      <Text style={styles.capacityText}>{center.occupied}/{center.capacity} <Text>occupied</Text> · {center.availableSpace ?? availableCenterSpace(center.capacity, center.occupied, center.status === 'CLOSED')} <Text>available</Text></Text>
+      </Pressable>
+      {expanded ? <View style={styles.centerDetails}>
+        {households.map((household) => <View key={household.id} style={styles.activeHousehold}>
+          <Text style={styles.activeHouseholdName} translate={false}>{household.name}</Text>
+          <TextButton title="Check Out" disabled={busy} onPress={() => onCheckout(household.recordIds)} />
+        </View>)}
+        {!households.length ? <Text style={styles.centerAddress}>No households currently checked in.</Text> : null}
+      </View> : null}
+    </View>
   );
 }
 
@@ -134,7 +149,11 @@ const styles = StyleSheet.create({
   centerCopy: { flex: 1, minWidth: 0 },
   centerName: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 15, lineHeight: 21, color: colors.text.primary },
   centerAddress: { ...typography.styles.body, fontSize: 13, lineHeight: 18, color: colors.text.secondary, marginTop: 2 },
-  status: { ...typography.styles.caption, fontFamily: fontFamily.bold, fontSize: 10, color: '#15803D', backgroundColor: '#DCFCE7', borderRadius: radius.full, paddingHorizontal: 8, paddingVertical: 4 },
+  status: { ...typography.styles.caption, fontFamily: fontFamily.bold, fontSize: 10, color: '#15803D', backgroundColor: '#DCFCE7', borderRadius: radius.full, paddingHorizontal: 8, paddingVertical: 4, flexShrink: 1 },
+  chevron: { marginLeft: 6 },
+  centerDetails: { marginTop: 8 },
+  activeHousehold: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: colors.border.default },
+  activeHouseholdName: { ...typography.styles.body, fontSize: 13, color: colors.text.primary, flexShrink: 1, paddingVertical: 8 },
   full: { color: '#B91C1C', backgroundColor: '#FEE2E2' },
   nearlyFull: { color: '#B45309', backgroundColor: '#FFF4E5' },
   capacityBar: { height: 8, borderRadius: radius.full, backgroundColor: colors.neutral[100], marginTop: 13, overflow: 'hidden' },

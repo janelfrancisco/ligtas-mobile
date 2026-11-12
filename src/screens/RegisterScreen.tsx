@@ -1,6 +1,8 @@
 import { BrandLogo } from '@/components/common/BrandLogo';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, SafeAreaView, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { AuthScrollView } from '@/components/layout/AuthScrollView';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { colors, radius, spacing, typography, fontFamily } from '@/theme';
@@ -61,7 +63,7 @@ export default function RegisterScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+      <AuthScrollView contentContainerStyle={styles.container}>
         <View style={styles.topSection}>
           <BrandLogo width={144} transparentBlue />
         </View>
@@ -100,7 +102,7 @@ export default function RegisterScreen() {
               }
               containerStyle={styles.inputFieldSpacing}
             />
-                        <InputField style={{ fontSize: 14, lineHeight: 21 }} label="Email (optional)" placeholder="you@example.com" keyboardType="email-address" autoCapitalize="none" autoCorrect={false} value={email} onChangeText={setEmail} containerStyle={styles.inputFieldSpacing} />
+            <InputField style={{ fontSize: 14, lineHeight: 21 }} label="Email (optional)" placeholder="you@example.com" keyboardType="email-address" autoCapitalize="none" autoCorrect={false} value={email} onChangeText={setEmail} containerStyle={styles.inputFieldSpacing} />
             <Text style={styles.termsText}>Add an email if you want email sign-in and password recovery.</Text>
             <PasswordInput style={{ fontSize: 14, lineHeight: 21 }} label="Password" placeholder="••••••••" value={password} onChangeText={setPassword} containerStyle={styles.inputFieldSpacing} />
             <PasswordInput style={{ fontSize: 14, lineHeight: 21 }} label="Confirm Password" placeholder="••••••••" value={confirmPassword} onChangeText={setConfirmPassword} containerStyle={styles.inputFieldSpacing} errorMessage={error} />
@@ -134,7 +136,7 @@ export default function RegisterScreen() {
             <TextButton title="Log In" onPress={() => router.replace('/')} />
           </View>
         </View>
-      </ScrollView>
+      </AuthScrollView>
     </SafeAreaView>
   );
 }
