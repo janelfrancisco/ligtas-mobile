@@ -200,7 +200,7 @@ function householdNotification(user: User | null, readIds: string[]): AppNotific
   return {
     id,
     kind: 'household',
-    title: 'Household Linked',
+    title: 'Household Membership Approved',
     message: `Household ${user.householdId} is connected to your profile.`,
     timestamp: 'Recently',
     group: 'Earlier',
@@ -238,7 +238,7 @@ function membershipDecisionNotification(id: string, data: any, readIds: string[]
   const date = data.decidedAt ?? data.updatedAt ?? data.createdAt;
   return {
     id: key, kind: 'household', title: approved ? 'Household Request Approved' : 'Household Request Rejected',
-    message: approved ? (data.requestType === 'link_existing' ? 'Your account has been linked to your existing household member record.' : 'Your household membership request has been approved.')
+    message: approved ? 'Your request to join the household has been approved.'
       : String(data.decisionReason ?? 'The household head rejected your request.'),
     timestamp: timestampText(date, 'Recently'), group: groupForDate(date), read: readIds.includes(key), targetId: data.householdId, sortAt: sortDate(date),
   };

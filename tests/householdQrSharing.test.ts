@@ -75,50 +75,62 @@ test('unavailable sharing, failed image export and native errors are surfaced wi
   await assert.rejects(native.service.shareHouseholdQr({ toDataURL: (done: (value: string) => void) => done('png') }, 'HH-00001', 'Share'), /Device share failed/);
 });
 
-test('the dashboard retains its household sections, labelled QR, enlarge action and head request review', () => {
+test('compact household overview keeps head controls, ordered sections and modal QR access for every member', () => {
   const household = { id: 'H-ABCDE12345', displayId: 'HH-00001', name: 'Fixture household', street: 'Fixture street',
-    barangay: 'Wawa', contact: '09123456789', head: 'Head', createdBy: 'head', members: [{ id: 'head', name: 'Head', relationship: 'Head' }] };
-  let uid = 'head';
-  const selections: unknown[] = [];
-  const { HouseholdDashboard, HouseholdQr, MembershipRequests, InfoRow } = load('src/screens/HouseholdScreen.tsx', {
-    react: { useState: (value: unknown) => [Array.isArray(value) ? [{ id: 'request', name: 'Applicant', relationship: 'Sibling', status: 'Pending' }] : value, (next: unknown) => selections.push(next)], useRef: (current: unknown) => ({ current }), useEffect: () => {} },
+    barangay: 'Wawa', contact: '09123456789', head: 'Head', createdBy: 'head', members: [
+      { id: 'head', userId: 'head', name: 'Head', relationship: 'Head' },
+      { id: 'manual', name: 'Manual person', relationship: 'Sibling' },
+      { id: 'registered', userId: 'member', name: 'Resident', relationship: 'Child' },
+    ] };
+  let uid = 'head', cursor = 0, state: any[] = [];
+  const { HouseholdDashboard, HouseholdQr, MembershipRequests, InfoRow, MemberRow, EditHouseholdModal } = load('src/screens/HouseholdScreen.tsx', {
+    react: { useState: (initial: unknown) => { const i = cursor++; if (!(i in state)) state[i] = initial; return [state[i], (value: any) => { state[i] = typeof value === 'function' ? value(state[i]) : value; }]; }, useRef: (current: unknown) => ({ current }), useEffect: () => {} },
     '@/contexts/AuthContext': { useAuth: () => ({ user: { id: uid } }) },
     '@/services/validation': { householdQr },
     'react-native-qrcode-svg': { __esModule: true, default: 'QRCode' },
     'react-native-svg': { __esModule: true, default: 'Svg', G: 'G', Rect: 'Rect', Text: 'SvgText' },
     '@/components/buttons/PrimaryButton': { PrimaryButton: 'PrimaryButton' },
-  }, '\nexport { HouseholdDashboard, HouseholdQr, MembershipRequests, InfoRow };');
+    '@/components/buttons/SecondaryButton': { SecondaryButton: 'SecondaryButton' },
+  }, '\nexport { HouseholdDashboard, HouseholdQr, MembershipRequests, InfoRow, MemberRow, EditHouseholdModal };');
   for (uid of ['head', 'member']) {
-    const nodes = elements(HouseholdDashboard({ household }));
-    const labels = nodes.map((node) => node.props.children);
-    for (const section of ['Household QR Code', 'Household Members', 'Household Information', 'Enlarge QR Code']) assert(labels.includes(section));
-    assert(labels.flat().includes('HH-00001'));
-    assert.equal(nodes.some((node) => node.type === MembershipRequests), uid === 'head');
-    const addIndex = nodes.findIndex(node => node.props.title === 'Add Household Member');
-    assert.equal(addIndex >= 0, uid === 'head');
-    if (uid === 'head') {
-      assert(addIndex > nodes.findIndex(node => node.props.children === 'Household Members'));
-      nodes[addIndex].props.onPress();
-      assert.equal(selections.at(-1), true);
-    }
-    assert(nodes.some((node) => node.props.title === 'Share Household QR'));
-    const details = nodes.filter((node) => node.type === InfoRow).map((node) => node.props.value);
-    assert.deepEqual(details, ['Fixture street, Wawa', household.contact, household.head]);
-    const qr = nodes.find((node) => node.type === HouseholdQr)!;
+    state = [];
+    const render = (value = household) => { cursor = 0; return elements(HouseholdDashboard({ household: value })); };
+    let tree = render();
+    const sectionIndex = (title: string) => tree.findIndex(node => node.props.children === title);
+    assert(sectionIndex('Household Members') < sectionIndex('Household QR Code'));
+    assert(sectionIndex('Household QR Code') < sectionIndex('Household Information'));
+    assert.equal(tree.some(node => node.type === HouseholdQr), false);
+    assert.equal(tree.some(node => node.type === InfoRow), false);
+    assert.equal(tree.some(node => node.props.title === 'Edit Household'), false);
+    const edit = tree.find(node => node.props.accessibilityLabel === 'Edit Household');
+    assert.equal(Boolean(edit), uid === 'head');
+    const requests = tree.find(node => node.type === MembershipRequests);
+    assert.equal(Boolean(requests), uid === 'head');
+    if (requests) { assert.equal(requests.props.compact, true); assert(tree.indexOf(requests) < sectionIndex('Household Members')); }
+    const rows = tree.filter(node => node.type === MemberRow);
+    assert.equal(rows.length, 3);
+    assert.equal(Boolean(rows[0].props.onManage), false);
+    assert.equal(Boolean(rows[1].props.onManage), uid === 'head');
+    assert.equal(Boolean(rows[2].props.onManage), false);
+    assert.equal(tree.some(node => node.props.title === 'Add Household Member'), uid === 'head');
+    if (edit) { edit.props.onPress(); assert(render().some(node => node.type === EditHouseholdModal)); }
+    tree.find(node => node.props.accessibilityLabel === 'Show household QR')!.props.onPress();
+    tree = render();
+    const qr = tree.find(node => node.type === HouseholdQr)!;
+    assert(qr.props.size <= 224); assert.ok(qr.props.imageRef);
     const image = elements(HouseholdQr(qr.props));
-    assert(image.some((node) => node.type === 'SvgText' && node.props.children === 'HH-00001'));
-    const code = image.find((node) => node.type === 'QRCode')!;
-    assert.equal(parseHouseholdQr(code.props.value), household.id);
-    assert.equal(code.props.quietZone, 12);
-    const enlarged = nodes.filter((node) => node.type === HouseholdQr)[1];
-    assert(enlarged.props.size <= 224);
+    assert(image.some(node => node.type === 'SvgText' && node.props.children === 'HH-00001'));
+    const code = image.find(node => node.type === 'QRCode')!;
+    assert.equal(parseHouseholdQr(code.props.value), household.id); assert.equal(code.props.quietZone, 12);
+    assert.ok(tree.some(node => node.props.title === 'Share Household QR'));
+    tree.find(node => node.props.title === 'Close')!.props.onPress();
+    assert.equal(render().some(node => node.type === HouseholdQr), false);
+    render().find(node => node.props.title === 'Show QR Code')!.props.onPress();
+    assert.ok(render().some(node => node.type === HouseholdQr));
+    render().find(node => node.props.accessibilityLabel === 'Household Information')!.props.onPress();
+    assert.deepEqual(render().filter(node => node.type === InfoRow).map(node => node.props.value), ['Fixture street, Wawa', household.contact, household.head]);
+    assert.equal(render({ ...household, displayId: undefined as any }).find(node => node.type === HouseholdQr)!.props.reference, household.id);
   }
-  const requestButtons = elements(MembershipRequests({ householdId: household.id })).map((node) => node.props.title);
-  assert(requestButtons.includes('Approve'));
-  assert(requestButtons.includes('Reject'));
-  const legacy = elements(HouseholdDashboard({ household: { ...household, displayId: undefined } }));
-  assert(legacy.some(node => Array.isArray(node.props.children) && node.props.children.includes(household.id)));
-  assert.equal(legacy.find(node => node.type === HouseholdQr)!.props.reference, household.id);
 });
 
 test('Remove clears only endpoint B for the shared Flooding and Road Update map picker', () => {

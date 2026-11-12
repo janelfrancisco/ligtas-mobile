@@ -234,7 +234,6 @@ function VerificationCard({
     <BaseCard style={styles.verificationCard}>
       <Pressable accessibilityRole="button" onPress={onOpen}>
         <ReportHeader report={report} />
-        <Text style={styles.cardMeta}>Report reference: {report.displayId ?? "Reference pending"}</Text>
         <Text style={styles.cardLocation}>{report.location}</Text>
         <Text style={styles.cardDescription}>{report.description}</Text>
         <Text style={styles.cardMeta}>
@@ -296,7 +295,6 @@ function ReportCard({
       </View>
       <View style={styles.feedCopy}>
         <ReportHeader report={report} />
-        <Text style={styles.cardMeta}>Report reference: {report.displayId ?? "Reference pending"}</Text>
         <Text style={styles.cardLocation}>{report.location}</Text>
         <Text style={styles.barangay}>{report.barangay}</Text>
         <Text style={styles.condition}>{report.condition}</Text>

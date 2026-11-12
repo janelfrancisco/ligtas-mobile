@@ -25,8 +25,9 @@ export function reportLocationLabel(value: unknown) {
   const raw = String(value ?? '').trim();
   const coordinatePair = /[\(\[]?\s*[+-]?\d{1,2}\.\d+\s*,\s*[+-]?\d{1,3}\.\d+\s*[\)\]]?/g;
   const label = raw.replace(coordinatePair, '')
-    .replace(/^[\s\u{1F4CD}\u{1F4CC}]+/u, '')
-    .replace(/^(?:pinned|pin)\s+location\s*[:;,\-]?\s*/i, '')
-    .replace(/^[\s,;|\-]+|[\s,;|\-]+$/g, '').trim();
+    .replace(/[\u{1F4CD}\u{1F4CC}]/gu, '')
+    .replace(/\b(?:pinned|pin)\s+location\b\s*[:;,\-\u2013\u2014]?\s*/gi, '')
+    .replace(/\(\s*\)|\[\s*\]/g, '')
+    .replace(/^[\s,;|\-\u2013\u2014]+|[\s,;|\-\u2013\u2014]+$/g, '').trim();
   return label || 'Location not recorded.';
 }

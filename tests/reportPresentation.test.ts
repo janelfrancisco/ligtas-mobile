@@ -23,6 +23,10 @@ test('report cards show place names without coordinate pairs or pin labels', () 
   assert.equal(saved, 'Near MacArthur Highway, Balagtas, Bulacan (14.815531, 120.910252)');
   assert.equal(reportLocationLabel('Pinned location, Balagtas, Bulacan (14.815531, 120.910252)'), 'Balagtas, Bulacan');
   assert.equal(reportLocationLabel('Pin location: Barangay Santol'), 'Barangay Santol');
+  assert.equal(reportLocationLabel('Barangay Santol (Pinned Location)'), 'Barangay Santol');
+  assert.equal(reportLocationLabel('Barangay Santol - Pin Location'), 'Barangay Santol');
+  assert.equal(reportLocationLabel('Pin Location — Barangay Santol'), 'Barangay Santol');
+  assert.equal(reportLocationLabel('Barangay Santol 📍'), 'Barangay Santol');
   assert.equal(reportLocationLabel('Block 14, Lot 120, Santol'), 'Block 14, Lot 120, Santol');
   assert.equal(reportLocationLabel('14.815531, 120.910252'), 'Location not recorded.');
   assert.equal(reportLocationLabel(null), 'Location not recorded.');

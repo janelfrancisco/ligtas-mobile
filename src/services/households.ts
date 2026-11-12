@@ -19,7 +19,7 @@ export type HouseholdPreview = {
   id: string; displayId?: string; name: string; head: string;
   members: { id: string; name: string; relationship: string; linked: boolean }[];
 };
-export type MembershipSelection = { requestType: 'link_existing'; memberId: string } | { requestType: 'add_new'; relationship: string };
+export type MembershipSelection = { memberId: string } | { relationship: string };
 function householdDisplayId(value: unknown) {
   if (typeof value !== 'string') return undefined;
   const normalized = value.trim().toUpperCase();
@@ -214,6 +214,6 @@ export function watchHouseholdRequests(householdId: string | null, onChange: (re
   return onSnapshot(query(collection(db, 'householdRequests'), where(field, '==', householdId ?? currentUser().uid)),
     (snapshot) => onChange(snapshot.docs.map((item) => ({ ...item.data(), id: item.id } as HouseholdRequest))), onError);
 }
-export function decideHouseholdRequest(request: HouseholdRequest, approve: boolean) {
-  return householdOperation<{ status: 'Approved' | 'Rejected' }>('/requests/' + encodeURIComponent(request.id) + '/decision', { approve });
+export function decideHouseholdRequest(request: HouseholdRequest, approve: boolean, identityConfirmed = false) {
+  return householdOperation<{ status: 'Approved' | 'Rejected' }>('/requests/' + encodeURIComponent(request.id) + '/decision', { approve, identityConfirmed });
 }

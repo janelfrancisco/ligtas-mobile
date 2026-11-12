@@ -27,14 +27,14 @@ function nodes(tree: any): any[] {
   return tree?.props ? [tree, ...nodes(tree.props.children)] : [];
 }
 
-function renderHooks(file: string, imports: Record<string, unknown>, expose = '') {
+function renderHooks(file: string, imports: Record<string, unknown>, expose = '', runEffects = false) {
   const state: any[] = [], refs: any[] = [];
   let cursor = 0, refCursor = 0;
   const exported = load(file, { ...imports, react: {
     useState: (initial: any) => { const index = cursor++; if (!(index in state)) state[index] = initial;
       return [state[index], (value: any) => { state[index] = typeof value === 'function' ? value(state[index]) : value; }]; },
-    useRef: (initial: any) => refs[refCursor++] ?? (refs[refCursor - 1] = { current: initial }), useEffect() {},
-  }, 'react-native': { StyleSheet: { create: (value: any) => value }, View: 'View', Pressable: 'Pressable', TextInput: 'NativeInput', Keyboard: { dismiss() {} }, Platform: { OS: 'android' } } }, {}, expose);
+    useRef: (initial: any) => refs[refCursor++] ?? (refs[refCursor - 1] = { current: initial }), useEffect(callback: () => void) { if (runEffects) callback(); },
+  }, 'react-native': { StyleSheet: { create: (value: any) => value }, View: 'View', Pressable: 'Pressable', TextInput: 'NativeInput', Keyboard: { dismiss() {} }, Platform: { OS: 'android' }, ...imports['react-native'] as object } }, {}, expose);
   return (name: string, props: any = {}) => { cursor = refCursor = 0; return nodes(exported[name](props)); };
 }
 
@@ -272,7 +272,7 @@ function joinHarness() {
     '@/contexts/AuthContext': { useAuth: () => ({ user: { id: 'maria', name: 'Registered Maria' } }) },
     '@/hooks/useAndroidBack': { useAndroidBack() {} },
     '@/services/households': {
-      previewHouseholdMembership: async (code: string) => { assert.equal(code, 'HH-00001'); return householdPreview; },
+      previewHouseholdMembership: async (code: string) => { assert.ok(['HH-00001', 'H-ABCDE'].includes(code)); return householdPreview; },
       requestHouseholdMembership: async (id: string, selection: any) => requests.push({ id, ...selection }),
     },
     '@/components/buttons/PrimaryButton': { PrimaryButton: 'Primary' },
@@ -296,8 +296,8 @@ test('joining selects a manual member and confirms the existing ID before reques
   assert.ok(tree().some(node => node.props.children === 'Maria Dela Cruz'));
   assert.ok(tree().some(node => node.props.children === 'Wife'));
   assert.equal(requests.length, 0);
-  await press('Request to Link Account');
-  assert.deepEqual(requests, [{ id: 'H-ABCDE', requestType: 'link_existing', memberId: 'original-maria' }]);
+  await press('Request to Join');
+  assert.deepEqual(requests, [{ id: 'H-ABCDE', memberId: 'original-maria' }]);
   assert.ok(tree().some(node => node.props.children === 'Pending Approval'));
 });
 
@@ -310,18 +310,51 @@ test('not-listed residents must enter a relationship and request approval withou
   await press('Continue');
   assert.ok(tree().some(node => node.props.children === 'Registered Maria'));
   assert.equal(requests.length, 0);
-  await press('Request Membership');
-  assert.deepEqual(requests, [{ id: 'H-ABCDE', requestType: 'add_new', relationship: 'Daughter' }]);
+  await press('Request to Join');
+  assert.deepEqual(requests, [{ id: 'H-ABCDE', relationship: 'Daughter' }]);
   assert.equal(householdPreview.members.length, 2);
 });
 
-test('household editing locks linked identities and permits editing and removing manually listed people', () => {
-  const { render } = joinHarness();
-  const tree = render('EditHouseholdModal', { household: { ...householdPreview, createdBy: 'head', street: 'Street', contact: '9171234567',
-    members: [{ id: 'head', name: 'Juan', userId: 'head', relationship: 'Head' }, { id: 'original-maria', name: 'Maria', relationship: 'Wife' }] }, onClose() {} });
-  assert.equal(tree.find(node => node.props.label === 'Member 1 name').props.editable, false);
-  assert.equal(tree.find(node => node.props.label === 'Member 2 name').props.editable, true);
-  assert.equal(tree.filter(node => node.props.title === 'Remove Member').length, 1);
+test('member menus keep registered identities protected and confirm manual member removal before saving', async () => {
+  const prompts: any[] = [], saves: any[] = [];
+  const render = renderHooks('src/screens/HouseholdScreen.tsx', {
+    'react-native': { Alert: { alert: (...args: any[]) => prompts.push(args) } },
+    '@/services/households': { saveHouseholdWithMembers: async (...args: any[]) => saves.push(args) },
+    'expo-crypto': { randomUUID: () => 'new-person' },
+    '@/components/buttons/PrimaryButton': { PrimaryButton: 'Primary' },
+    '@/components/buttons/SecondaryButton': { SecondaryButton: 'Secondary' },
+  }, '\nexport { EditHouseholdModal };');
+  const props = { household: { ...householdPreview, createdBy: 'head', street: 'Street', contact: '9171234567',
+    members: [{ id: 'head', name: 'Juan', userId: 'head', relationship: 'Head' }, { id: 'registered', name: 'Ana', userId: 'ana', relationship: 'Daughter' }, { id: 'original-maria', name: 'Maria', relationship: 'Wife' }] }, onClose() {} };
+  const tree = () => render('EditHouseholdModal', props);
+  const menu = (name: string) => tree().find(node => node.props.accessibilityLabel === 'Member options for ' + name).props.onPress();
+  const action = (label: string) => tree().find(node => node.props.accessibilityRole === 'button' && node.props.children?.props?.children === label);
+  assert.equal(tree().filter(node => node.props.accessibilityLabel?.startsWith('Member options for ')).length, 3);
+  assert.equal(tree().some(node => node.props.label === 'Member name'), false);
+  for (const name of ['Juan', 'Ana']) {
+    menu(name);
+    assert.equal(action('Edit Member').props.disabled, true);
+    assert.equal(action('Remove Member').props.disabled, true);
+    action('Remove Member').props.onPress(); assert.equal(prompts.length, 0);
+  }
+  menu('Maria'); action('Edit Member').props.onPress();
+  tree().find(node => node.props.label === 'Member name').props.setValue('Maria Updated');
+  tree().find(node => node.props.title === 'Done').props.onPress();
+  menu('Maria Updated'); action('Remove Member').props.onPress();
+  assert.equal(prompts[0][2][0].style, 'cancel'); assert.match(prompts[0][1], /previous evacuation attendance will be kept/);
+  assert.ok(tree().some(node => node.props.children === 'Maria Updated'));
+  assert.equal(saves.length, 0);
+  prompts[0][2][1].onPress();
+  assert.equal(tree().some(node => node.props.children === 'Maria Updated'), false);
+  tree().find(node => node.props.title === 'Add Household Member').props.onPress();
+  tree().find(node => node.props.label === 'Member name').props.setValue('Pedro');
+  tree().find(node => node.props.label === 'Relationship to Head').props.setValue('Son');
+  tree().find(node => node.props.title === 'Add Member').props.onPress();
+  assert.ok(tree().some(node => node.props.children === 'Pedro'));
+  await tree().find(node => node.props.title === 'Save Changes').props.onPress(); await flush();
+  assert.equal(saves.length, 1);
+  assert.deepEqual(Array.from(saves[0][1].members, (member: any) => member.id), ['head', 'registered', 'new-person']);
+  assert.equal(props.household.members.length, 3);
 });
 
 test('membership decisions notify only their resident after approval or rejection', () => {
@@ -329,12 +362,91 @@ test('membership decisions notify only their resident after approval or rejectio
     react: { createContext: () => ({}) },
     '@/services/firestoreMappers': { timestampText: () => 'Now' },
   }, {}, '\nexport { membershipDecisionNotification };');
-  const data = { userId: 'maria', householdId: 'H-ABCDE', requestType: 'link_existing', status: 'Pending' };
+  const data = { userId: 'maria', householdId: 'H-ABCDE', status: 'Pending' };
   assert.equal(notify('request', data, [], 'maria'), null);
   assert.equal(notify('request', { ...data, status: 'Approved' }, [], 'other'), null);
   const approval = notify('request', { ...data, status: 'Approved' }, [], 'maria');
   assert.equal(approval.kind, 'household'); assert.equal(approval.read, false);
-  assert.match(approval.message, /linked to your existing household member record/);
+  assert.match(approval.message, /request to join the household has been approved/);
   assert.equal(notify('request', { ...data, status: 'Approved' }, ['household-request:request'], 'maria').read, true);
   assert.equal(notify('request', { ...data, status: 'Rejected', decisionReason: 'Already linked' }, [], 'maria').message, 'Already linked');
+});
+
+test('joining through the household scanner opens the same member selection without submitting', async () => {
+  const { tree, press, requests } = joinHarness();
+  await press('Scan Household QR');
+  const scanner = tree().find(node => node.type?.name === 'HouseholdScanner');
+  assert.ok(scanner); scanner.props.onScan('H-ABCDE'); await flush();
+  assert.equal(tree().filter(node => node.props.accessibilityRole === 'radio').length, 2);
+  assert.equal(requests.length, 0);
+});
+
+test('head must confirm identity in the approval prompt showing account, selected member and relationship', async () => {
+  const decisions: any[] = [], prompts: any[] = [];
+  const request = { id: 'request', userId: 'maria', householdId: 'H-ABCDE', name: 'Registered Maria', memberId: 'original-maria', selectedMemberName: 'Maria Dela Cruz', relationship: 'Wife', status: 'Pending' };
+  const render = renderHooks('src/screens/HouseholdScreen.tsx', {
+    '@/contexts/AuthContext': { useAuth: () => ({ user: { id: 'head' } }) },
+    '@/services/households': { watchHouseholdRequests: (_: any, callback: any) => { callback([request]); return () => {}; },
+      decideHouseholdRequest: async (...args: any[]) => decisions.push(args) },
+    '@/components/buttons/PrimaryButton': { PrimaryButton: 'Primary' },
+    '@/components/buttons/SecondaryButton': { SecondaryButton: 'Secondary' },
+    'react-native': { Alert: { alert: (...args: any[]) => prompts.push(args) } },
+  }, '\nexport { MembershipRequests };', true);
+  const tree = () => render('MembershipRequests', { householdId: 'H-ABCDE' });
+  tree(); tree().find(node => node.props.title === 'Approve').props.onPress();
+  assert.equal(decisions.length, 0);
+  const [title, message, actions] = prompts[0];
+  assert.equal(title, 'Confirm Resident Identity');
+  for (const name of ['Registered Maria', 'Maria Dela Cruz', 'Wife']) assert.ok(message.includes(name));
+  assert.match(message, /matching name alone is not proof/);
+  assert.equal(actions[0].style, 'cancel');
+  actions[1].onPress(); await flush();
+  assert.equal(decisions.length, 1); assert.equal(decisions[0][1], true); assert.equal(decisions[0][2], true);
+  tree().find(node => node.props.title === 'Reject').props.onPress(); await flush();
+  assert.equal(decisions[1][1], false);
+});
+
+test('head request shortcut hides empty requests and opens pending review without changing decisions', () => {
+  let pending: any[] = [];
+  const render = renderHooks('src/screens/HouseholdScreen.tsx', {
+    '@/contexts/AuthContext': { useAuth: () => ({ user: { id: 'head' } }) },
+    '@/services/households': { watchHouseholdRequests: (_: any, callback: any) => { callback(pending); return () => {}; } },
+    '@/components/buttons/PrimaryButton': { PrimaryButton: 'Primary' },
+    '@/components/buttons/SecondaryButton': { SecondaryButton: 'Secondary' },
+  }, '\nexport { MembershipRequests };', true);
+  const tree = () => render('MembershipRequests', { householdId: 'H-ABCDE', compact: true });
+  tree(); assert.equal(tree().length, 0);
+  pending = [{ id: 'pending', name: 'Applicant', relationship: 'Sibling', status: 'Pending' }, { id: 'old', status: 'Approved' }];
+  tree(); let result = tree();
+  assert.ok(result.some(node => node.props.children === 'Membership Requests (1)'));
+  assert.equal(result.some(node => node.props.title === 'Approve'), false);
+  result.find(node => node.props.accessibilityRole === 'button').props.onPress();
+  result = tree(); assert.ok(result.some(node => node.props.title === 'Approve')); assert.ok(result.some(node => node.props.title === 'Reject'));
+  pending = []; tree(); assert.equal(tree().length, 0);
+});
+
+test('head dashboard member actions reuse guarded editing and removal while members remain read-only', async () => {
+  const prompts: any[] = [], saves: any[] = [];
+  let uid = 'head';
+  const household = { id: 'H-ABCDE', name: 'Household', createdBy: 'head', street: 'Street', contact: '9171234567', barangay: 'Wawa', members: [
+    { id: 'head', userId: 'head', name: 'Head', relationship: 'Head' }, { id: 'manual', name: 'Maria', relationship: 'Wife' },
+  ] };
+  const render = renderHooks('src/screens/HouseholdScreen.tsx', {
+    'react-native': { useWindowDimensions: () => ({ width: 320 }), Alert: { alert: (...args: any[]) => prompts.push(args) } },
+    '@/contexts/AuthContext': { useAuth: () => ({ user: { id: uid } }) },
+    '@/contexts/LanguageContext': { useLanguage: () => ({ t: (value: string) => value }) },
+    '@/services/households': { saveHouseholdWithMembers: async (...args: any[]) => saves.push(args) },
+  }, '\nexport { HouseholdDashboard };');
+  const tree = () => render('HouseholdDashboard', { household });
+  const manual = () => tree().find(node => node.props.member?.id === 'manual');
+  const action = (label: string) => tree().find(node => node.props.accessibilityRole === 'button' && node.props.children?.props?.children === label);
+  manual().props.onManage(); action('Edit Member').props.onPress();
+  const modal = tree().find(node => node.props.initialEditingMemberId === 'manual'); assert.ok(modal);
+  modal.props.onClose(); manual().props.onManage(); action('Remove Member').props.onPress();
+  assert.equal(saves.length, 0); assert.match(prompts[0][1], /previous evacuation attendance will be kept/);
+  await prompts[0][2][1].onPress(); await flush();
+  assert.equal(saves.length, 1); assert.deepEqual(Array.from(saves[0][1].members, (member: any) => member.id), ['head']);
+  assert.equal(household.members.length, 2);
+  uid = 'member'; assert.equal(manual().props.onManage, undefined);
+  assert.equal(tree().some(node => node.props.accessibilityLabel === 'Edit Household'), false);
 });
