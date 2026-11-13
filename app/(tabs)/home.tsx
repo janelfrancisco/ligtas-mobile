@@ -70,7 +70,7 @@ export default function HomeTabScreen() {
   };
 
   return (
-    <ScreenContainer
+    <ScreenContainer bottomSafeArea={false}
       header={<AppHeader />}
       scrollable
       contentContainerStyle={styles.scrollContent}

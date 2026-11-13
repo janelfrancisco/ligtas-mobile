@@ -25,7 +25,7 @@ module.exports = ({ config = {} }) => {
     android: {
       ...expo.android,
       ...config.android,
-      googleServicesFile,
+      ...(fs.existsSync(absoluteGoogleServicesFile) ? { googleServicesFile } : {}),
     },
   };
 };

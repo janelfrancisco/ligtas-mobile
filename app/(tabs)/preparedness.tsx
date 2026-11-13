@@ -138,7 +138,7 @@ export default function PreparednessTabScreen() {
   }
 
   return (
-    <ScreenContainer header={<AppHeader />} scrollable contentContainerStyle={styles.content} backgroundColor={colors.background.default}>
+    <ScreenContainer bottomSafeArea={false} header={<AppHeader />} scrollable contentContainerStyle={styles.content} backgroundColor={colors.background.default}>
       <Text style={styles.pageTitle}>Preparedness</Text>
       <Text style={styles.introduction}>Stay ready for any emergency.</Text>
 
@@ -222,7 +222,7 @@ function FloodSafetyManual({ activePhase, onBack, onSelectPhase }: { activePhase
   const previousPhase = manualPhases[phaseIndex - 1];
 
   return (
-    <ScreenContainer header={<AppHeader />} scrollable contentContainerStyle={styles.manualContent} backgroundColor={colors.background.default}>
+    <ScreenContainer bottomSafeArea={false} header={<AppHeader />} scrollable contentContainerStyle={styles.manualContent} backgroundColor={colors.background.default}>
       <Pressable style={styles.backButton} onPress={onBack}><Ionicons name="arrow-back" size={22} color={colors.text.primary} /><Text style={styles.backText}>Flood Safety Manual</Text></Pressable>
       <View style={styles.tabs}>{manualPhases.map((item) => <Pressable key={item.id} style={[styles.tab, activePhase === item.id && styles.tabActive]} onPress={() => onSelectPhase(item.id)}><Text style={[styles.tabText, activePhase === item.id && styles.tabTextActive]}>{item.tab}</Text></Pressable>)}</View>
       <Text style={styles.manualTitle}>{phase.title}</Text>

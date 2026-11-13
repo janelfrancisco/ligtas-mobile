@@ -8,20 +8,22 @@
     "scheme": "ligtasmobile",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "icon": "./assets/images/ligtas-logo-blue-transparent.png"
     },
     "android": {
       "versionCode": 17,
       "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
-        "backgroundColor": "#B3D2FA",
+        "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/images/ligtas-logo-blue-transparent.png"
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.anonymous.ligtasmobile",
       "permissions": [
         "android.permission.CAMERA"
-      ]
+      ],
+      "icon": "./assets/images/ligtas-logo-blue-transparent.png"
     },
     "web": {
       "output": "static",

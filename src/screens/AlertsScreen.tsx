@@ -36,7 +36,7 @@ export function AlertsScreen() {
   };
 
   return (
-    <ScreenContainer
+    <ScreenContainer bottomSafeArea={false}
       header={<AppHeader />}
       scrollable
       contentContainerStyle={styles.content}

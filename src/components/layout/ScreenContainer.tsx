@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors } from '@/theme';
 
@@ -24,14 +24,23 @@ export function ScreenContainer({
   backgroundColor = '#F3F6F9',
   floatingActionButton,
 }: ScreenContainerProps) {
+  const insets = useSafeAreaInsets();
   return (
-    <SafeAreaView edges={{ top: header ? 'off' : 'additive', left: 'additive', right: 'additive', bottom: bottomSafeArea ? 'additive' : 'off' }} style={[styles.safeArea, { backgroundColor }]}>
+    <View style={[styles.safeArea, {
+      backgroundColor,
+      paddingTop: header ? 0 : insets.top,
+      paddingLeft: insets.left,
+      paddingRight: insets.right,
+      paddingBottom: bottomSafeArea ? insets.bottom : 0,
+    }]}>
       {header}
 
       {scrollable ? (
         <View style={styles.contentWrapper}>
           <ScrollView
             showsVerticalScrollIndicator={false}
+            contentInsetAdjustmentBehavior="never"
+            automaticallyAdjustContentInsets={false}
             keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets
             contentContainerStyle={contentContainerStyle}
             style={[styles.scrollView, { backgroundColor }]}
@@ -46,7 +55,7 @@ export function ScreenContainer({
           {floatingActionButton ? <View style={styles.fabContainer}>{floatingActionButton}</View> : null}
         </View>
       )}
-    </SafeAreaView>
+    </View>
   );
 }
 

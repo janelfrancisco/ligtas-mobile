@@ -506,19 +506,21 @@ test('mobile report outbox sends the incident pin to the backend and never copie
 });
 
 
-test('screen containers use context safe areas and avoid duplicate top inset under custom headers', () => {
+test('screen containers apply insets once and leave BO tab-bar space to its navigator', () => {
   const native: any = { ScrollView: 'Scroll', View: 'View', StyleSheet: { create: (value: any) => value } };
   Object.defineProperty(native, 'SafeAreaView', { get() { throw new Error('Deprecated native SafeAreaView accessed'); } });
   const { ScreenContainer } = load('src/components/layout/ScreenContainer.tsx', {
     'react-native': native,
-    'react-native-safe-area-context': { SafeAreaView: 'ContextSafeArea' },
+    'react-native-safe-area-context': { useSafeAreaInsets: () => ({ top: 24, bottom: 48, left: 0, right: 0 }) },
   });
   const standalone = ScreenContainer({ children: 'Body' });
-  assert.equal(standalone.type, 'ContextSafeArea'); assert.equal(standalone.props.edges.top, 'additive');
-  const withHeader = ScreenContainer({ header: 'Header', children: 'Body', scrollable: true });
-  assert.equal(withHeader.type, 'ContextSafeArea'); assert.equal(withHeader.props.edges.top, 'off');
-  assert.equal(withHeader.props.edges.bottom, 'additive');
+  assert.equal(standalone.type, 'View');
+  assert.equal(standalone.props.style[1].paddingTop, 24);
+  assert.equal(standalone.props.style[1].paddingBottom, 48);
   const tabScreen = ScreenContainer({ header: 'Header', children: 'Body', scrollable: true, bottomSafeArea: false });
-  assert.equal(tabScreen.props.edges.bottom, 'off');
-  assert.equal(tabScreen.props.edges.left, 'additive');
+  assert.equal(tabScreen.props.style[1].paddingTop, 0);
+  assert.equal(tabScreen.props.style[1].paddingBottom, 0);
+  const scroll = nodes(tabScreen).find(node => node.type === 'Scroll');
+  assert.equal(scroll.props.contentInsetAdjustmentBehavior, 'never');
+  assert.equal(scroll.props.automaticallyAdjustContentInsets, false);
 });
