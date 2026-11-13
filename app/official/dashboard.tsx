@@ -33,7 +33,7 @@ export default function OfficialDashboard() {
     .slice(0, 3);
 
   return (
-    <ScreenContainer
+    <ScreenContainer bottomSafeArea={false}
       header={<BarangayOfficialHeader />}
       scrollable
       contentContainerStyle={styles.content}
@@ -75,7 +75,7 @@ function QuickAction({ label, icon, onPress }: { label: string; icon: keyof type
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 18, paddingTop: spacing.md, paddingBottom: 116 },
+  content: { paddingHorizontal: 18, paddingTop: spacing.md, paddingBottom: spacing.lg },
   inner: { width: '100%', maxWidth: 560, alignSelf: 'center' },
   sectionTitle: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 17, lineHeight: 23, color: colors.text.primary, marginTop: 16, marginBottom: 10 },
   summaryRow: { flexDirection: 'row', gap: 8 },

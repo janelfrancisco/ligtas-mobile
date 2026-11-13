@@ -46,7 +46,7 @@ export default function OfficialEvacuation() {
   }, [centers]);
 
   return (
-    <ScreenContainer header={<BarangayOfficialHeader />} scrollable contentContainerStyle={styles.content} backgroundColor={colors.background.muted}>
+    <ScreenContainer bottomSafeArea={false} header={<BarangayOfficialHeader />} scrollable contentContainerStyle={styles.content} backgroundColor={colors.background.muted}>
       <View style={styles.inner}>
         <Text style={styles.title}>Evacuation Monitoring</Text>
         <SyncStatus />
@@ -138,7 +138,7 @@ function Empty({ text }: { text: string }) {
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 18, paddingTop: spacing.md, paddingBottom: 116 },
+  content: { paddingHorizontal: 18, paddingTop: spacing.md, paddingBottom: spacing.lg },
   inner: { width: '100%', maxWidth: 560, alignSelf: 'center' },
   title: { ...typography.styles.screenTitle, fontWeight: 'normal', color: colors.text.primary },
   subtitle: { ...typography.styles.body, fontSize: 14, lineHeight: 21, color: colors.text.secondary, marginTop: 5, marginBottom: 16 },

@@ -33,7 +33,7 @@ export default function OfficialSubmitReport() {
       setFormKey((value) => value + 1);
       Alert.alert(
         t("Report saved"),
-        t("Your report has been saved."),
+        t("Your flood report has been saved."),
       );
     } catch (error) {
       Alert.alert(
@@ -52,8 +52,8 @@ export default function OfficialSubmitReport() {
       await submitOfficialRoadReport(payload);
       setFormKey((value) => value + 1);
       Alert.alert(
-        t("Road update saved"),
-        t("Your report has been saved."),
+        t("Report saved"),
+        t("Your road update has been saved."),
       );
     } catch (error) {
       Alert.alert(
@@ -68,7 +68,7 @@ export default function OfficialSubmitReport() {
   };
 
   return (
-    <ScreenContainer
+    <ScreenContainer bottomSafeArea={false}
       header={<BarangayOfficialHeader />}
       scrollable
       contentContainerStyle={styles.content}
@@ -138,7 +138,7 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: 18,
     paddingTop: spacing.md,
-    paddingBottom: 116,
+    paddingBottom: spacing.lg,
   },
   inner: { width: "100%", maxWidth: 560, alignSelf: "center" },
   title: {

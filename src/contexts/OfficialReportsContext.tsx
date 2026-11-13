@@ -19,6 +19,9 @@ export type OfficialReport = {
   submittedAt: string;
   status: OfficialReportStatus;
   condition: string;
+  roadStatus?: string;
+  floodingLevel?: string;
+  waterLevel?: string;
   photoColor?: string;
   photoUrl?: string;
   submittedByOfficial?: boolean;
@@ -69,6 +72,9 @@ export function OfficialReportsProvider({ children }: { children: ReactNode }) {
         submittedAt: formatRelativeTime(report.createdAt),
         status: report.status,
         condition: report.condition,
+        roadStatus: report.roadStatus,
+        floodingLevel: report.floodingLevel,
+        waterLevel: report.waterLevel,
         photoUrl: report.photoUrl,
         submittedByOfficial: report.submittedByOfficial,
         verifiedAt: formatRelativeTime(report.verifiedAt ?? report.updatedAt),

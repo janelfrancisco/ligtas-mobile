@@ -1,12 +1,14 @@
 import type { ReactNode } from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
-import { SafeAreaView, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { colors } from '@/theme';
 
 type ScreenContainerProps = {
   children: ReactNode;
   scrollable?: boolean;
+  bottomSafeArea?: boolean;
   contentContainerStyle?: StyleProp<ViewStyle>;
   header?: ReactNode;
   backgroundColor?: string;
@@ -16,13 +18,14 @@ type ScreenContainerProps = {
 export function ScreenContainer({
   children,
   scrollable = false,
+  bottomSafeArea = true,
   contentContainerStyle,
   header,
   backgroundColor = '#F3F6F9',
   floatingActionButton,
 }: ScreenContainerProps) {
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor }]}>
+    <SafeAreaView edges={{ top: header ? 'off' : 'additive', left: 'additive', right: 'additive', bottom: bottomSafeArea ? 'additive' : 'off' }} style={[styles.safeArea, { backgroundColor }]}>
       {header}
 
       {scrollable ? (

@@ -87,7 +87,7 @@ export default function CreateOfficialAlert() {
   };
 
   return (
-    <ScreenContainer
+    <ScreenContainer bottomSafeArea={false}
       header={<BarangayOfficialHeader />}
       scrollable
       contentContainerStyle={styles.content}
@@ -191,7 +191,7 @@ function Chip({ label, active, onPress }: { label: string; active: boolean; onPr
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 18, paddingTop: spacing.md, paddingBottom: 116 },
+  content: { paddingHorizontal: 18, paddingTop: spacing.md, paddingBottom: spacing.lg },
   inner: { width: '100%', maxWidth: 560, alignSelf: 'center' },
   back: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6, minHeight: 38, marginBottom: 10 },
   backText: { ...typography.styles.button, color: colors.primary },

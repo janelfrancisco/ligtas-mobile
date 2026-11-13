@@ -94,7 +94,12 @@ test('resolution requires an authorized, paired transition and preserves verific
 test('road submission and review keep the report and its mirror consistent', async () => {
   const resident = db('resident');
   const { batch, source, mirror } = roadPair(resident, 'paired');
-  await assertSucceeds(batch.commit());
+  await assertFails(batch.commit());
+  await env.withSecurityRulesDisabled(async context => {
+    const store = context.firestore();
+    await setDoc(doc(store, 'reports/paired'), source);
+    await setDoc(doc(store, 'roadConditions/paired'), mirror);
+  });
   await assertFails(setDoc(doc(resident, 'reports/orphan'), { ...source, roadConditionId: 'orphan' }));
   await assertFails(setDoc(doc(resident, 'roadConditions/orphan'), { ...mirror, roadConditionId: 'orphan' }));
   const official = db('official');
@@ -127,7 +132,7 @@ test('residents cannot escalate roles or set arbitrary household membership', as
 });
 test('reports stay private until verified and reviews are assigned-area only', async () => {
   const resident = db('resident');
-  await assertSucceeds(setDoc(doc(resident, 'reports/new'), report('resident')));
+  await assertFails(setDoc(doc(resident, 'reports/new'), report('resident')));
   await assertFails(setDoc(doc(resident, 'reports/forged-display-id'), { ...report('resident'), displayId: 'RP-00001' }));
   await assertFails(setDoc(doc(resident, 'reports/fake'), { ...report('resident'), status: 'Verified', verification: 'Verified', submittedByOfficial: true, verifiedBy: 'resident' }));
   await assertFails(getDoc(doc(db('other'), 'reports/pending')));
@@ -389,7 +394,7 @@ test('legacy website role names work without allowing self-promotion', async () 
     await updateDoc(doc(context.firestore(), 'users/resident'), { role: 'resident' });
   });
   await assertSucceeds(getDocs(query(collection(db('official'), 'reports'), where('barangayId', '==', 'borol_1st'))));
-  await assertSucceeds(setDoc(doc(db('resident'), 'reports/new'), report('resident')));
+  await assertFails(setDoc(doc(db('resident'), 'reports/new'), report('resident')));
   await assertSucceeds(setDoc(doc(db('admin'), 'alerts/new'), { status: 'Published' }));
   await assertFails(updateDoc(doc(db('resident'), 'users/resident'), { role: 'lgu_mdrrmo' }));
 });

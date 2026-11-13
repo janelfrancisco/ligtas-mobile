@@ -450,3 +450,45 @@ test('head dashboard member actions reuse guarded editing and removal while memb
   uid = 'member'; assert.equal(manual().props.onManage, undefined);
   assert.equal(tree().some(node => node.props.accessibilityLabel === 'Edit Household'), false);
 });
+
+test('mobile report outbox sends the incident pin to the backend and never copies the resident home barangay', async () => {
+  let handler: any;
+  const requests: any[] = [], saved: any[] = [];
+  const auth = { currentUser: { uid: 'resident' } };
+  let unavailable = true, invalidReceipt = false;
+  load('src/services/reports.ts', {
+    '@/services/firebase': { auth, db: {} },
+    '@/services/outbox': { registerOutboxHandler: (_: any, value: any) => { handler = value; }, saveOutboxJob: async (job: any) => saved.push(job) },
+    './backendOperation': { backendOperation: async (path: string, body: any) => { requests.push({ path, body }); if (unavailable) throw Error('Backend unavailable'); return invalidReceipt ? undefined : { id: body.id }; } },
+    '@/services/readTimeout': { readWithTimeout: (value: any) => value },
+    '@/services/validation': { normalizeUserRole: (role: string) => role, reportPriority: () => 'Normal' },
+    'firebase/firestore': { doc: (_: any, name: string, id: string) => ({ name, id }), getDoc: async (ref: any) => ({ exists: () => ref.name === 'users', data: () => ({ role: 'RESIDENT', name: 'Resident', barangayId: 'barangay_borol_1st' }) }) },
+  });
+  const job = { id: 'outbox-job', ownerId: 'resident', createdAt: '2026-11-13T01:00:00Z', payload: { type: 'flood', input: { location: 'Wawa incident', description: 'Flooding', latitude: 14.81329798, longitude: 120.90529689, waterLevel: 'Knee Deep' } } };
+  await assert.rejects(handler(job), /Backend unavailable/);
+  assert.equal(requests[0].path, 'reports/submit');
+  assert.equal(requests[0].body.barangayId, undefined); assert.equal(requests[0].body.latitude, job.payload.input.latitude); assert.equal(requests[0].body.ownerId, 'resident');
+  unavailable = false; await handler(job); assert.equal(saved.length, 1);
+  invalidReceipt = true; await assert.rejects(handler(job), /could not be confirmed/);
+  const missingPin = { ...job, payload: { ...job.payload, input: { ...job.payload.input, latitude: undefined } } };
+  await assert.rejects(handler(missingPin), /Select the report location/);
+  assert.equal(requests.length, 3);
+});
+
+
+test('screen containers use context safe areas and avoid duplicate top inset under custom headers', () => {
+  const native: any = { ScrollView: 'Scroll', View: 'View', StyleSheet: { create: (value: any) => value } };
+  Object.defineProperty(native, 'SafeAreaView', { get() { throw new Error('Deprecated native SafeAreaView accessed'); } });
+  const { ScreenContainer } = load('src/components/layout/ScreenContainer.tsx', {
+    'react-native': native,
+    'react-native-safe-area-context': { SafeAreaView: 'ContextSafeArea' },
+  });
+  const standalone = ScreenContainer({ children: 'Body' });
+  assert.equal(standalone.type, 'ContextSafeArea'); assert.equal(standalone.props.edges.top, 'additive');
+  const withHeader = ScreenContainer({ header: 'Header', children: 'Body', scrollable: true });
+  assert.equal(withHeader.type, 'ContextSafeArea'); assert.equal(withHeader.props.edges.top, 'off');
+  assert.equal(withHeader.props.edges.bottom, 'additive');
+  const tabScreen = ScreenContainer({ header: 'Header', children: 'Body', scrollable: true, bottomSafeArea: false });
+  assert.equal(tabScreen.props.edges.bottom, 'off');
+  assert.equal(tabScreen.props.edges.left, 'additive');
+});

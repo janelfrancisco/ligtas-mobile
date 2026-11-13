@@ -43,7 +43,7 @@ export default function OfficialSettings() {
     } finally { setPushBusy(false); }
   };
 
-  return <ScreenContainer header={<BarangayOfficialHeader />} scrollable contentContainerStyle={styles.content}>
+  return <ScreenContainer bottomSafeArea={false} header={<BarangayOfficialHeader />} scrollable contentContainerStyle={styles.content}>
     <Text style={styles.title}>Settings</Text>
     <View style={styles.card}>
       <ToggleSettingRow icon="notifications-outline" label="Notifications" description={pushStatus} value={pushEnabled} disabled={pushBusy} onValueChange={toggleNotifications} />

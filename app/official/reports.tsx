@@ -1,3 +1,6 @@
+import { RoadConditions } from '@/components/reports/RoadConditions';
+import { OfficialReportBadge } from '@/components/reports/OfficialReportBadge';
+import { FeedCard } from '@/components/reports/FeedCard';
 import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
 import { router } from 'expo-router';
@@ -78,7 +81,7 @@ export default function OfficialReports() {
     );
 
   return (
-    <ScreenContainer
+    <ScreenContainer bottomSafeArea={false}
       header={<BarangayOfficialHeader />}
       scrollable
       contentContainerStyle={styles.content}
@@ -271,41 +274,22 @@ function ReportCard({
   report: OfficialReport;
   onPress: () => void;
 }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      style={({ pressed }) => [styles.feedCard, pressed && styles.pressed]}
-      onPress={onPress}
-    >
-      <View
-        style={[
-          styles.thumbnail,
-          { backgroundColor: report.photoColor ?? "#CBD5E1" },
-        ]}
-      >
-        {report.photoUrl ? (
-          <ReportPhoto uri={report.photoUrl} />
-        ) : (
-          <Ionicons
-            name="image-outline"
-            size={22}
-            color="rgba(255,255,255,0.92)"
-          />
-        )}
-      </View>
-      <View style={styles.feedCopy}>
-        <ReportHeader report={report} />
-        <Text style={styles.cardLocation}>{report.location}</Text>
-        <Text style={styles.barangay}>{report.barangay}</Text>
-        <Text style={styles.condition}>{report.condition}</Text>
-        <Text style={styles.cardMeta}>
-          {report.status === "Verified"
-            ? `Verified • ${report.verifiedAt}`
-            : `${report.status} • ${report.submittedAt}`}
-        </Text>
-      </View>
-    </Pressable>
-  );
+  return <View style={{ marginBottom: 12 }}><FeedCard
+    id={report.id}
+    submittedByOfficial={report.submittedByOfficial}
+    type={report.type}
+    location={report.location}
+    barangay={report.barangay}
+    description={report.description}
+    condition={report.condition}
+    reporter={report.reporter}
+    timestamp={report.status === 'Verified' ? report.verifiedAt || report.submittedAt : report.submittedAt}
+    verification={report.status}
+    photoColor={report.photoColor ?? '#CBD5E1'}
+    photoUrl={report.photoUrl}
+    waterLevel={report.waterLevel}
+    onPress={onPress}
+  /></View>;
 }
 
 function ReportHeader({ report }: { report: OfficialReport }) {
@@ -332,6 +316,7 @@ function ReportHeader({ report }: { report: OfficialReport }) {
           {report.type.toUpperCase()}
         </Text>
       </View>
+      <OfficialReportBadge official={report.submittedByOfficial} />
       {report.status !== "Pending" ? (
         <StatusBadge status={report.status} />
       ) : null}
@@ -419,17 +404,10 @@ function ReportDetails({
               {report.photoUrl ? <View pointerEvents="none" style={styles.expandPhoto}><Ionicons name="expand-outline" size={20} color={colors.text.inverse} /></View> : null}
             </Pressable>
             <ReportHeader report={report} />
-            <DetailRow label="Report reference" value={report.displayId ?? "Reference pending"} />
             <Text style={styles.detailLocation}>{report.location}</Text>
             <Text style={styles.detailBarangay}>{report.barangay}</Text>
             <DetailRow label="Description" value={report.description} />
-            <DetailRow
-              label={report.type === "Flooding" ? "Water Level" : "Road Status"}
-              value={report.condition.replace(
-                /^(Water Level|Road Status): /,
-                "",
-              )}
-            />
+            {report.type === 'Road Obstruction' ? <RoadConditions roadStatus={report.roadStatus} floodingLevel={report.floodingLevel} condition={report.condition} /> : <DetailRow label="Water Level" value={report.condition.replace(/^Water Level: /, '')} />}
             <DetailRow label="Reporter" value={report.reporter} />
             <DetailRow label="Submitted" value={report.submittedAt} />
             <DetailRow label="Status" value={report.status} />

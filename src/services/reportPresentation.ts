@@ -31,3 +31,13 @@ export function reportLocationLabel(value: unknown) {
     .replace(/^[\s,;|\-\u2013\u2014]+|[\s,;|\-\u2013\u2014]+$/g, '').trim();
   return label || 'Location not recorded.';
 }
+
+export function reportRoadConditions(data: { roadStatus?: unknown; floodingLevel?: unknown; condition?: unknown }) {
+  const text = (value: unknown) => typeof value === 'string' ? value.trim() : '';
+  const legacy = text(data.condition);
+  const road = text(data.roadStatus) || legacy.match(/^Road Status:\s*(.*?)(?:\s*(?:[\u2022|;]|\u00e2\u20ac\u00a2)\s*Flooding:|$)/i)?.[1]?.trim() || '';
+  const depth = text(data.floodingLevel) || legacy.match(/(?:Flooding|Flood Depth):\s*(.+)$/i)?.[1]?.trim() || '';
+  const status = /^(not passable|impassable|closed)$/i.test(road) ? 'Impassable'
+    : /^limited access$/i.test(road) ? 'Limited Access' : /^passable$/i.test(road) ? 'Passable' : road || 'Not specified';
+  return { status, depth: depth || 'Not specified' };
+}

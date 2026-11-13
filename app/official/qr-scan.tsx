@@ -166,7 +166,7 @@ export default function OfficialQrScan() {
   };
 
   return (
-    <ScreenContainer
+    <ScreenContainer bottomSafeArea={false}
       header={<BarangayOfficialHeader />}
       scrollable
       contentContainerStyle={styles.content}
@@ -529,7 +529,7 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: 18,
     paddingTop: spacing.lg,
-    paddingBottom: 116,
+    paddingBottom: spacing.lg,
   },
   inner: { width: "100%", maxWidth: 560, alignSelf: "center" },
   title: {

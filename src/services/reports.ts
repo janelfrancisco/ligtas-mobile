@@ -1,3 +1,4 @@
+import { backendOperation } from './backendOperation';
 import { reportLocationInput } from './reportLocations';
 import { roadCauseValue } from './roadCause';
 import { incidentRoadPath } from './approvedRoadIssues';
@@ -20,9 +21,7 @@ import { readWithTimeout } from '@/services/readTimeout';
 import type { FeedReport } from "@/components/reports/FeedCard";
 import type { MyReport } from "@/components/reports/MyReportCard";
 import {
-  BALAGTAS_REGION,
   matchNamedRoadByText,
-  resolveBalagtasCoordinate,
 } from "@/services/balagtasLocations";
 import { auth, db } from "@/services/firebase";
 import { timestampText } from "@/services/firestoreMappers";
@@ -72,6 +71,9 @@ export type SyncedReport = {
   verifiedAt?: any;
   status: "Pending" | "Verified" | "Rejected" | "Resolved";
   condition: string;
+  roadStatus?: string;
+  floodingLevel?: string;
+  waterLevel?: string;
   photoUrl?: string;
   submittedByOfficial?: boolean;
   priority?: string;
@@ -140,24 +142,6 @@ function newestFirst(a: { data(): any }, b: { data(): any }) {
     return Number.isFinite(time) ? time : 0;
   };
   return millis(b.data()) - millis(a.data());
-}
-
-function reportCoordinates(
-  location: string,
-  description?: string,
-  latitude?: number,
-  longitude?: number,
-) {
-  if (typeof latitude === "number" && typeof longitude === "number") {
-    return { latitude, longitude };
-  }
-
-  return (
-    resolveBalagtasCoordinate(location, description) ?? {
-      latitude: BALAGTAS_REGION.latitude,
-      longitude: BALAGTAS_REGION.longitude,
-    }
-  );
 }
 
 // Hinahanap ang tamang road match, sa TAMANG PAGKAKASUNOD-SUNOD:
@@ -239,6 +223,8 @@ async function requireOfficialProfile() {
 
 function feedReportFromDoc(id: string, data: any): FeedReport {
   return {
+    submittedByOfficial: data.submittedByOfficial === true,
+    type: reportType(data),
     waterLevel: reportedWaterLevel(data),
     id,
     displayId: reportDisplayId(data.displayId),
@@ -260,6 +246,7 @@ function feedReportFromDoc(id: string, data: any): FeedReport {
 
 function myReportFromDoc(id: string, data: any): MyReport {
   return {
+    submittedByOfficial: data.submittedByOfficial === true,
     waterLevel: reportedWaterLevel(data),
     id,
     displayId: reportDisplayId(data.displayId),
@@ -369,6 +356,9 @@ export function watchReports(
             verifiedAt: data.verifiedAt,
             status,
             condition,
+            roadStatus: typeof data.roadStatus === 'string' ? data.roadStatus : undefined,
+            floodingLevel: typeof data.floodingLevel === 'string' ? data.floodingLevel : undefined,
+            waterLevel: reportedWaterLevel(data),
             photoUrl: reportPhoto(data),
             submittedByOfficial: Boolean(data.submittedByOfficial),
           };
@@ -412,9 +402,10 @@ export function submitOfficialRoadReport(input: RoadReportInput) { return queueR
 
 async function uploadQueuedReport(job: OutboxJob) {
   if (auth.currentUser?.uid !== job.ownerId) throw new Error('Please sign in to the account that saved this report.');
-  const profile = job.payload.official ? await requireOfficialProfile() : await currentUserProfile();
-  if (!profile.barangayId) throw new Error('Your account needs an assigned barangay before submitting reports.');
+  if (job.payload.official) await requireOfficialProfile();
+  else await currentUserProfile();
   const input = job.payload.input as RoadReportInput & FloodReportInput;
+  if (!Number.isFinite(input.latitude) || !Number.isFinite(input.longitude)) throw new Error('Select the report location on the map before submitting.');
   const type = job.payload.type as 'road' | 'flood';
   const extent = input.affectedEnd ? reportLocationInput({ address: input.location, latitude: input.latitude, longitude: input.longitude, endPoint: input.affectedEnd }) : null;
   const reportRef = doc(db, 'reports', job.id);
@@ -423,28 +414,20 @@ async function uploadQueuedReport(job: OutboxJob) {
     job.payload.photoUrl = await uploadReportPhoto(input.photoUri);
     await saveOutboxJob(job);
   }
-  const mapPoint = reportCoordinates(input.location, input.description, input.latitude, input.longitude);
+  const mapPoint = { latitude: input.latitude!, longitude: input.longitude! };
   const matched = type === 'road' ? matchRoadForReport({ ...mapPoint, location: input.location, description: input.description, selectedRoadId: input.selectedRoadId, preferPin: Number.isFinite(input.latitude) && Number.isFinite(input.longitude) }) : null;
-  const verified = job.payload.official === true;
-  const common = {
-    location: input.location.trim(), description: input.description.trim(), reporterId: job.ownerId,
-    reporterName: profile.name, barangayId: profile.barangayId, photoUrl: job.payload.photoUrl,
-    ...mapPoint, ...(extent ? { affectedStart: extent.affectedStart, affectedEnd: extent.affectedEnd, path: extent.path } : {}), verification: verified ? 'Verified' : 'Pending', status: verified ? 'Verified' : 'Pending',
-    priority: reportPriority(input.waterLevel ?? input.floodingLevel, input.roadStatus),
-    submittedByOfficial: verified, createdByRole: profile.role, submittedAt: job.createdAt,
-    ...(verified ? { verifiedBy: profile.id, verifiedByName: profile.name, verifiedAt: serverTimestamp() } : {}),
-    createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
-  };
   const roadValues = type === 'road' ? { roadStatus: input.roadStatus, floodingLevel: input.floodingLevel, cause: input.cause,
     roadName: matched?.name ?? input.location, matchedRoadId: matched?.id ?? null,
-    matchSource: matched?.matchSource ?? 'unmatched', path: extent ? extent.path : incidentRoadPath({ ...mapPoint, path: matched?.path, matchedRoadId: matched?.id }) ?? null, roadConditionId: job.id } : {};
-  await runTransaction(db, async (transaction) => {
-    if ((await transaction.get(reportRef)).exists()) return;
-    transaction.set(reportRef, { ...common, type, reportType: type,
-      ...(type === 'flood' ? { waterLevel: input.waterLevel } : roadValues) });
-    if (type === 'road') transaction.set(doc(db, 'roadConditions', job.id), { ...common, ...roadValues,
-      name: matched?.name ?? input.location, reason: input.cause, status: input.roadStatus,
-      source: verified ? 'official_report' : 'resident_report', reportStatus: common.verification });
+    matchSource: matched?.matchSource ?? 'unmatched', path: extent ? extent.path : incidentRoadPath({ ...mapPoint, path: matched?.path, matchedRoadId: matched?.id }) ?? null } : {};
+  if (auth.currentUser?.uid !== job.ownerId) throw new Error('Please sign in to the account that saved this report.');
+  // The API derives the target barangay from this pin and writes the report/road mirror atomically.
+  const saved = await backendOperation<{ id: string }>('reports/submit', {
+    id: job.id, ownerId: job.ownerId, type, official: job.payload.official === true,
+    location: input.location.trim(), description: input.description.trim(), photoUrl: job.payload.photoUrl,
+    ...mapPoint, ...(extent ? { affectedStart: extent.affectedStart, affectedEnd: extent.affectedEnd } : {}),
+    priority: reportPriority(input.waterLevel ?? input.floodingLevel, input.roadStatus), submittedAt: job.createdAt,
+    ...(type === 'flood' ? { waterLevel: input.waterLevel } : roadValues),
   });
+  if (!saved || saved.id !== job.id) throw new Error('The report could not be confirmed. It remains saved for retry.');
 }
 registerOutboxHandler('report', uploadQueuedReport);

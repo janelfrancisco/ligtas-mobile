@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import { ProfileAvatar } from '@/components/common/ProfileAvatar';
 import { BrandLogo } from '@/components/common/BrandLogo';
 import { Ionicons } from '@expo/vector-icons';
 import { router, usePathname } from 'expo-router';
@@ -37,11 +38,15 @@ export function OfficialMenu({ visible, onClose }: { visible: boolean; onClose: 
         <View style={[styles.header, { paddingTop: insets.top + 6 }]}>
           <View style={StyleSheet.absoluteFill} pointerEvents="none"><Image source={require('../../../assets/images/balagtas-municipal-hall.jpg')} style={{ width: '100%', height: '100%', opacity: 0.22 }} contentFit="cover" contentPosition={{ top: '30%', left: '50%' }} accessible={false} /></View>
           <BrandLogo width={54} onDark />
-          <View style={styles.copy}><Text style={styles.role}>Barangay Official</Text></View>
+          <View style={styles.copy} />
           <Pressable accessibilityRole="button" accessibilityLabel={t('Close menu')} style={styles.close} onPress={onClose}><Ionicons name="close" size={24} color={colors.text.inverse} /></Pressable>
         </View>
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 20 }]}>
-          <Text translate={false} style={styles.name}>{user?.name || 'LigTAS'}</Text>
+          <View style={styles.accountCard}>
+            <View style={styles.avatar}><ProfileAvatar photoURL={user?.photoURL} size={46} iconSize={23} /></View>
+            <View style={styles.copy}><Text translate={false} style={styles.name}>{user?.name || 'LigTAS'}</Text><Text style={styles.role}>Barangay Official</Text></View>
+          </View>
+          <Text style={styles.section}>Menu</Text>
           {entries.map(item => <Pressable key={item.route} accessibilityRole="button" accessibilityState={{ selected: pathname === item.route }} onPress={() => { onClose(); router.push(item.route); }} style={({ pressed }) => [styles.row, pathname === item.route && styles.selected, pressed && styles.pressed]}>
             <View style={styles.icon}><Ionicons name={item.icon} size={22} color={colors.primary} /></View>
             <View style={styles.copy}><Text style={styles.label}>{item.label}</Text></View>
@@ -49,7 +54,7 @@ export function OfficialMenu({ visible, onClose }: { visible: boolean; onClose: 
           </Pressable>)}
           <View style={styles.footer}><Pressable accessibilityRole="button" onPress={logout} style={({ pressed }) => [styles.row, styles.logout, pressed && styles.pressed]}>
             <Ionicons name="log-out-outline" size={23} color={colors.danger} />
-            <View style={styles.copy}><Text style={[styles.label, { color: colors.danger }]}>Logout</Text><Text style={styles.description}>Sign out of the account</Text></View>
+            <Text style={[styles.label, { color: colors.danger, fontSize: 15 }]}>Logout</Text>
           </Pressable></View>
         </ScrollView>
       </View>
@@ -59,20 +64,23 @@ export function OfficialMenu({ visible, onClose }: { visible: boolean; onClose: 
 
 const styles = StyleSheet.create({
   overlay: { flex: 1, flexDirection: 'row', backgroundColor: 'rgba(15,23,42,0.38)' },
-  drawer: { width: '86%', maxWidth: 360, backgroundColor: colors.background.muted },
-  header: { overflow: 'hidden', flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingBottom: 8, backgroundColor: colors.primary },
+  drawer: { width: '84%', maxWidth: 340, height: '100%', backgroundColor: colors.background.muted },
+  header: { overflow: 'hidden', flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 18, paddingBottom: 8, backgroundColor: colors.primary },
   copy: { flex: 1, minWidth: 0 },
   brand: { ...typography.styles.title, fontFamily: fontFamily.bold, fontSize: 22, color: colors.text.inverse },
-  role: { ...typography.styles.caption, color: '#DBEAFE' },
+  role: { ...typography.styles.caption, color: colors.text.secondary, marginTop: 3 },
   close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   content: { flexGrow: 1, padding: 16 },
-  name: { ...typography.styles.body, fontFamily: fontFamily.semibold, color: colors.text.primary, marginBottom: 20, marginTop: 4 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, minHeight: 72, marginBottom: 10, borderRadius: radius.md, backgroundColor: colors.background.default },
+  accountCard: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, marginBottom: 24, borderRadius: radius.md, backgroundColor: '#EAF3FF' },
+  avatar: { width: 46, height: 46, borderRadius: radius.full, backgroundColor: colors.background.default, alignItems: 'center', justifyContent: 'center' },
+  section: { ...typography.styles.caption, fontFamily: fontFamily.semibold, color: colors.text.secondary, marginBottom: 10, marginLeft: 4 },
+  name: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 15, color: colors.text.primary },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, minHeight: 60, marginBottom: 8, borderRadius: radius.md, backgroundColor: colors.background.default },
   selected: { backgroundColor: '#EAF3FF' },
-  icon: { width: 38, height: 38, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: '#EAF3FF' },
-  label: { ...typography.styles.body, fontFamily: fontFamily.medium, fontSize: 15, color: colors.text.primary },
+  icon: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface.card },
+  label: { ...typography.styles.body, fontFamily: fontFamily.medium, fontSize: 16, lineHeight: 22, color: colors.text.primary },
   description: { ...typography.styles.caption, color: colors.text.secondary, marginTop: 3 },
   footer: { flexGrow: 1, justifyContent: 'flex-end', paddingTop: spacing.lg },
-  logout: { backgroundColor: '#FDEEEE' },
+  logout: { minHeight: 52, justifyContent: 'center', backgroundColor: '#FDEEEE' },
   pressed: { opacity: 0.7 },
 });
