@@ -33,6 +33,7 @@ test('accepts the Android Firebase config for the expected LigTAS project and pa
   withConfig({
     project_info: { project_id: 'ligtas-d7a4c', project_number: '778494737546' },
     client: [{
+      api_key: [{ current_key: 'AIza' + 'x'.repeat(35) }],
       client_info: {
         mobilesdk_app_id: '1:778494737546:android:testapp',
         android_client_info: { package_name: 'com.anonymous.ligtasmobile' },
@@ -67,4 +68,21 @@ test('rejects another Firebase project or Android package', () => {
   }, (filePath) => {
     assert.throws(() => validateGoogleServicesConfig(filePath, expected), /does not match the LigTAS Firebase project/);
   });
+});
+
+test('rejects incomplete or inconsistent Firebase Installations options without exposing keys', () => {
+  const client = { api_key: [{ current_key: 'AIza' + 'x'.repeat(35) }], client_info: {
+    mobilesdk_app_id: '1:778494737546:android:testapp', android_client_info: { package_name: expected.expectedPackage },
+  } };
+  const config = (clients: unknown[]) => ({ project_info: { project_id: expected.expectedProjectId, project_number: '778494737546' }, client: clients });
+  const invalid = [
+    { ...client, api_key: [] },
+    { ...client, api_key: [{ current_key: 'invalid-private-value' }] },
+    { ...client, client_info: { ...client.client_info, mobilesdk_app_id: '1:999:android:wrong-sender' } },
+    { ...client, client_info: { ...client.client_info, mobilesdk_app_id: '1:778494737546:web:wrong-platform' } },
+  ];
+  for (const bad of invalid) withConfig(config([bad]), file => assert.throws(() => validateGoogleServicesConfig(file, expected), error => {
+    assert.doesNotMatch(String(error), /invalid-private-value|AIza/); return true;
+  }));
+  withConfig(config([client, client]), file => assert.throws(() => validateGoogleServicesConfig(file, expected)));
 });

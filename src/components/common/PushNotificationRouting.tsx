@@ -3,7 +3,7 @@ import { router, useRootNavigationState } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
 import { useEmergencyMode } from '@/contexts/EmergencyModeContext';
 import { notificationModule, refreshRegisteredPushToken } from '@/services/pushNotifications';
-import { pushErrorMessage } from '@/services/pushNotificationRegistration';
+import { pushErrorDiagnostic } from '@/services/pushNotificationRegistration';
 
 const handled = new Set<string>();
 export function PushNotificationRouting() {
@@ -36,7 +36,7 @@ export function PushNotificationRouting() {
       responseSubscription = notifications.addNotificationResponseReceivedListener(open);
       tokenSubscription = notifications.addPushTokenListener((devicePushToken) => {
         void refreshRegisteredPushToken(devicePushToken).catch((error) => {
-          console.warn('Unable to refresh the registered push token.', pushErrorMessage(error));
+          console.warn('Unable to refresh the registered push token.', pushErrorDiagnostic(error));
         });
       });
       open(await notifications.getLastNotificationResponseAsync());
