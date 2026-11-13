@@ -170,6 +170,7 @@ test('household membership is private and cannot bypass backend approval through
     await updateDoc(doc(store, 'users/resident'), { pendingHouseholdId: 'H-12345' });
   });
   await assertSucceeds(getDocs(query(collection(head, 'householdRequests'), where('householdId', '==', 'H-12345'))));
+  await assertSucceeds(getDocs(query(collection(head, 'householdRequests'), where('householdId', '==', 'H-12345'), where('status', '==', 'Pending'))));
   await assertSucceeds(getDocs(query(collection(resident, 'householdRequests'), where('userId', '==', 'resident'))));
   await assertFails(getDoc(doc(head, 'users/resident')));
   await assertFails(getDoc(doc(db('other'), 'householdRequests/request')));
@@ -186,6 +187,44 @@ test('household membership is private and cannot bypass backend approval through
   });
   await assertSucceeds(getDoc(doc(resident, 'households/H-12345')));
   await assertFails(getDoc(doc(db('other'), 'households/H-12345')));
+});
+
+test('pending selected identities cannot be changed through resident client writes', async () => {
+  await env.withSecurityRulesDisabled(async context => {
+    const store = context.firestore();
+    await updateDoc(doc(store, 'users/resident'), { pendingHouseholdId: 'H-12345' });
+    await setDoc(doc(store, 'householdRequests/H-12345_resident'), {
+      userId: 'resident', householdId: 'H-12345', name: 'Resident', relationship: 'Child',
+      status: 'Pending', requestType: 'link_existing', memberId: 'original-member', selectedMemberName: 'Original member',
+    });
+  });
+  await assertFails(updateDoc(doc(db('resident'), 'householdRequests/H-12345_resident'), {
+    memberId: 'different-member', selectedMemberName: 'Different member',
+    selectedMemberIdentity: { id: 'different-member', name: 'Different member', relationship: 'Child', userId: null },
+  }));
+});
+
+test('head client approvals cannot append a duplicate instead of linking the original manual record', async () => {
+  await env.withSecurityRulesDisabled(async context => {
+    const store = context.firestore();
+    await updateDoc(doc(store, 'users/resident'), { pendingHouseholdId: 'H-12345' });
+    await updateDoc(doc(store, 'households/H-12345'), {
+      members: [{ id: 'head', name: 'Head' }, { id: 'original-member', name: 'Resident', relationship: 'Child' }],
+    });
+    await setDoc(doc(store, 'householdRequests/H-12345_resident'), {
+      userId: 'resident', householdId: 'H-12345', name: 'Resident', relationship: 'Child',
+      status: 'Pending', requestType: 'link_existing', memberId: 'original-member',
+    });
+  });
+  const head = db('head'), approval = writeBatch(head);
+  approval.update(doc(head, 'households/H-12345'), {
+    members: [{ id: 'head', name: 'Head' }, { id: 'original-member', name: 'Resident', relationship: 'Child' },
+      { id: 'resident', name: 'Resident', relationship: 'Child', userId: 'resident' }],
+    memberUids: ['head', 'resident'], updatedAt: serverTimestamp(),
+  });
+  approval.update(doc(head, 'householdRequests/H-12345_resident'), { status: 'Approved', decidedBy: 'head', updatedAt: serverTimestamp() });
+  approval.update(doc(head, 'users/resident'), { householdId: 'H-12345', pendingHouseholdId: null, updatedAt: serverTimestamp() });
+  await assertFails(approval.commit());
 });
 
 test('official attendance must update its center in the same operation', async () => {

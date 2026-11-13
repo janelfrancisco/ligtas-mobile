@@ -86,7 +86,7 @@ function safeNativeDetail(message: string | undefined): string | undefined {
     .replace(/\bBearer\s+[^\s,;]+/gi, 'Bearer [redacted-token]')
     .replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g, '[redacted-token]')
     .replace(
-      /(["']?(?:access[_ -]?token|refresh[_ -]?token|id[_ -]?token|device[_ -]?token|push[_ -]?token|registration[_ -]?token|api[_ -]?key|client[_ -]?secret|secret|password|credential|private[_ -]?key|authorization)["']?\s*[:=]\s*)(?:Bearer\s+(?:\[[^\]]*\]|[^\s,;}\]]+)|\[[^\]]*\]|"[^"]*"|'[^']*'|[^\s,;}\]]+)/gi,
+      /(["']?(?:(?:access|refresh|id|device|push|registration|auth|installation|fis)[_ -]?token|token|api[_ -]?key|client[_ -]?secret|secret|password|credential|private[_ -]?key|authorization)["']?\s*[:=]\s*)(?:Bearer\s+(?:\[[^\]]*\]|[^\s,;}\]]+)|\[[^\]]*\]|"[^"]*"|'[^']*'|[^\s,;}\]]+)/gi,
       '$1[redacted]',
     )
     .replace(/https?:\/\/\S+/gi, '[redacted URL]')
@@ -102,17 +102,30 @@ function safeNativeDetail(message: string | undefined): string | undefined {
   return `${detail.slice(0, cutoff > 0 ? cutoff : 120).trimEnd()}…`;
 }
 
+type NativePushReason = 'FIS_AUTH_ERROR' | 'SERVICE_NOT_AVAILABLE' | 'FIREBASE_CONFIG';
+function nativeReason(message?: string): NativePushReason | undefined {
+  if (!message) return undefined;
+  return /\bFIS_AUTH_ERROR\b/.test(message) ? 'FIS_AUTH_ERROR'
+    : /\bSERVICE_NOT_AVAILABLE\b/.test(message) ? 'SERVICE_NOT_AVAILABLE'
+      : /FirebaseApp is not initialized|API key not valid|BAD CONFIG/i.test(message) ? 'FIREBASE_CONFIG' : undefined;
+}
+
 export class PushNotificationError extends Error {
   readonly stage: PushFailureStage;
   readonly diagnosticCode: string;
+  readonly nativeDetail?: string;
+  readonly nativeReason?: NativePushReason;
 
-  constructor(stage: PushFailureStage, code: unknown = 'unknown', nativeDetail?: string) {
+  constructor(stage: PushFailureStage, code: unknown = 'unknown', nativeDetail?: string, reason?: NativePushReason) {
     const diagnosticCode = safeCode(code);
-    const detail = stage === 'native-token' && nativeDetail ? ` Native error: ${nativeDetail}` : '';
-    super(`${messages[stage]} [PUSH:${stage}:${diagnosticCode}]${detail}`);
+    super(`${messages[stage]} [PUSH:${stage}:${diagnosticCode}]`);
     this.name = 'PushNotificationError';
     this.stage = stage;
     this.diagnosticCode = diagnosticCode;
+    this.nativeDetail = stage === 'native-token' ? safeNativeDetail(nativeDetail) : undefined;
+    if (stage === 'native-token' && nativeDetail) {
+      this.nativeReason = reason ?? nativeReason(nativeDetail);
+    }
   }
 }
 
@@ -125,7 +138,8 @@ export function asPushError(stage: PushFailureStage, error: unknown): PushNotifi
   return new PushNotificationError(
     stage,
     errorCode(error),
-    stage === 'native-token' ? safeNativeDetail(errorMessage(error)) : undefined,
+    stage === 'native-token' ? errorMessage(error) : undefined,
+    stage === 'native-token' ? nativeReason(errorMessage(error)) : undefined,
   );
 }
 
@@ -138,7 +152,21 @@ export async function atPushStage<T>(stage: PushFailureStage, operation: () => P
 }
 
 export function pushErrorMessage(error: unknown): string {
-  return asPushError('unexpected', error).message;
+  const failure = asPushError('unexpected', error);
+  if (failure.nativeReason === 'FIS_AUTH_ERROR' || failure.nativeReason === 'FIREBASE_CONFIG') {
+    return `Firebase could not verify this app for push notifications. Contact LigTAS support. [PUSH:native-token:${failure.nativeReason}]`;
+  }
+  if (failure.nativeReason === 'SERVICE_NOT_AVAILABLE') {
+    return 'Push setup could not reach Google services. Check your connection and Google Play services, then try again. [PUSH:native-token:SERVICE_NOT_AVAILABLE]';
+  }
+  return failure.message;
+}
+
+/** Sanitized support diagnostics stay out of the resident/official status text. */
+export function pushErrorDiagnostic(error: unknown): string {
+  const failure = asPushError('unexpected', error);
+  return failure.message + (failure.nativeReason ? ` Reason: ${failure.nativeReason}` : '')
+    + (failure.nativeDetail ? ` Native error: ${failure.nativeDetail}` : '');
 }
 
 export interface PushRegistrationOperations<DeviceToken> {

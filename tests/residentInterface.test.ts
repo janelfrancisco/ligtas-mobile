@@ -161,7 +161,7 @@ test('registration renders an invalid mobile number error beneath that field and
   assert(field.some(node => node.props.children === mobile.props.errorMessage && node.props.accessibilityLiveRegion === 'polite'));
 });
 
-test('household detail edits retain the existing direct save, while member edits use an authenticated atomic request', async () => {
+test('both household detail and member edits use authenticated snapshot-checked requests', async () => {
   const writes: any[] = [];
   const requests: any[] = [];
   const household = { id: 'H-ABCDE123', name: 'Home', street: 'Wawa', contact: '9123456789',
@@ -180,16 +180,46 @@ test('household detail edits retain the existing direct save, while member edits
     fetch: async (url: string, options: any) => { requests.push({ url, options }); return { ok: true, json: async () => ({ data: { saved: true } }) }; },
   });
   await service.saveHouseholdWithMembers(household, { ...household, street: 'New street' });
-  assert.equal(writes.length, 1);
-  assert.equal(writes[0].street, 'New street');
-  assert.equal(requests.length, 0);
+  assert.equal(writes.length, 0);
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].options.method, 'PATCH');
+  assert.equal(JSON.parse(requests[0].options.body).street, 'New street');
+  assert.deepEqual(JSON.parse(requests[0].options.body).expectedDetails, { name: 'Home', street: 'Wawa', contact: '9123456789' });
   await service.saveHouseholdWithMembers(household, { ...household, members: [...household.members, { id: 'child', name: 'Ana', relationship: 'Daughter' }] });
-  assert.equal(writes.length, 1);
-  assert.equal(requests[0].url, 'https://backend.example.org/households/H-ABCDE123/details');
-  assert.equal(requests[0].options.headers.Authorization, 'Bearer fixture-token');
-  const body = JSON.parse(requests[0].options.body);
+  assert.equal(writes.length, 0);
+  assert.equal(requests[1].url, 'https://backend.example.org/households/H-ABCDE123/details');
+  assert.equal(requests[1].options.headers.Authorization, 'Bearer fixture-token');
+  const body = JSON.parse(requests[1].options.body);
   assert.deepEqual(body.expectedMembers, household.members);
   assert.equal(body.members.length, 2);
+});
+
+test('legacy members listed in memberUids display Registered and have no head edit/removal action', () => {
+  const renderer = () => renderHooks('src/screens/HouseholdScreen.tsx', {
+    '@/contexts/AuthContext': { useAuth: () => ({ user: { id: 'owner' } }) },
+    '@/contexts/LanguageContext': { useLanguage: () => ({ t: (value: string) => value }) },
+    '@/hooks/useAndroidBack': { useAndroidBack() {} },
+    'react-native': { useWindowDimensions: () => ({ width: 400 }) },
+  }, '\nexport { HouseholdDashboard, MemberRow, EditHouseholdModal };');
+  const render = renderer();
+  const household = { id: 'H-ABCDE', createdBy: 'owner', name: 'Home', street: 'Street', contact: '9123456789',
+    memberUids: ['owner', 'legacy-account'], members: [
+      { id: 'head', name: 'Head', relationship: 'Head', userId: 'owner' },
+      { id: 'legacy-account', name: 'Legacy Registered', relationship: 'Wife' },
+    ] };
+  const row = render('HouseholdDashboard', { household }).find(node => node.props.member?.id === 'legacy-account');
+  assert.ok(row);
+  assert.equal(row.props.onManage, undefined);
+  assert.ok(render('MemberRow', row.props).some(node => node.props.children === 'Registered'));
+  const edit = renderer();
+  const props = { household, onClose() {}, initialEditingMemberId: 'legacy-account' };
+  let editor = edit('EditHouseholdModal', props);
+  assert.equal(editor.filter(node => node.props.children === 'Registered').length, 2);
+  editor.find(node => node.props.accessibilityLabel === 'Member options for Legacy Registered').props.onPress();
+  editor = edit('EditHouseholdModal', props);
+  assert.ok(editor.some(node => node.props.children === 'Registered members cannot be edited or removed here.'));
+  assert.ok(editor.filter(node => node.props.children === 'Edit Member' || node.props.children === 'Remove Member')
+    .every(label => editor.some(node => node.props.disabled === true && nodes(node).includes(label))));
 });
 
 test('verification button stays disabled until Firebase confirms verification', async () => {

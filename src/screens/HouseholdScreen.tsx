@@ -315,7 +315,7 @@ function HouseholdDashboard({ household }: { household: Household }) {
   const [removingMemberId, setRemovingMemberId] = useState<string | null>(null);
   const removing = useRef(false);
   const removeMember = (member: HouseholdMember) => {
-    if (!isHead || memberIsLinked(member, household.createdBy) || removing.current) return;
+    if (!isHead || memberIsLinked(member, household.createdBy, household.memberUids) || removing.current) return;
     setMenuMemberId(null);
     Alert.alert('Remove Member?', 'Remove ' + member.name + ' from this household? Their previous evacuation attendance will be kept.', [
       { text: 'Cancel', style: 'cancel' },
@@ -378,10 +378,10 @@ function HouseholdDashboard({ household }: { household: Household }) {
     <Text style={styles.dashboardSectionTitle}>Household Members</Text>
     <BaseCard style={styles.compactMembersCard}>
       {household.members.map(member => <View key={member.id} style={styles.dashboardMemberItem}>
-        <MemberRow member={member} createdBy={household.createdBy} compact
-          onManage={isHead && !memberIsLinked(member, household.createdBy) ? () => setMenuMemberId(current => current === member.id ? null : member.id) : undefined}
+        <MemberRow member={member} createdBy={household.createdBy} memberUids={household.memberUids} compact
+          onManage={isHead && !memberIsLinked(member, household.createdBy, household.memberUids) ? () => setMenuMemberId(current => current === member.id ? null : member.id) : undefined}
           menuExpanded={menuMemberId === member.id} disabled={!!removingMemberId} />
-        {isHead && !memberIsLinked(member, household.createdBy) && menuMemberId === member.id ? <View style={styles.memberMenu}>
+        {isHead && !memberIsLinked(member, household.createdBy, household.memberUids) && menuMemberId === member.id ? <View style={styles.memberMenu}>
           <Pressable accessibilityRole="button" disabled={!!removingMemberId} style={styles.memberMenuItem} onPress={() => { setMenuMemberId(null); setEditingMemberId(member.id); setEditVisible(true); }}>
             <Text style={styles.memberMenuText}>Edit Member</Text>
           </Pressable>
@@ -441,7 +441,7 @@ function EditHouseholdModal({ household, onClose, addOnly = false, initialEditin
   const [adding, setAdding] = useState(false);
   const saving = useRef(false);
   const updateMember = (id: string, field: 'name' | 'relationship', value: string) => {
-    if (busy || members.some(member => member.id === id && memberIsLinked(member, household.createdBy))) return;
+    if (busy || members.some(member => member.id === id && memberIsLinked(member, household.createdBy, household.memberUids))) return;
     setMembers(current => current.map(member => member.id === id ? { ...member, [field]: value } : member));
   };
   const save = async () => {
@@ -451,7 +451,7 @@ function EditHouseholdModal({ household, onClose, addOnly = false, initialEditin
     }
     const nextMembers = addOnly ? [...members, { id: randomUUID(), name: memberName.trim(), relationship: relationship.trim() }] : members;
     if (new Set(nextMembers.map(member => member.id)).size !== nextMembers.length
-      || nextMembers.some(member => !member.name?.trim() || (!memberIsLinked(member, household.createdBy) && !member.relationship?.trim()))) {
+      || nextMembers.some(member => !member.name?.trim() || (!memberIsLinked(member, household.createdBy, household.memberUids) && !member.relationship?.trim()))) {
       setError('Complete each member name and relationship.'); return;
     }
     saving.current = true;
@@ -486,7 +486,7 @@ function EditHouseholdModal({ household, onClose, addOnly = false, initialEditin
         </View>
         <View style={styles.editMembersHeading}><Text style={styles.editSectionTitle}>Household Members</Text><Text style={styles.editMemberCount}>{members.length}</Text></View>
         {members.map(member => {
-          const registered = memberIsLinked(member, household.createdBy);
+          const registered = memberIsLinked(member, household.createdBy, household.memberUids);
           return <View key={member.id} style={styles.editMemberCard}>
             <View style={styles.editMemberRow}>
               <View style={styles.memberCopy}>
@@ -512,7 +512,7 @@ function EditHouseholdModal({ household, onClose, addOnly = false, initialEditin
                   Alert.alert('Remove Member?', 'Remove ' + member.name + ' from this household? Their previous evacuation attendance will be kept. Save Changes to apply this removal.', [
                     { text: 'Cancel', style: 'cancel' },
                     { text: 'Remove Member', style: 'destructive', onPress: () => {
-                      setMembers(current => current.filter(item => item.id !== member.id || memberIsLinked(item, household.createdBy)));
+                      setMembers(current => current.filter(item => item.id !== member.id || memberIsLinked(item, household.createdBy, household.memberUids)));
                       setEditingMemberId(current => current === member.id ? null : current);
                     } },
                   ]);
@@ -557,14 +557,14 @@ function EditHouseholdModal({ household, onClose, addOnly = false, initialEditin
 
 function BackButton({ onPress }: { onPress: () => void }) { return <Pressable style={styles.backButton} onPress={onPress}><Ionicons name="arrow-back" size={21} color={colors.text.primary} /><Text style={styles.backText}>Back</Text></Pressable>; }
 function FormField({ label, value, setValue, placeholder, keyboardType, editable = true }: { label: string; value: string; setValue?: (value: string) => void; placeholder: string; keyboardType?: 'phone-pad'; editable?: boolean }) { return <View style={styles.field}><Text style={styles.label}>{label}</Text><TextInput accessibilityLabel={label} value={value} onChangeText={setValue} placeholder={placeholder} placeholderTextColor={colors.text.disabled} keyboardType={keyboardType} editable={editable} style={styles.input} /></View>; }
-function memberIsLinked(member: HouseholdMember, createdBy?: string) {
-  return Boolean(member.userId || (createdBy && (member.id === 'head' || member.id === createdBy)));
+function memberIsLinked(member: HouseholdMember, createdBy?: string, memberUids: string[] = []) {
+  return Boolean(member.userId || memberUids.includes(member.id) || (createdBy && (member.id === 'head' || member.id === createdBy)));
 }
-function MemberRow({ member, onRemove, createdBy, compact = false, onManage, menuExpanded, disabled }: { member: HouseholdMember; onRemove?: () => void; createdBy?: string; compact?: boolean; onManage?: () => void; menuExpanded?: boolean; disabled?: boolean }) {
+function MemberRow({ member, onRemove, createdBy, memberUids, compact = false, onManage, menuExpanded, disabled }: { member: HouseholdMember; onRemove?: () => void; createdBy?: string; memberUids?: string[]; compact?: boolean; onManage?: () => void; menuExpanded?: boolean; disabled?: boolean }) {
   return <View style={compact ? styles.compactMemberRow : styles.memberRow}>
     <View style={styles.memberAvatar}><Ionicons name="person" size={17} color={colors.primary} /></View>
     <View style={styles.memberCopy}><Text style={styles.memberName}>{member.name}</Text><Text style={styles.memberRelationship}>{member.relationship}</Text>
-      <Text style={compact ? styles.compactAccountStatus : styles.accountStatus}>{memberIsLinked(member, createdBy) ? 'Registered' : 'Manually Listed'}</Text></View>
+      <Text style={compact ? styles.compactAccountStatus : styles.accountStatus}>{memberIsLinked(member, createdBy, memberUids) ? 'Registered' : 'Manually Listed'}</Text></View>
     {onManage ? <Pressable accessibilityRole="button" accessibilityLabel={'Member options for ' + member.name} accessibilityState={{ expanded: menuExpanded, disabled }} disabled={disabled} onPress={onManage} style={styles.memberMenuButton}><Ionicons name="ellipsis-vertical" size={20} color={colors.text.secondary} /></Pressable> : null}
     {onRemove ? <Pressable onPress={onRemove} hitSlop={8}><Ionicons name="close-circle-outline" size={21} color={colors.text.secondary} /></Pressable> : null}
   </View>;

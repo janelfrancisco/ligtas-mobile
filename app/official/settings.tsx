@@ -8,7 +8,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useNotifications } from '@/contexts/NotificationsContext';
 import { ToggleSettingRow } from '@/components/settings/SettingRow';
 import { disablePushNotifications, getPushRegistrationState, registerForPushNotifications } from '@/services/pushNotifications';
-import { pushErrorMessage } from '@/services/pushNotificationRegistration';
+import { pushErrorDiagnostic, pushErrorMessage } from '@/services/pushNotificationRegistration';
 import { colors, fontFamily, radius, spacing, typography } from '@/theme';
 
 export default function OfficialSettings() {
@@ -39,6 +39,7 @@ export default function OfficialSettings() {
       setPushEnabled(result.enabled);
       setPushStatus(result.enabled ? 'This device is registered for push alerts.' : 'Push notifications are off.');
     } catch (error) {
+      console.warn('Push registration failed.', pushErrorDiagnostic(error));
       setPushStatus(pushErrorMessage(error));
     } finally { setPushBusy(false); }
   };

@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   pushErrorMessage,
+  pushErrorDiagnostic,
   registerPushDevice,
   type PushRegistrationOperations,
 } from '../src/services/pushNotificationRegistration';
@@ -61,7 +62,7 @@ test('Firestore registration failures expose a safe permission-stage diagnostic'
   });
 });
 
-test('native FCM acquisition failures identify that stage without exposing error text or token data', async () => {
+test('native FCM failures keep sanitized support diagnostics separate from user-facing errors', async () => {
   const { operations } = setup();
   operations.getDevicePushToken = async () => {
     throw Object.assign(
@@ -70,11 +71,12 @@ test('native FCM acquisition failures identify that stage without exposing error
     );
   };
   await assert.rejects(registerPushDevice('expo-project-id', operations), (error: unknown) => {
-    const message = pushErrorMessage(error);
+    const message = pushErrorDiagnostic(error);
     assert.match(message, /could not get an FCM device token/);
     assert.match(message, /PUSH:native-token:E_REGISTRATION_FAILED/);
     assert.match(message, /Native error: SERVICE_NOT_AVAILABLE/);
     assert.doesNotMatch(message, /native-token-fixture|password=private/);
+    assert.doesNotMatch(pushErrorMessage(error), /Native error|java\.|token-fixture|password/);
     return true;
   });
 });
@@ -94,9 +96,9 @@ test('native FCM diagnostics redact push tokens, API keys, bearer tokens, and lo
   };
 
   await assert.rejects(registerPushDevice('expo-project-id', operations), (error: unknown) => {
-    const message = pushErrorMessage(error);
+    const message = pushErrorDiagnostic(error);
     assert.match(message, /API key not valid/);
-    assert.match(message, /redacted-push-token/);
+    assert.match(message, /token=\[redacted\]/);
     assert.match(message, /apiKey=\[redacted\]/);
     assert.match(message, /Authorization: \[redacted\]/);
     assert.doesNotMatch(message, /private-push-token|AIzaSy|abcdefghijk|x{80}/);
@@ -116,11 +118,51 @@ test('native Firebase initialization errors show the cause without the Expo docu
   };
 
   await assert.rejects(registerPushDevice('expo-project-id', operations), (error: unknown) => {
-    const message = pushErrorMessage(error);
+    const message = pushErrorDiagnostic(error);
     assert.match(message, /PUSH:native-token:E_REGISTRATION_FAILED/);
     assert.match(message, /Native error: Default FirebaseApp is not initialized/);
     assert.doesNotMatch(message, /docs\.expo\.dev|https?:\/\//);
     return true;
+  });
+});
+
+test('FIS_AUTH_ERROR explains the installation verification failure without leaking Java traces or credentials', async () => {
+  const { operations, calls } = setup();
+  operations.getDevicePushToken = async () => { throw Object.assign(new Error(
+    'Fetching the token failed: java.io.IOException: java.util.concurrent.ExecutionException: java.io.IOException: FIS_AUTH_ERROR; apiKey=private-value',
+  ), { code: 'E_REGISTRATION_FAILED' }); };
+  await assert.rejects(registerPushDevice('expo-project-id', operations), error => {
+    assert.match(pushErrorMessage(error), /Firebase could not verify this app/);
+    assert.match(pushErrorMessage(error), /PUSH:native-token:FIS_AUTH_ERROR/);
+    assert.doesNotMatch(pushErrorMessage(error), /java\.|Exception|private-value|Native error/);
+    assert.match(pushErrorDiagnostic(error), /FIS_AUTH_ERROR/);
+    assert.doesNotMatch(pushErrorDiagnostic(error), /private-value/);
+    return true;
+  });
+  assert.equal(calls.some(call => call.startsWith('firestore:') || call === 'expo-token'), false);
+});
+
+test('a deeply nested FIS cause remains identifiable when the diagnostic excerpt is truncated', async () => {
+  const { operations } = setup();
+  operations.getDevicePushToken = async () => { throw Object.assign(new Error(
+    'java.util.concurrent.ExecutionException: '.repeat(10) + 'java.io.IOException: FIS_AUTH_ERROR',
+  ), { code: 'E_REGISTRATION_FAILED' }); };
+  await assert.rejects(registerPushDevice('expo-project-id', operations), error => {
+    assert.match(pushErrorMessage(error), /PUSH:native-token:FIS_AUTH_ERROR/);
+    assert.doesNotMatch(pushErrorMessage(error), /java\.|Exception/);
+    assert.match(pushErrorDiagnostic(error), /Reason: FIS_AUTH_ERROR/); return true;
+  });
+});
+
+test('push support diagnostics redact generic and installation authentication token fields', async () => {
+  const { operations } = setup();
+  operations.getDevicePushToken = async () => { throw Object.assign(new Error(
+    'FIS_AUTH_ERROR; token=short-private-token; authToken=short-auth-value; installationToken=installation-private',
+  ), { code: 'E_REGISTRATION_FAILED' }); };
+  await assert.rejects(registerPushDevice('expo-project-id', operations), error => {
+    const diagnostic = pushErrorDiagnostic(error);
+    assert.doesNotMatch(diagnostic, /short-private-token|short-auth-value|installation-private/);
+    assert.match(diagnostic, /FIS_AUTH_ERROR/); return true;
   });
 });
 

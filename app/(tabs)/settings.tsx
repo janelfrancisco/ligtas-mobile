@@ -11,7 +11,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useNotifications, type NotificationPreference } from '@/contexts/NotificationsContext';
 import { disablePushNotifications, getPushRegistrationState, registerForPushNotifications } from '@/services/pushNotifications';
-import { pushErrorMessage } from '@/services/pushNotificationRegistration';
+import { pushErrorDiagnostic, pushErrorMessage } from '@/services/pushNotificationRegistration';
 import { SyncStatus } from '@/components/common/SyncStatus';
 import { reportBarangayLabel } from '@/services/reportPresentation';
 import { colors, fontFamily, radius, spacing, typography } from '@/theme';
@@ -74,7 +74,10 @@ export default function SettingsScreen() {
       const result = enabled ? await registerForPushNotifications() : await disablePushNotifications();
       setPushEnabled(result.enabled);
       setPushStatus(result.enabled ? 'This device is registered for push alerts.' : 'Push notifications are off.');
-    } catch (error) { setPushStatus(pushErrorMessage(error)); }
+    } catch (error) {
+      console.warn('Push registration failed.', pushErrorDiagnostic(error));
+      setPushStatus(pushErrorMessage(error));
+    }
     finally { setPushBusy(false); }
   };
 
