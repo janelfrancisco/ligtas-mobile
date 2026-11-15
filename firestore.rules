@@ -52,7 +52,8 @@ service cloud.firestore {
     match /barangays/{id} { allow read: if true; allow write: if admin(); }
     match /alerts/{id} {
       allow read: if official() || published(resource.data);
-      allow create, update, delete: if admin();
+      // Backend Admin SDK enforces lifecycle, permissions, server time and atomic audit logs.
+      allow create, update, delete: if false;
     }
     function attendanceOccupancyChange(centerId) {
       let fields = request.resource.data.diff(resource.data).affectedKeys();

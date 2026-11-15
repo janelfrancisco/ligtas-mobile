@@ -81,11 +81,15 @@ test('published alerts update in the resident feed and open details, with scope 
   update({ ...data, coverageArea: 'municipality' });
   assert.equal(visible.length, 1);
 
-  for (const status of ['draft', 'cancelled', 'resolved']) {
+  for (const status of ['draft', 'cancelled', 'resolved', 'deactivated', 'expired']) {
     update({ ...data, status });
     assert.equal(visible.length, 0);
     assert.equal(detail, null);
   }
+
+  update({...data,validityMode:'manual',expiresAt:{toMillis:()=>now-1000}});
+  assert.equal(visible.length,1);
+  assert.equal(timers.size,0);
 
   const expiresAt = now + 1000;
   update({ ...data, expiresAt: { toMillis: () => expiresAt } });

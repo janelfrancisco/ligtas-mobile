@@ -39,7 +39,7 @@ function alertStatus(data: any): AlertStatus {
 
 export type AlertSnapshotInfo = { fromCache: boolean; stale: boolean };
 
-function watchExpiry(publish: () => number | null) {
+export function watchExpiry(publish: () => number | null) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const refresh = () => {
     clearTimeout(timer);
@@ -128,7 +128,7 @@ export function watchAlertDetails(
       return null;
     }
     onChange(alertDetailsFromDoc(id, data));
-    return alertTimestampMillis(data.expiresAt);
+    return data.validityMode==='manual'?null:alertTimestampMillis(data.expiresAt);
   });
   const stop = onSnapshot(doc(db, 'alerts', id), { includeMetadataChanges: true }, snapshot => {
     if (snapshot.metadata.fromCache && !snapshot.exists()) return;
@@ -181,7 +181,7 @@ export function watchAlerts(
       .filter(({ data }) => isPublished(data, now) && alertInArea(data, barangayId))
       .sort((a, b) => (alertTimestampMillis(b.data.publishedAt ?? b.data.createdAt) ?? 0)
         - (alertTimestampMillis(a.data.publishedAt ?? a.data.createdAt) ?? 0))
-      .map(({ id, data }) => ({ alert: alertCardFromDoc(id, data), expiresAt: alertTimestampMillis(data.expiresAt) }));
+      .map(({ id, data }) => ({ alert: alertCardFromDoc(id, data), expiresAt: data.validityMode==='manual'?null:alertTimestampMillis(data.expiresAt) }));
     expiry.refresh();
     if (!fromCache) {
       serverSnapshotDelivered = true;

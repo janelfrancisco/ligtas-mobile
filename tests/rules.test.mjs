@@ -151,7 +151,7 @@ test('only LGU publishes advisories; public queries exclude drafts', async () =>
   await assertFails(getDoc(doc(db('resident'), 'alerts/draft')));
   await assertSucceeds(getDocs(query(collection(db('resident'), 'alerts'), where('status', 'in', ['Published', 'Active', 'Monitoring']))));
   await assertFails(setDoc(doc(db('official'), 'alerts/new'), { status: 'Published' }));
-  await assertSucceeds(setDoc(doc(db('admin'), 'alerts/new'), { status: 'Published' }));
+  await assertFails(setDoc(doc(db('admin'), 'alerts/new'), { status: 'Published' }));
 });
 test('household membership is private and cannot bypass backend approval through client writes', async () => {
   const resident = db('resident'), head = db('head');
@@ -434,7 +434,7 @@ test('legacy website role names work without allowing self-promotion', async () 
   });
   await assertSucceeds(getDocs(query(collection(db('official'), 'reports'), where('barangayId', '==', 'borol_1st'))));
   await assertFails(setDoc(doc(db('resident'), 'reports/new'), report('resident')));
-  await assertSucceeds(setDoc(doc(db('admin'), 'alerts/new'), { status: 'Published' }));
+  await assertFails(setDoc(doc(db('admin'), 'alerts/new'), { status: 'Published' }));
   await assertFails(updateDoc(doc(db('resident'), 'users/resident'), { role: 'lgu_mdrrmo' }));
 });
 
@@ -566,4 +566,11 @@ test('audit logs are server-owned: clients cannot forge, change, delete or read 
   await assertFails(deleteDoc(doc(store,'auditLogs/test')));
   await assertFails(getDoc(doc(store,'auditLogs/test')));
  }
+});
+
+test('alert lifecycle cannot bypass the backend through direct Firebase writes, even for administrators',async()=>{
+ await env.withSecurityRulesDisabled(async context=>{const store=context.firestore();await setDoc(doc(store,'users/super'),profile('SUPER_ADMIN'));await setDoc(doc(store,'alerts/ended'),{status:'deactivated',title:'Ended alert',deactivatedAt:new Date()});});
+ for(const uid of ['resident','official','admin','super']){const store=db(uid);await assertFails(updateDoc(doc(store,'alerts/ended'),{status:'published'}));await assertFails(updateDoc(doc(store,'alerts/public'),{message:'Bypass audited editing'}));await assertFails(deleteDoc(doc(store,'alerts/ended')));await assertFails(setDoc(doc(store,'alerts/new'),{status:'published',validityMode:'manual'}));}
+ await assertSucceeds(getDoc(doc(db('admin'),'alerts/ended')));// Super Admin continues using the authorized backend, rather than new direct Firebase read permissions.
+ await assertFails(getDoc(doc(db('super'),'alerts/ended')));
 });

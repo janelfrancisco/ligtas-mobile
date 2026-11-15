@@ -2,8 +2,11 @@
 const { createHash } = require('node:crypto');
 const normalize = (value) => String(value ?? '').toLowerCase().replace(/^barangay[_\s-]*/, '').replace(/[_\s-]+/g, '').replace(/1st/g, 'first').replace(/2nd/g, 'second');
 function published(data, now = Date.now()) {
-  const expires = data?.expiresAt?.toMillis?.() ?? (data?.expiresAt ? new Date(data.expiresAt).getTime() : null);
+  const raw=data?.expiresAt;
+  const expires=data?.validityMode==='manual'?null:raw?.toMillis?.() ?? (raw?._seconds!==undefined?raw._seconds*1000:raw?.seconds!==undefined?raw.seconds*1000:raw?new Date(raw).getTime():null);
   return ['active', 'published', 'monitoring'].includes(String(data?.status ?? '').toLowerCase())
+    && !data.deactivatedAt && data.isActive!==false && data.active!==false
+    && (data.validityMode!=='scheduled'||expires!==null)
     && (expires === null || (Number.isFinite(expires) && expires > now));
 }
 function inArea(data, user) {
@@ -22,9 +25,10 @@ function enabled(user, kind) {
 function retryDelay(attempt) { return Math.min(3600000, 60000 * 2 ** Math.min(Math.max(attempt - 1, 0), 6)); }
 function alertRevision(id, alert) {
   // All delivery-affecting fields belong in the revision, including legacy scope fields.
+  const scope=alert.locationScope&&typeof alert.locationScope==='object'?Object.fromEntries(Object.keys(alert.locationScope).sort().map(key=>[key,alert.locationScope[key]])):null;
   const fields = [id, alert.title ?? null, alert.message ?? alert.description ?? null,
     alert.priority ?? null, alert.category ?? null, alert.alertType ?? null,
-    alert.coverageArea ?? null, alert.locationScope ?? null, alert.barangayIds ?? null,
+    alert.coverageArea ?? null, scope, alert.barangayIds ?? null,
     alert.barangayId ?? null, alert.publishedAt ?? null, alert.expiresAt ?? null];
   return createHash('sha256').update(JSON.stringify(fields)).digest('hex');
 }

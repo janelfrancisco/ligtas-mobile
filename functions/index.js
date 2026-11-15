@@ -29,7 +29,9 @@ async function queueForUser(uid, payload, revision) {
 }
 exports.queuePublishedAlerts = onDocumentWritten({ document: 'alerts/{id}', retry: true }, async (event) => {
   const alert = event.data?.after.data();
-  if (!alert || !published(alert)) return;
+  const cancelled=alert?.status==='deactivated' && Boolean(alert.deactivatedAt);
+  if (!alert || (!published(alert) && !cancelled)) return;
+  const updated=Boolean(event.data?.before.data()?.publishedAt);
   const kind = kindForAlert(alert);
   const revision = alertRevision(event.params.id, alert);
   // Read users in bounded pages; replaying an event cannot recreate accepted queue items.
@@ -40,7 +42,7 @@ exports.queuePublishedAlerts = onDocumentWritten({ document: 'alerts/{id}', retr
     const page = await query.get();
     for (const user of page.docs) if (inArea(alert, user.data())) {
       await queueForUser(user.id, { kind, targetId: event.params.id, sourcePath: event.data.after.ref.path, revision,
-        title: String(alert.title ?? 'LigTAS advisory').slice(0, 100), body: String(alert.message ?? alert.description ?? '').slice(0, 500) }, `alert:${revision}`);
+        cancelled, title: ((cancelled?'Alert cancelled: ':updated?'Alert updated: ':'')+String(alert.title ?? 'LigTAS advisory')).slice(0, 100), body: cancelled?'This alert has been deactivated by LGU/MDRRMO. '+String(alert.deactivationReason || '').slice(0,300):String(alert.message ?? alert.description ?? '').slice(0, 500) }, cancelled?`alert-cancelled:${revision}`:`alert:${revision}`);
     }
     if (page.size < 200) break;
     cursor = page.docs[page.docs.length - 1];
@@ -104,14 +106,14 @@ async function processDelivery(ref) {
     const device = deviceSnapshot.data();
     const source = sourceSnapshot.data();
     if (!user || !source || !enabled(user, job.kind) || !device?.enabled) return finish(ref, 'skipped');
-    if (['alert', 'evacuation'].includes(job.kind) && (!published(source) || !inArea(source, user))) return finish(ref, 'skipped');
+    if (['alert', 'evacuation'].includes(job.kind) && (!(job.cancelled ? source.status==='deactivated' && source.deactivatedAt : published(source)) || !inArea(source, user))) return finish(ref, 'skipped');
     if (job.revision && job.revision !== alertRevision(job.targetId, source)) return finish(ref, 'superseded');
     if (job.kind === 'report' && (source.reporterId !== job.userId || String(source.verification ?? source.status).toLowerCase() !== job.expectedStatus)) return finish(ref, 'skipped');
     if (job.kind === 'household' && (source.userId !== job.userId || source.status !== job.expectedStatus)) return finish(ref, 'skipped');
     if (!/^(ExponentPushToken|ExpoPushToken)\[[^\]]+\]$/.test(device.token)) return finish(ref, 'failed', 'Invalid device token');
     const tickets = await expoRequest('send', [{ to: device.token, sound: 'default', channelId: 'default',
       title: job.title, body: job.body, data: { userId: job.userId, kind: job.kind, targetId: job.targetId },
-      ttl: Math.min(3600, Math.max(1, Math.floor((job.expiresAt.toMillis() - Date.now()) / 1000))) }]);
+      ttl: Math.min(3600, Math.max(1, Math.floor((Math.min(job.expiresAt.toMillis(),!job.cancelled && ['alert','evacuation'].includes(job.kind) && source.validityMode!=='manual' ? source.expiresAt?.toMillis?.() ?? (source.expiresAt?new Date(source.expiresAt).getTime():Infinity) : Infinity) - Date.now()) / 1000))) }]);
     const ticket = tickets[0];
     if (ticket?.status === 'ok' && ticket.id) {
       await ref.update({ state: 'awaiting_receipt', ticketId: ticket.id, token: device.token, nextAttemptAt: later(15 * 60000), updatedAt: now() });

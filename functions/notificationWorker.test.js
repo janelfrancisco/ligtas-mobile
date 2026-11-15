@@ -98,3 +98,11 @@ test('transient send failure schedules a retry and stops after the attempt budge
   assert.equal(exhausted.job.state, 'failed');
   assert.equal(exhausted.job.nextAttemptAt, null);
 });
+
+test('cancellation pushes are delivered for deactivated alerts while stale active warnings are skipped',async()=>{
+ const source={status:'deactivated',deactivatedAt:new Date().toISOString(),coverageArea:'municipality'};
+ const cancellation=worker({job:{kind:'alert',cancelled:true},source});await cancellation.run();assert.equal(cancellation.calls.length,1);assert.equal(cancellation.job.state,'awaiting_receipt');
+ const stale=worker({job:{kind:'alert'},source});await stale.run();assert.equal(stale.calls.length,0);assert.equal(stale.job.state,'skipped');
+});
+
+test('scheduled-alert push TTL cannot outlive the alert expiration',async()=>{const w=worker({job:{kind:'alert'},source:{status:'published',validityMode:'scheduled',expiresAt:new Date(Date.now()+30000).toISOString(),coverageArea:'municipality'}});await w.run();assert.equal(w.calls.length,1);assert.ok(w.calls[0].payload[0].ttl>0 && w.calls[0].payload[0].ttl<=30);});

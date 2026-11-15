@@ -32,3 +32,5 @@ test('malformed expiry and empty barangay targeting do not become broadcast aler
   assert.equal(inArea({ coverageArea: 'barangay', locationScope: { type: 'barangay', barangayIds: [] } }, { barangayId: 'wawa' }), false);
   assert.equal(inArea({ barangayIds: [''] }, {}), false);
 });
+
+test('manual alerts survive stale timestamps and scheduled/deactivated warnings are excluded',()=>{assert.equal(published({status:'published',validityMode:'manual',expiresAt:'2020-01-01'}),true);assert.equal(published({status:'deactivated'}),false);assert.equal(published({status:'published',deactivatedAt:new Date()}),false);assert.equal(published({status:'published',validityMode:'scheduled'}),false);});

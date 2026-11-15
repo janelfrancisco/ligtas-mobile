@@ -1,7 +1,8 @@
 import { collection, onSnapshot, query, where, type Unsubscribe } from 'firebase/firestore';
 
 import { resolveBalagtasCoordinate } from '@/services/balagtasLocations';
-import { isPublished } from '@/services/validation';
+import { watchExpiry } from '@/services/alerts';
+import { alertTimestampMillis, isPublished } from '@/services/validation';
 import { db } from '@/services/firebase';
 import { timestampText } from '@/services/firestoreMappers';
 import { canNavigateEvacuationAlert } from '@/services/alertNavigation';
@@ -106,16 +107,15 @@ export function watchEmergencyAlerts(
   onError?: () => void,
 ): Unsubscribe {
   const alertsQuery = query(collection(db, 'alerts'), where('status', 'in', ['active', 'published', 'monitoring', 'Active', 'Published', 'Monitoring']));
-  return onSnapshot(
+  let records:{id:string;data:any}[]=[];
+  const expiry=watchExpiry(()=>{const active=records.filter(item=>isEmergencyAlert(item.data));onChange(active.map(item=>emergencyAlertFromDoc(item.id,item.data)));const times=active.filter(item=>item.data.validityMode!=='manual').map(item=>alertTimestampMillis(item.data.expiresAt)).filter((time):time is number=>time!==null&&time>Date.now());return times.length?Math.min(...times):null;});
+  const stop=onSnapshot(
     alertsQuery,
-    (snapshot) => onChange(
-      snapshot.docs
-        .filter((item) => isEmergencyAlert(item.data()))
-        .map((item) => emergencyAlertFromDoc(item.id, item.data())),
-    ),
+    snapshot=>{records=snapshot.docs.map(item=>({id:item.id,data:item.data()}));expiry.refresh();},
     (error) => {
       console.error('Emergency alerts sync failed:', error);
       onError?.();
     },
   );
+  return ()=>{expiry.stop();stop();};
 }

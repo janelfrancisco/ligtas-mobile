@@ -66,13 +66,16 @@ export function parseHouseholdQr(value: string) {
 
 export function alertTimestampMillis(value: any): number | null {
   const millis = value?.toMillis?.() ?? value?.toDate?.()?.getTime()
-    ?? (value == null ? null : new Date(value).getTime());
+    ?? (value == null ? null : value._seconds!==undefined?value._seconds*1000:value.seconds!==undefined?value.seconds*1000:new Date(value).getTime());
   return typeof millis === 'number' && Number.isFinite(millis) ? millis : null;
 }
 
 export function isPublished(data: Record<string, any>, now = Date.now()) {
-  const expiry = alertTimestampMillis(data.expiresAt);
+  const expiry = data.validityMode==='manual'?null:alertTimestampMillis(data.expiresAt);
   return ['active', 'published', 'monitoring'].includes(String(data.status ?? '').toLowerCase())
+    && !data.deactivatedAt && data.isActive!==false && data.active!==false
+    && (data.validityMode!=='scheduled' || expiry!==null)
+    && (data.validityMode==='manual' || data.expiresAt==null || expiry!==null)
     && (expiry === null || expiry > now);
 }
 
