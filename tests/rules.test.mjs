@@ -251,6 +251,11 @@ test('device tokens belong only to their signed-in owner and use the registratio
     token: 'ExponentPushToken[test]', enabled: true, platform: 'android', updatedAt: serverTimestamp(),
   };
   await assertSucceeds(setDoc(doc(resident, 'users/resident/devices/phone'), registration));
+  await assertSucceeds(updateDoc(doc(resident, 'users/resident/devices/phone'), {notificationChannelVersion:1}));
+  await assertFails(updateDoc(doc(db('other'), 'users/resident/devices/phone'), {notificationChannelVersion:1}));
+  await assertFails(updateDoc(doc(resident, 'users/resident/devices/phone'), {notificationChannelVersion:2}));
+  await assertFails(updateDoc(doc(resident, 'users/resident/devices/phone'), {notificationChannelVersion:'1'}));
+  await assertSucceeds(setDoc(doc(db('official'), 'users/official/devices/phone'), {...registration,notificationChannelVersion:1}));
   await assertFails(getDoc(doc(db('other'), 'users/resident/devices/phone')));
   await assertFails(setDoc(doc(db('other'), 'users/resident/devices/phone'), registration));
   await assertFails(setDoc(doc(resident, 'users/resident/devices/extra-field'), {
@@ -429,6 +434,22 @@ test('duplicate, cross-area, over-capacity, and closed-center attendance is deni
   await assertSucceeds(entry('valid', ['head'], 1));
   await assertFails(entry('duplicate', ['head'], 2));
   assert.equal((await getDoc(doc(store, 'evacuationCenters/center'))).data().occupied, 1);
+});
+
+test('BO can check their household into another barangay center and check out with synchronized occupancy',async()=>{
+ await env.withSecurityRulesDisabled(async context=>setDoc(doc(context.firestore(),'evacuationCenters/outside-center'),{name:'Wawa Center',barangayId:'wawa',status:'OPEN',occupied:0,currentOccupancy:0,occupancyCount:0,capacity:10}));
+ const store=db('official'),batch=writeBatch(store);
+ batch.set(doc(store,'evacuationRecords/outside-checkin'),{householdId:'H-12345',evacuationCenterId:'outside-center',barangayId:'borol_1st',recordedBy:'official',status:'checked_in',peopleCount:1,memberIds:['head']});
+ batch.set(doc(store,'activeEvacuations/H-12345'),{householdId:'H-12345',evacuationCenterId:'outside-center',barangayId:'borol_1st',memberIds:['head'],lastAttendanceId:'outside-checkin'});
+ batch.update(doc(store,'evacuationCenters/outside-center'),{occupied:1,currentOccupancy:1,occupancyCount:1,lastAttendanceId:'outside-checkin'});
+ await assertSucceeds(batch.commit());
+ assert.equal((await getDoc(doc(store,'evacuationCenters/outside-center'))).data().occupied,1);
+ const checkout=writeBatch(store);
+ checkout.update(doc(store,'evacuationRecords/outside-checkin'),{status:'checked_out',checkedOutBy:'official'});
+ checkout.update(doc(store,'activeEvacuations/H-12345'),{memberIds:[],lastAttendanceId:'outside-checkin'});
+ checkout.update(doc(store,'evacuationCenters/outside-center'),{occupied:0,currentOccupancy:0,occupancyCount:0,lastAttendanceId:'outside-checkin'});
+ await assertSucceeds(checkout.commit());
+ assert.equal((await getDoc(doc(store,'evacuationCenters/outside-center'))).data().occupied,0);
 });
 test('legacy website role names work without allowing self-promotion', async () => {
   await env.withSecurityRulesDisabled(async (context) => {

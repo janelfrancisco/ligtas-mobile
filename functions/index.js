@@ -5,7 +5,7 @@ const { getFirestore, Timestamp, FieldValue } = require('firebase-admin/firestor
 const { onDocumentWritten, onDocumentCreated } = require('firebase-functions/v2/firestore');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { setGlobalOptions } = require('firebase-functions/v2');
-const { published, inArea, kindForAlert, enabled, retryDelay, alertRevision } = require('./notificationPolicy');
+const { published, inArea, kindForAlert, enabled, retryDelay, alertRevision, pushPresentation } = require('./notificationPolicy');
 
 initializeApp();
 setGlobalOptions({ region: 'asia-east1', maxInstances: 1 });
@@ -111,8 +111,8 @@ async function processDelivery(ref) {
     if (job.kind === 'report' && (source.reporterId !== job.userId || String(source.verification ?? source.status).toLowerCase() !== job.expectedStatus)) return finish(ref, 'skipped');
     if (job.kind === 'household' && (source.userId !== job.userId || source.status !== job.expectedStatus)) return finish(ref, 'skipped');
     if (!/^(ExponentPushToken|ExpoPushToken)\[[^\]]+\]$/.test(device.token)) return finish(ref, 'failed', 'Invalid device token');
-    const tickets = await expoRequest('send', [{ to: device.token, sound: 'default', channelId: 'default',
-      title: job.title, body: job.body, data: { userId: job.userId, kind: job.kind, targetId: job.targetId },
+    const tickets = await expoRequest('send', [{ to: device.token, ...pushPresentation(job, source, device, ref.id),
+      title: job.title, body: job.body,
       ttl: Math.min(3600, Math.max(1, Math.floor((Math.min(job.expiresAt.toMillis(),!job.cancelled && ['alert','evacuation'].includes(job.kind) && source.validityMode!=='manual' ? source.expiresAt?.toMillis?.() ?? (source.expiresAt?new Date(source.expiresAt).getTime():Infinity) : Infinity) - Date.now()) / 1000))) }]);
     const ticket = tickets[0];
     if (ticket?.status === 'ok' && ticket.id) {

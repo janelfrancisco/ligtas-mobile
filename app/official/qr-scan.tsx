@@ -1,6 +1,10 @@
+import { checkinCenterDirectory } from '@/services/checkinCenterDirectory';
+import { useDeviceLocation } from '@/hooks/useDeviceLocation';
+import { useAuth } from '@/contexts/AuthContext';
+import { SearchBar } from '@/components/search/SearchBar';
 import { centerStatusLabel } from '@/services/evacuationCenterMetrics';
 import { Ionicons } from "@expo/vector-icons";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Pressable, StyleSheet, View } from "react-native";
 
 import { ButtonBase } from "@/components/buttons/ButtonBase";
@@ -27,6 +31,7 @@ type Stage = "manual" | "center" | "lookup" | "household" | "success";
 
 export default function OfficialQrScan() {
   const { recordCheckin } = useEvacuationCheckins();
+  const { user } = useAuth();
   const { t } = useLanguage();
   const [permission, requestPermission] = useCameraPermissions();
   const [focused, setFocused] = useState(false);
@@ -42,6 +47,10 @@ export default function OfficialQrScan() {
   const [manualMembers, setManualMembers] = useState("");
   const [centers, setCenters] = useState<EvacuationCenter[]>([]);
   const [stage, setStage] = useState<Stage>("center");
+  const [centerSearch, setCenterSearch] = useState('');
+  const { location, status: locationStatus } = useDeviceLocation(stage === 'center');
+  const gpsLocation = locationStatus === 'ready' || locationStatus === 'approximate' ? location : null;
+  const orderedCenters = useMemo(() => checkinCenterDirectory(centers, user?.barangayId, gpsLocation, centerSearch), [centers, user?.barangayId, gpsLocation, centerSearch]);
   const [center, setCenter] = useState<EvacuationCenter | null>(null);
   const [householdId, setHouseholdId] = useState("");
   const [household, setHousehold] = useState<HouseholdRecord | null>(null);
@@ -189,40 +198,29 @@ export default function OfficialQrScan() {
         {stage === "center" ? (
           <>
             <Text style={styles.title}>Evacuation Check-in</Text>
+            <SearchBar accessibilityLabel="Search evacuation centers" placeholder="Search center or barangay" value={centerSearch} onChangeText={setCenterSearch} />
+            <Text style={styles.centerSortNote}>{gpsLocation ? (locationStatus === 'approximate' ? 'Your barangay first. Approximate straight-line distances.' : 'Your barangay first. Distances are straight-line estimates.') : locationStatus === 'checking' ? 'Your barangay first. Checking nearby centers...' : 'Location unavailable. Your barangay is shown first.'}</Text>
+            {error ? <Notice text={error} /> : null}
             <View style={styles.list}>
-              {centers.map((item) => (
-                <Pressable
-                  key={item.id}
-                  disabled={!['OPEN', 'NEARLY FULL'].includes(item.status)}
-                  accessibilityState={{disabled: !['OPEN', 'NEARLY FULL'].includes(item.status)}}
-                  accessibilityRole="button"
-                  style={({ pressed }) => [
-                    styles.centerCard,
-                    pressed && styles.pressed,
-                  ]}
-                  onPress={() => selectCenter(item)}
-                >
-                  <View style={styles.centerIcon}>
-                    <Ionicons name="home" size={21} color={colors.primary} />
-                  </View>
-                  <View style={styles.centerCopy}>
-                    <Text style={styles.centerName}>{item.name}</Text>
-                    <Text style={styles.centerAddress}>{item.address}</Text>
-                    <Text style={styles.centerAddress}>{centerStatusLabel(item.status)}</Text>
-                    <Text style={styles.capacity}>
-                      {item.occupancy} capacity
-                    </Text>
-                  </View>
-                  <Ionicons
-                    name="chevron-forward"
-                    size={19}
-                    color={colors.text.secondary}
-                  />
-                </Pressable>
-              ))}
-              {!centers.length ? (
-                <Notice text="No evacuation centers found yet." />
-              ) : null}
+              {orderedCenters.map(({center: item, distanceKm, group}, index) => {
+                const available = ['OPEN', 'NEARLY FULL'].includes(item.status);
+                const label = item.status === 'OPEN' ? 'Available' : item.status === 'NEARLY FULL' ? 'Nearly full' : centerStatusLabel(item.status);
+                const tone = item.status === 'OPEN' ? styles.centerAvailable : item.status === 'NEARLY FULL' ? styles.centerNearlyFull : item.status === 'FULL' ? styles.centerFull : styles.centerUnavailable;
+                return <View key={item.id}>
+                  {(index === 0 || orderedCenters[index-1].group !== group) && <Text style={styles.centerGroupTitle}>{group === 0 ? 'Your barangay' : group === 1 ? 'Nearby centers' : 'Other centers'}</Text>}
+                  <Pressable disabled={!available} accessibilityState={{disabled: !available}} accessibilityRole="button" accessibilityLabel={item.name + ', ' + (item.barangay || 'Barangay not recorded') + ', ' + label} style={({pressed})=>[styles.centerCard,pressed&&styles.pressed]} onPress={()=>selectCenter(item)}>
+                    <View style={styles.centerIcon}><Ionicons name="home-outline" size={21} color={available ? colors.primary : colors.text.disabled}/></View>
+                    <View style={styles.centerCopy}>
+                      <Text style={styles.centerName}>{item.name}</Text>
+                      <Text style={styles.centerAddress}>{item.barangay ? 'Barangay ' + item.barangay.replace(/^barangay[ _-]*/i,'') : 'Barangay not recorded'}</Text>
+                      <View style={styles.centerMetadata}><Text style={styles.centerOccupancy}>Occupancy: {item.occupancy}</Text><View style={[styles.centerStatus,tone]}><Text style={[styles.centerStatusText, item.status === 'OPEN' ? styles.availableText : item.status === 'NEARLY FULL' ? styles.nearlyFullText : item.status === 'FULL' ? styles.fullText : styles.unavailableText]}>{label}</Text></View></View>
+                      {distanceKm !== null && <Text style={styles.centerDistance}>{distanceKm < 1 ? Math.round(distanceKm*1000)+' m' : distanceKm.toFixed(1)+' km'} away</Text>}
+                    </View>
+                    <Ionicons name={available ? 'chevron-forward' : 'lock-closed-outline'} size={17} color={colors.text.disabled}/>
+                  </Pressable>
+                </View>;
+              })}
+              {!orderedCenters.length ? <Notice text={centers.length ? 'No centers match your search.' : 'No evacuation centers found yet.'} /> : null}
             </View>
           </>
         ) : null}
@@ -564,6 +562,21 @@ const styles = StyleSheet.create({
     marginTop: 5,
     marginBottom: 19,
   },
+  centerSortNote: { ...typography.styles.caption, color: colors.text.secondary, marginTop: 9, marginBottom: 4 },
+  centerGroupTitle: { ...typography.styles.caption, fontFamily: fontFamily.semibold, color: colors.text.secondary, marginTop: 12, marginBottom: 8 },
+  centerMetadata: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 6 },
+  centerOccupancy: { ...typography.styles.caption, fontSize: 12, color: colors.text.secondary },
+  centerStatus: { borderRadius: 5, paddingHorizontal: 6, paddingVertical: 2 },
+  centerStatusText: { ...typography.styles.caption, fontFamily: fontFamily.medium, fontSize: 10, lineHeight: 14 },
+  centerAvailable: { backgroundColor: '#EAF9EF' },
+  centerNearlyFull: { backgroundColor: '#FFF4E5' },
+  centerFull: { backgroundColor: '#FDEEEE' },
+  centerUnavailable: { backgroundColor: '#F3F4F6' },
+  availableText: { color: colors.success },
+  nearlyFullText: { color: '#B45309' },
+  fullText: { color: colors.danger },
+  unavailableText: { color: colors.text.secondary },
+  centerDistance: { ...typography.styles.caption, fontSize: 11, color: colors.text.disabled, marginTop: 5 },
   list: { gap: 11 },
   centerCard: {
     flexDirection: "row",

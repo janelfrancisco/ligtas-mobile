@@ -17,7 +17,7 @@ function worker(overrides = {}) {
   };
   const updates = [];
   const calls = [];
-  const ref = { update: async (data) => { updates.push(data); Object.assign(job, data); } };
+  const ref = { id: 'delivery-1', update: async (data) => { updates.push(data); Object.assign(job, data); } };
   const profile = { notificationPreferences: {}, ...overrides.profile };
   const device = { enabled: true, token: 'ExpoPushToken[test]', ...overrides.device };
   const source = { reporterId: 'resident', verification: 'Verified', ...overrides.source };
@@ -65,6 +65,17 @@ test('new queue documents dispatch without waiting for the scheduled sweep', asy
   assert.equal(w.job.ticketId, 'ticket-1');
   await w.run();
   assert.equal(w.calls.length, 1, 'the lease prevents a duplicate invocation from sending again');
+});
+
+test('both mobile roles receive severity-specific remote notification payloads, including a stable Android deduplication tag',async()=>{
+ for(const role of ['RESIDENT','BARANGAY_OFFICIAL'])for(const priority of ['Low','Moderate','High','Critical']){
+  const w=worker({job:{kind:'alert',userId:role,targetId:'alert-1'},profile:{role,barangayId:'barangay_santol'},source:{status:'published',priority,coverageArea:'barangay',barangayId:'barangay_santol'},device:{platform:'android',notificationChannelVersion:1}});
+  await w.run();assert.equal(w.calls.length,1);
+  const payload=w.calls[0].payload[0],urgent=['High','Critical'].includes(priority);
+  assert.equal(payload.channelId,urgent?'ligtas-alerts-urgent-v1':'ligtas-alerts-standard-v1');assert.equal(payload.priority,urgent?'high':'normal');assert.equal(payload.sound,'default');
+  assert.equal(payload.data.targetId,'alert-1');assert.equal(payload.data.notificationId,'delivery-1');assert.equal(payload.tag,'ligtas:delivery-1');
+  await w.run();assert.equal(w.calls.length,1);
+ }
 });
 
 test('disabled preferences and outdated report decisions are skipped before sending', async () => {

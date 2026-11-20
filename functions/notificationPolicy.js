@@ -33,3 +33,20 @@ function alertRevision(id, alert) {
   return createHash('sha256').update(JSON.stringify(fields)).digest('hex');
 }
 module.exports = { published, inArea, kindForAlert, enabled, retryDelay, alertRevision };
+
+function pushPresentation(job, source, device, deliveryId) {
+  const alert = ['alert', 'evacuation'].includes(job.kind);
+  const alertPriority = String(source.priority ?? source.severityLevel ?? source.severity ?? '').trim().toLowerCase();
+  const urgent = alert && ['high', 'critical'].includes(alertPriority);
+  const currentChannels = device.platform === 'android' && device.notificationChannelVersion === 1;
+  return {
+    channelId: alert && currentChannels ? urgent ? 'ligtas-alerts-urgent-v1' : 'ligtas-alerts-standard-v1' : 'default',
+    priority: alert ? urgent ? 'high' : 'normal' : 'default',
+    sound: 'default',
+    // Identical delivery retries replace the same Android tray entry.
+    tag: `ligtas:${deliveryId}`,
+    data: { userId: job.userId, kind: job.kind, targetId: job.targetId, notificationId: deliveryId, ...(alert ? {alertPriority} : {}) },
+  };
+}
+
+module.exports.pushPresentation = pushPresentation;

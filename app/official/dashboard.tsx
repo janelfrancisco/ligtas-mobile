@@ -1,3 +1,4 @@
+import { reportLocationLabel } from '@/services/reportPresentation';
 import { CompactAlertCard } from '@/components/alerts/CompactAlertCard';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -61,7 +62,25 @@ export default function OfficialDashboard() {
 
         <SectionTitle title="Recent Activity" />
         <BaseCard style={styles.activityCard}>
-          {recentActivity.length ? recentActivity.map((item, index) => <Pressable key={item.id} accessibilityRole="button" style={({ pressed }) => [styles.activityRow, index > 0 && styles.rowDivider, pressed && styles.pressed]} onPress={() => goTo('/official/reports')}><View style={[styles.activityIcon, item.status === 'Rejected' && { backgroundColor: '#FEE2E2' }]}><Ionicons name={item.status === 'Rejected' ? 'close-circle-outline' : 'checkmark-circle-outline'} size={19} color={item.status === 'Rejected' ? colors.danger : '#15803D'} /></View><View style={styles.activityCopy}><Text style={[styles.activityType, item.status === 'Rejected' && { color: colors.danger }]}>REPORT {item.status.toUpperCase()}</Text><Text style={styles.activityLocation}>{item.location}</Text><Text style={styles.activityTime}>{item.verifiedAt ?? item.submittedAt}</Text></View><Ionicons name="chevron-forward" size={17} color={colors.text.secondary} /></Pressable>) : <View style={styles.emptyActivity}><Text style={styles.emptyActivityText}>No reviewed reports yet.</Text></View>}
+          {recentActivity.length ? recentActivity.map((item, index) => {
+            const rejected = item.status === 'Rejected';
+            const resolved = item.status === 'Resolved';
+            const tone = rejected ? colors.danger : colors.success;
+            return <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={item.type + ' report, ' + item.status + ', ' + reportLocationLabel(item.location)} style={({ pressed }) => [styles.activityRow, index > 0 && styles.rowDivider, pressed && styles.pressed]} onPress={() => goTo('/official/reports')}>
+              <View style={[styles.activityIcon, rejected && styles.activityIconRejected]}>
+                <Ionicons name={rejected ? 'close-circle-outline' : resolved ? 'checkmark-done-outline' : 'shield-checkmark-outline'} size={19} color={rejected ? colors.danger : colors.primary} />
+              </View>
+              <View style={styles.activityCopy}>
+                <View style={styles.activityHeading}>
+                  <Text style={styles.activityType}>{item.type === 'Flooding' ? 'Flood report' : 'Road report'}</Text>
+                  <View style={[styles.activityBadge, rejected && styles.activityBadgeRejected]}><Text style={[styles.activityStatus, { color: tone }]}>{item.status}</Text></View>
+                </View>
+                <Text style={styles.activityLocation} numberOfLines={2}>{reportLocationLabel(item.location)}</Text>
+                <View style={styles.activityMetadata}><Ionicons name="time-outline" size={12} color={colors.text.disabled} /><Text style={styles.activityTime}>{item.verifiedAt ?? item.submittedAt}</Text></View>
+              </View>
+              <Ionicons name="chevron-forward" size={15} color={colors.text.disabled} />
+            </Pressable>;
+          }) : <View style={styles.emptyActivity}><Ionicons name="document-text-outline" size={22} color={colors.text.disabled} /><Text style={styles.emptyActivityText}>No reviewed reports yet.</Text></View>}
         </BaseCard>
       </View>
     </ScreenContainer>
@@ -100,15 +119,21 @@ const styles = StyleSheet.create({
   quickAction: { flex: 1, minWidth: 0, minHeight: 103, borderRadius: radius.lg, borderWidth: 1, borderColor: '#BFDBFE', backgroundColor: '#F8FBFF', alignItems: 'center', justifyContent: 'center', padding: spacing.sm },
   quickActionIcon: { width: 48, height: 48, borderRadius: radius.md, backgroundColor: '#DBEAFE', alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
   quickActionText: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 12, lineHeight: 17, color: colors.primary, textAlign: 'center' },
-  activityCard: { paddingVertical: 2 },
-  activityRow: { minHeight: 74, flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.md, paddingVertical: 10 },
-  activityIcon: { width: 36, height: 36, borderRadius: radius.full, backgroundColor: '#DCFCE7', alignItems: 'center', justifyContent: 'center', marginRight: 10 },
-  activityCopy: { flex: 1, paddingRight: 6 },
-  activityType: { ...typography.styles.caption, fontFamily: fontFamily.bold, fontSize: 10, lineHeight: 14, letterSpacing: 0.4, color: '#15803D' },
-  activityLocation: { ...typography.styles.body, fontFamily: fontFamily.medium, fontSize: 13, lineHeight: 18, color: colors.text.primary, marginTop: 1 },
-  activityTime: { ...typography.styles.caption, fontSize: 12, lineHeight: 16, color: colors.text.secondary, marginTop: 2 },
-  emptyActivity: { minHeight: 72, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.md },
-  emptyActivityText: { ...typography.styles.body, fontSize: 14, lineHeight: 20, color: colors.text.secondary, textAlign: 'center' },
+  activityCard: { padding: 0, borderWidth: 1, borderColor: colors.border.default, overflow: 'hidden' },
+  activityRow: { minHeight: 84, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 14 },
+  activityIcon: { width: 34, height: 34, flexShrink: 0, borderRadius: radius.md, backgroundColor: '#EAF3FF', alignItems: 'center', justifyContent: 'center' },
+  activityIconRejected: { backgroundColor: '#FEF2F2' },
+  activityCopy: { flex: 1, minWidth: 0 },
+  activityHeading: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 4 },
+  activityType: { ...typography.styles.body, fontFamily: fontFamily.medium, fontSize: 13, lineHeight: 18, color: colors.text.primary, flexShrink: 1 },
+  activityBadge: { borderRadius: 5, paddingHorizontal: 6, paddingVertical: 2, backgroundColor: '#EAF9EF' },
+  activityBadgeRejected: { backgroundColor: '#FEF2F2' },
+  activityStatus: { ...typography.styles.caption, fontFamily: fontFamily.medium, fontSize: 10, lineHeight: 14 },
+  activityLocation: { ...typography.styles.body, fontSize: 12, lineHeight: 18, color: colors.text.secondary },
+  activityMetadata: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 5 },
+  activityTime: { ...typography.styles.caption, fontSize: 11, lineHeight: 16, color: colors.text.disabled, flexShrink: 1 },
+  emptyActivity: { minHeight: 90, gap: 8, alignItems: 'center', justifyContent: 'center', padding: spacing.md },
+  emptyActivityText: { ...typography.styles.body, fontSize: 13, lineHeight: 18, color: colors.text.secondary, textAlign: 'center' },
   rowDivider: { borderTopWidth: 1, borderTopColor: colors.border.default },
   qrFab: { flexDirection: 'row', alignItems: 'center', gap: 7, marginRight: 18, marginBottom: 16, paddingHorizontal: 17, height: 52, borderRadius: radius.full, backgroundColor: colors.primary, shadowColor: '#0F172A', shadowOpacity: 0.2, shadowOffset: { width: 0, height: 5 }, shadowRadius: 8, elevation: 6 },
   qrFabText: { ...typography.styles.button, fontSize: 14, lineHeight: 20, color: colors.text.inverse },

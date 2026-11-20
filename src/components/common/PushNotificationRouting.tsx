@@ -2,7 +2,8 @@ import { useEffect } from 'react';
 import { router, useRootNavigationState } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
 import { useEmergencyMode } from '@/contexts/EmergencyModeContext';
-import { notificationModule, refreshRegisteredPushToken } from '@/services/pushNotifications';
+import { notificationModule, refreshRegisteredPushToken, syncRegisteredNotificationChannels } from '@/services/pushNotifications';
+import { notificationIdentity, notificationDestination } from '@/services/notificationPresentation';
 import { pushErrorDiagnostic } from '@/services/pushNotificationRegistration';
 
 const handled = new Set<string>();
@@ -22,15 +23,13 @@ export function PushNotificationRouting() {
         if (!active || !response) return;
         const request = response.notification.request;
         const data = request.content.data;
-        if (!data || data.userId !== uid || handled.has(request.identifier)) return;
-        const id = typeof data.targetId === 'string' ? data.targetId : '';
-        if (!id || id.includes('/')) return;
-        handled.add(request.identifier);
-        if (data.kind === 'emergency') {
-          if (user?.role === 'RESIDENT' && officialEmergencyActive === true) router.replace('/emergency/evacuation');
-        } else if (data.kind === 'report') router.push({ pathname: '/report-details', params: { reportId: id } });
-        else if (data.kind === 'household') router.push('/household');
-        else if (data.kind === 'alert' || data.kind === 'evacuation') router.push({ pathname: '/alert-details', params: { alertId: id } });
+        if (!data || data.userId !== uid || handled.has(notificationIdentity(data, request.identifier))) return;
+        const destination = notificationDestination(data, uid, user?.role, officialEmergencyActive === true);
+        if (!destination) return;
+        handled.add(notificationIdentity(data, request.identifier));
+        if (handled.size > 500) handled.delete(handled.values().next().value!);
+        if (data.kind === 'emergency') router.replace(destination);
+        else router.push(destination);
         void notifications.clearLastNotificationResponseAsync().catch(() => undefined);
       };
       responseSubscription = notifications.addNotificationResponseReceivedListener(open);
@@ -40,6 +39,7 @@ export function PushNotificationRouting() {
         });
       });
       open(await notifications.getLastNotificationResponseAsync());
+      await syncRegisteredNotificationChannels();
     }).catch(() => console.warn('Unable to open notification. You can still use the notification inbox.'));
     return () => { active = false; responseSubscription?.remove(); tokenSubscription?.remove(); };
   }, [uid, initializing, hasSessionLogin, navigation?.key, modeLoading, officialEmergencyActive, user?.role]);

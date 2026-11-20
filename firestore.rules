@@ -43,10 +43,15 @@ service cloud.firestore {
       allow update: if admin() || (owner(id) && ownProfileChange());
       allow delete: if admin();
       match /devices/{deviceId} {
+        // Optional channel capability; legacy registrations remain valid.
+        function validDeviceRegistration() {
+          return request.resource.data.keys().hasOnly(['token', 'enabled', 'platform', 'updatedAt', 'notificationChannelVersion'])
+            && request.resource.data.enabled is bool && request.resource.data.token is string
+            && request.resource.data.get('notificationChannelVersion', 0) is int
+            && request.resource.data.get('notificationChannelVersion', 0) in [0, 1];
+        }
         allow read, delete: if owner(id);
-        allow create, update: if owner(id)
-          && request.resource.data.keys().hasOnly(['token', 'enabled', 'platform', 'updatedAt'])
-          && request.resource.data.enabled is bool && request.resource.data.token is string;
+        allow create, update: if owner(id) && validDeviceRegistration();
       }
     }
     match /barangays/{id} { allow read: if true; allow write: if admin(); }

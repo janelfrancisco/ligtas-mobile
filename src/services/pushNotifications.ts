@@ -5,6 +5,7 @@ import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import { doc, getDoc, serverTimestamp, setDoc, deleteDoc } from 'firebase/firestore';
 import { auth, db } from '@/services/firebase';
+import { createForegroundPresentation, isUrgentAlert, prepareAndroidNotificationChannels, NOTIFICATION_CHANNEL_VERSION } from './notificationPresentation';
 import {
   atPushStage,
   pushError,
@@ -17,15 +18,18 @@ type NotificationsModule = typeof import('expo-notifications');
 type DevicePushToken = NonNullable<Parameters<NotificationsModule['getExpoPushTokenAsync']>[0]>['devicePushToken'];
 
 const ownerKey = 'ligtas:push-owner';
+const foregroundPresentation = createForegroundPresentation(() => auth.currentUser?.uid, Platform.OS === 'android');
 
 export async function notificationModule(): Promise<NotificationsModule | null> {
   if (Platform.OS === 'web' || (Platform.OS === 'android' && Constants.executionEnvironment === 'storeClient')) return null;
   const notifications = await import('expo-notifications');
   notifications.setNotificationHandler({
-    handleNotification: async () => ({
-      shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: true,
+    handleNotification: async notification => ({
+      ...foregroundPresentation(notification.request.content.data ?? {}, notification.request.identifier),
+      priority: isUrgentAlert(notification.request.content.data ?? {}) ? notifications.AndroidNotificationPriority.HIGH : notifications.AndroidNotificationPriority.DEFAULT,
     }),
   });
+  if (Platform.OS === 'android') await prepareAndroidNotificationChannels(notifications);
   return notifications;
 }
 
@@ -73,15 +77,12 @@ export async function registerForPushNotifications(): Promise<PushRegistrationSt
     getPreviousOwner: () => AsyncStorage.getItem(ownerKey),
     prepareChannel: async () => {
       if (Platform.OS === 'android') {
-        await notifications.setNotificationChannelAsync('default', {
-          name: 'LigTAS Alerts', importance: notifications.AndroidImportance.MAX,
-          vibrationPattern: [0, 250, 250, 250], lightColor: '#2563EB',
-        });
+        await prepareAndroidNotificationChannels(notifications);
       }
     },
     requestPermission: async () => {
       let permission = await notifications.getPermissionsAsync();
-      if (permission.status !== 'granted') permission = await notifications.requestPermissionsAsync();
+      if (permission.status !== 'granted' && permission.canAskAgain !== false) permission = await notifications.requestPermissionsAsync();
       return permission.status === 'granted';
     },
     getDevicePushToken: () => notifications.getDevicePushTokenAsync(),
@@ -89,13 +90,25 @@ export async function registerForPushNotifications(): Promise<PushRegistrationSt
       (await notifications.getExpoPushTokenAsync({ projectId: id, devicePushToken })).data,
     writeDeviceRegistration: async (uid, token) => {
       const ref = await deviceRef(uid);
-      await setDoc(ref, { token, enabled: true, platform: Platform.OS, updatedAt: serverTimestamp() });
+      await setDoc(ref, { token, enabled: true, platform: Platform.OS, ...(Platform.OS === 'android' ? {notificationChannelVersion: NOTIFICATION_CHANNEL_VERSION} : {}), updatedAt: serverTimestamp() });
     },
     saveOwner: (uid) => AsyncStorage.setItem(ownerKey, uid),
   };
 
   await registerPushDevice(projectId, operations);
   return { enabled: true };
+}
+
+/** Upgrade channels for an existing opt-in without prompting or registering a new device. */
+export async function syncRegisteredNotificationChannels(): Promise<void> {
+  const uid = auth.currentUser?.uid;
+  if (!uid || Platform.OS !== 'android') return;
+  const owner = await AsyncStorage.getItem(ownerKey);
+  if (owner && owner !== uid) return;
+  const ref = await deviceRef(uid);
+  const snapshot = await getDoc(ref);
+  if (auth.currentUser?.uid !== uid || snapshot.data()?.enabled !== true || snapshot.data()?.notificationChannelVersion === NOTIFICATION_CHANNEL_VERSION) return;
+  await setDoc(ref, {notificationChannelVersion: NOTIFICATION_CHANNEL_VERSION, updatedAt: serverTimestamp()}, {merge: true});
 }
 
 /** Keep an opted-in installation's Expo token current when its native token rotates. */

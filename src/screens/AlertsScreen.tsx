@@ -45,7 +45,10 @@ export function AlertsScreen() {
       contentContainerStyle={styles.content}
       backgroundColor={colors.background.default}
     >
-      <Text style={styles.title}>Alerts & Warnings</Text>
+      <View style={styles.headingRow}>
+        <Text style={styles.title}>Alerts & Warnings</Text>
+        <AlertDateFilter compact onChange={setDateRange} />
+      </View>
 
       <View style={styles.searchContainer}>
         <SearchBar value={searchQuery} onChangeText={setSearchQuery} />
@@ -67,7 +70,6 @@ export function AlertsScreen() {
         ))}
       </ScrollView>
 
-      <View style={styles.searchContainer}><AlertDateFilter onChange={setDateRange} /></View>
       <View style={styles.alertList}>
         {isLoading ? (
           <EmptyState title="Loading alerts" description="Checking the latest LGU advisories." style={styles.emptyState} />
@@ -93,11 +95,19 @@ const styles = StyleSheet.create({
     paddingTop: spacing.md,
     paddingBottom: spacing.xl,
   },
+  headingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    marginHorizontal: 18,
+    marginBottom: spacing.md,
+  },
   title: {
     ...typography.styles.screenTitle,
     color: colors.text.primary,
-    marginHorizontal: 18,
-    marginBottom: spacing.md,
+    flex: 1,
+    minWidth: 0,
   },
   searchContainer: {
     marginHorizontal: 18,
