@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { availableCenterSpace, centerOccupancyPercentage, evacuationCenterStatus } from '../src/services/evacuationCenterMetrics';
+import { availableCenterSpace, centerOccupancyPercentage, evacuationCenterStatus, centerAvailabilityRank, centerStatusLabel } from '../src/services/evacuationCenterMetrics';
 
 test('configured capacity remains fixed while available space follows occupancy', () => {
   const center = { capacity: 20000, occupied: 0, status: 'OPEN' };
@@ -17,7 +17,7 @@ test('operational closure stays separate from capacity-derived nearly full and f
   assert.equal(evacuationCenterStatus({ status: 'OPEN', capacity: 100, occupied: 80 }), 'NEARLY FULL');
   assert.equal(evacuationCenterStatus({ status: 'FULL', capacity: 100, occupied: 10 }), 'OPEN');
   assert.equal(evacuationCenterStatus({ status: 'OPEN', capacity: 100, occupied: 100 }), 'FULL');
-  assert.equal(evacuationCenterStatus({ status: 'CLOSED', capacity: 100, occupied: 0 }), 'CLOSED');
+  assert.equal(evacuationCenterStatus({ status: 'CLOSED', capacity: 100, occupied: 0 }), 'UNAVAILABLE');
   assert.equal(availableCenterSpace(100, 0, true), 0);
 });
 
@@ -28,4 +28,12 @@ test('invalid and over-capacity readings do not produce negative availability or
   assert.equal(evacuationCenterStatus({ capacity: 100, occupied: -1, status: 'OPEN' }), 'UNAVAILABLE');
   assert.equal(evacuationCenterStatus({ capacity: 100, occupied: 20, status: 'MAINTENANCE' }), 'UNAVAILABLE');
   assert.equal(availableCenterSpace(100, 20, true), 0);
+});
+
+test('unavailable centers stay in the ranking after full centers and retain a distinct label', () => {
+  assert.equal(evacuationCenterStatus({ status:'DEACTIVATED', capacity:100, occupied:0 }), 'UNAVAILABLE');
+  assert.equal(centerStatusLabel('CLOSED'), 'Unavailable');
+  assert.equal(centerStatusLabel('FULL'), 'Full');
+  const centers = [{status:'UNAVAILABLE' as const}, {status:'FULL' as const}, {status:'OPEN' as const}];
+  assert.deepEqual(centers.sort((a,b)=>centerAvailabilityRank(a)-centerAvailabilityRank(b)).map(c=>c.status), ['OPEN','FULL','UNAVAILABLE']);
 });

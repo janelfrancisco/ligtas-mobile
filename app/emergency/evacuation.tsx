@@ -1,3 +1,4 @@
+import { centerStatusLabel } from '@/services/evacuationCenterMetrics';
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -123,7 +124,7 @@ export default function EvacuationScreen() {
             </Pressable>
             <View style={styles.detailTitle}>
               <Text style={styles.centerName}>{selectedCenter.name}</Text>
-              <Text style={[styles.status, selectedCenter.status === 'FULL' && styles.full, selectedCenter.status === 'CLOSED' && styles.closed, selectedCenter.status === 'UNAVAILABLE' && styles.closed]}>{selectedCenter.status}</Text>
+              <Text style={[styles.status, selectedCenter.status === 'FULL' && styles.full, selectedCenter.status === 'CLOSED' && styles.closed, selectedCenter.status === 'UNAVAILABLE' && styles.closed]}>{centerStatusLabel(selectedCenter.status)}</Text>
             </View>
             <Text style={styles.meta}>Record ID: {selectedCenter.displayId || selectedCenter.id}</Text>
             <Text style={styles.meta}>Occupancy</Text>
@@ -134,6 +135,7 @@ export default function EvacuationScreen() {
             <Text style={styles.meta}>Location</Text>
             <Text style={styles.value}>{selectedCenter.address}</Text>
             <Text style={styles.landmark}>{selectedCenter.description}</Text>
+            {selectedCenter.status === 'UNAVAILABLE' && selectedCenter.deactivationReason ? <Text style={styles.landmark}>{selectedCenter.deactivationReason}</Text> : null}
             {selectedDistance !== null ? <Text style={styles.landmark}>Direct distance from your current location: {(selectedDistance / 1000).toFixed(1)} km. Driving distance may differ.</Text> : null}
             <Text style={styles.landmark}>Google Maps driving directions are not checked for flood safety.</Text>
             <Pressable disabled={!currentLocation || centerSyncState !== 'verified' || !isAvailableEvacuationCenter(selectedCenter)} onPress={() => navigate(selectedCenter)} style={[styles.navigate, (!currentLocation || centerSyncState !== 'verified' || !isAvailableEvacuationCenter(selectedCenter)) && styles.navigateDisabled]}>
@@ -149,7 +151,7 @@ export default function EvacuationScreen() {
                     <Text style={styles.rowName}>{center.name}</Text>
                     <Text style={styles.rowMeta}>{center.displayId || center.id} · {center.occupancy} occupancy</Text>
                   </View>
-                  <Text style={[styles.status, center.status === 'FULL' && styles.full, center.status === 'CLOSED' && styles.closed, center.status === 'UNAVAILABLE' && styles.closed]}>{center.status}</Text>
+                  <Text style={[styles.status, center.status === 'FULL' && styles.full, center.status === 'CLOSED' && styles.closed, center.status === 'UNAVAILABLE' && styles.closed]}>{centerStatusLabel(center.status)}</Text>
                 </Pressable>
               )) : <Text style={styles.empty}>No evacuation centers found.</Text>}
             </ScrollView>

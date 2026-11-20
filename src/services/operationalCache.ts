@@ -1,3 +1,4 @@
+import { centerAvailabilityRank } from '@/services/evacuationCenterMetrics';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { watchEvacuationCenters } from '@/services/mapData';
 import { watchEmergencyContacts } from '@/services/emergency';
@@ -21,7 +22,7 @@ function cachedSubscription<T>(key: string, watch: (next: (items: T[]) => void, 
   return () => { active = false; stop(); };
 }
 export function watchAttendanceCenters(onChange: (items: EvacuationCenter[]) => void, onError: () => void) {
-  return cachedSubscription('ligtas:attendance-centers', watchEvacuationCenters, onChange, onError);
+  return cachedSubscription('ligtas:attendance-centers', watchEvacuationCenters, items => onChange([...items].sort((left,right) => centerAvailabilityRank(left) - centerAvailabilityRank(right))), onError);
 }
 export function watchSavedContacts(onChange: (items: EmergencyContact[]) => void, onError: () => void) {
   return cachedSubscription('ligtas:emergency-contacts', watchEmergencyContacts, onChange, onError);

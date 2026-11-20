@@ -5,6 +5,21 @@ export function reportBarangayLabel(value: unknown) {
     .replace(/\b[a-z]/g, letter => letter.toUpperCase());
 }
 
+export function reportReviewStatus(data: { status?: unknown; verification?: unknown; reportStatus?: unknown }): 'Pending' | 'Verified' | 'Rejected' | 'Resolved' {
+  const values = [data.status, data.verification, data.reportStatus].map(value => String(value ?? '').trim().toLowerCase());
+  if (values.some(value => ['rejected', 'denied', 'invalid'].includes(value))) return 'Rejected';
+  if (values.includes('resolved')) return 'Resolved';
+  if (values.includes('pending')) return 'Pending';
+  return values.some(value => ['verified', 'approved'].includes(value)) ? 'Verified' : 'Pending';
+}
+
+export function reportResolutionDate(value: any): string | undefined {
+  const time = value?.toMillis?.() ?? value?.toDate?.()?.getTime()
+    ?? (value?.seconds !== undefined ? value.seconds * 1000 : value?._seconds !== undefined ? value._seconds * 1000 : new Date(value ?? NaN).getTime());
+  if (!Number.isFinite(time)) return undefined;
+  return new Intl.DateTimeFormat('en-PH', { timeZone:'Asia/Manila', year:'numeric',month:'short',day:'numeric',hour:'numeric',minute:'2-digit' }).format(time);
+}
+
 export function reportedWaterLevel(data: { type?: unknown; reportType?: unknown; waterLevel?: unknown; floodingLevel?: unknown }) {
   const road = /road/i.test(String(data.type ?? data.reportType ?? ''));
   const value = road ? data.floodingLevel : data.waterLevel ?? data.floodingLevel;

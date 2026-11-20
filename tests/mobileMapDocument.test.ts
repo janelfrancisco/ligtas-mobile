@@ -119,3 +119,22 @@ test('failed modern startup falls back, ignores its late load event, and support
  state.handlers.load();
  assert.equal(state.messages.at(-1)?.basemap,'modern');
 });
+
+test('unavailable and full centers remain on the map with distinct marker colors', () => {
+  const html = buildMobileMapDocument([]);
+  const startup = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].at(-1)![1];
+  const renderCenters = startup.split('\n').find(line => line.startsWith("if(data.tab==='evacuation-centers')"))!;
+  const icons: string[] = [];
+  const tooltips: string[] = [];
+  const marker = { addTo: () => marker, bindTooltip: (text: string) => { tooltips.push(text); return marker; }, on: () => marker };
+  vm.runInNewContext(renderCenters, {
+    data: { tab:'evacuation-centers', centers:['OPEN','FULL','UNAVAILABLE'].map(status => ({ id:status, status, name:status, occupancy:'0/100', latitude:14.81, longitude:120.9 })) },
+    valid: () => true, insideBoundary: () => true, pair: () => [14.81,120.9],
+    title: (text: string) => text, markers: new Map(), records: {},
+    L: { divIcon: (options: {html:string}) => { icons.push(options.html); return options; }, marker: () => marker },
+  });
+  assert.equal(icons.length, 3);
+  assert.ok(icons[1].includes('center-pin full'));
+  assert.ok(icons[2].includes('center-pin closed'));
+  assert.ok(tooltips[2].includes('Unavailable'));
+});

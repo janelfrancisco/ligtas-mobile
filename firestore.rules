@@ -19,7 +19,7 @@ service cloud.firestore {
     function reportReviewer(data) { return signedIn() && profile().role in ['BARANGAY_OFFICIAL', 'barangay_official', 'barangayOfficial'] && profile().barangayId != null && data.barangayId == profile().barangayId; }
     function head(id) { return signedIn() && get(/databases/$(database)/documents/households/$(id)).data.createdBy == request.auth.uid; }
     function member(id, data) { return signedIn() && (data.get('createdBy', '') == request.auth.uid || request.auth.uid in data.get('memberUids', []) || profile().get('householdId', null) == id); }
-    function published(data) { return data.get('status', '') in ['active', 'published', 'monitoring', 'Active', 'Published', 'Monitoring']; }
+    function published(data) { return data.get('status', '') in ['active', 'published', 'monitoring', 'Active', 'Published', 'Monitoring', 'expired', 'Expired']; }
     function ownProfileChange() {
       let fields = request.resource.data.diff(resource.data).affectedKeys();
       return fields.hasOnly(['name', 'displayName', 'phone', 'address', 'barangayId',
@@ -67,15 +67,16 @@ service cloud.firestore {
         && newCount >= 0 && request.resource.data.currentOccupancy == newCount && request.resource.data.occupancyCount == newCount
         && ((!exists(/databases/$(database)/documents/evacuationRecords/$(recordId)) && record.recordedBy == request.auth.uid
              && record.status == 'checked_in' && newCount == oldCount + record.peopleCount
-             && resource.data.get('status', 'OPEN') != 'CLOSED' && (capacity == 0 || newCount <= capacity))
+             && resource.data.get('status', 'OPEN') in ['OPEN', 'NEARLY FULL', 'FULL'] && (capacity == 0 || newCount <= capacity))
           || (exists(/databases/$(database)/documents/evacuationRecords/$(recordId))
              && get(/databases/$(database)/documents/evacuationRecords/$(recordId)).data.status == 'checked_in'
              && record.status == 'checked_out' && record.checkedOutBy == request.auth.uid && newCount == oldCount - record.peopleCount));
     }
     match /evacuationCenters/{id} {
       allow read: if true;
-      allow create, delete: if admin();
-      allow update: if admin() || attendanceOccupancyChange(id);
+      // Operational changes use backend validation, occupancy checks and audit logs.
+      allow create, delete: if false;
+      allow update: if attendanceOccupancyChange(id);
     }
     function validResolutionTransition(before, after, previousStatus, nextStatus) {
       return nextStatus == 'Resolved'
@@ -100,7 +101,7 @@ service cloud.firestore {
     }
     match /reports/{id} {
       allow get: if resource == null && signedIn();
-      allow read: if resource.data.verification == 'Verified' || (signedIn() && resource.data.reporterId == request.auth.uid) || inArea(resource.data);
+      allow read: if resource.data.verification in ['Verified', 'Resolved'] || (signedIn() && resource.data.reporterId == request.auth.uid) || inArea(resource.data);
       // Only the authenticated backend can assign incident coordinates to a barangay.
       allow create: if false;
       allow update: if pairedRoadReport(id) && (adminResolution(resource.data, request.resource.data, 'status') || (reportReviewer(resource.data)
@@ -124,7 +125,7 @@ service cloud.firestore {
     match /roadConditions/{id} {
       // A road mirror has the same privacy boundary as its source report.
       // Filtering after download does not protect pending report data.
-      allow read: if resource.data.get('verification', '') == 'Verified'
+      allow read: if resource.data.get('verification', '') in ['Verified', 'Resolved']
         || (signedIn() && resource.data.get('reporterId', '') == request.auth.uid)
         || inArea(resource.data);
       allow create: if false; // The backend creates report mirrors atomically.

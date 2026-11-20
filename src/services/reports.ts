@@ -3,7 +3,7 @@ import { reportLocationInput } from './reportLocations';
 import { roadCauseValue } from './roadCause';
 import { incidentRoadPath } from './approvedRoadIssues';
 import { assertBarangayReportReviewer, buildReportReview } from './reportReview';
-import { reportBarangayLabel, reportDisplayId, reportedWaterLevel } from '@/services/reportPresentation';
+import { reportBarangayLabel, reportDisplayId, reportedWaterLevel, reportReviewStatus, reportResolutionDate } from '@/services/reportPresentation';
 import { reportPhotoFile } from '@/services/reportPhotoFile';
 import {
   query, where, or, runTransaction,
@@ -16,7 +16,7 @@ import {
 } from "firebase/firestore";
 
 import { enqueue, registerOutboxHandler, saveOutboxJob, type OutboxJob } from '@/services/outbox';
-import { reportPriority, normalizeUserRole, normalizeReportStatus as normalizeStatus } from '@/services/validation';
+import { reportPriority, normalizeUserRole } from '@/services/validation';
 import { readWithTimeout } from '@/services/readTimeout';
 import type { FeedReport } from "@/components/reports/FeedCard";
 import type { MyReport } from "@/components/reports/MyReportCard";
@@ -69,6 +69,7 @@ export type SyncedReport = {
   createdAt: any;
   updatedAt: any;
   verifiedAt?: any;
+  resolvedAt?: any;
   status: "Pending" | "Verified" | "Rejected" | "Resolved";
   condition: string;
   roadStatus?: string;
@@ -136,6 +137,8 @@ function reportPhoto(data: any) {
 }
 
 function newestFirst(a: { data(): any }, b: { data(): any }) {
+  const resolvedOrder = Number(reportReviewStatus(a.data()) === 'Resolved') - Number(reportReviewStatus(b.data()) === 'Resolved');
+  if (resolvedOrder) return resolvedOrder;
   const millis = (data: any) => {
     const value = data.createdAt ?? data.submittedAt ?? data.updatedAt;
     const time = value?.toMillis ? value.toMillis() : new Date(value ?? 0).getTime();
@@ -236,9 +239,8 @@ function feedReportFromDoc(id: string, data: any): FeedReport {
       data.reporterName ?? data.reporter ?? data.createdByName ?? "Resident",
     ),
     timestamp: timestampText(data.createdAt ?? data.updatedAt, "Recently"),
-    verification: normalizeStatus(
-      data.verification ?? data.status,
-    ) as FeedReport["verification"],
+    resolutionDate: reportResolutionDate(data.resolvedAt),
+    verification: reportReviewStatus(data) as FeedReport["verification"],
     photoColor: photoColor(data),
     photoUrl: reportPhoto(data),
   };
@@ -251,9 +253,8 @@ function myReportFromDoc(id: string, data: any): MyReport {
     id,
     displayId: reportDisplayId(data.displayId),
     type: reportType(data),
-    verification: normalizeStatus(
-      data.verification ?? data.status,
-    ) as MyReport["verification"],
+    resolutionDate: reportResolutionDate(data.resolvedAt),
+    verification: reportReviewStatus(data) as MyReport["verification"],
     location: String(data.location ?? data.address ?? "No location provided."),
     date: timestampText(data.createdAt ?? data.updatedAt, "Recently"),
     description: String(
@@ -269,10 +270,11 @@ export function watchReportFeed(
   onError?: () => void,
 ): Unsubscribe {
   return onSnapshot(
-    query(collection(db, "reports"), where("verification", "==", "Verified")),
+    query(collection(db, "reports"), where("verification", "in", ["Verified", "Resolved"])),
     (snapshot) =>
       onChange(
         snapshot.docs
+          .filter(item => ['Verified', 'Resolved'].includes(reportReviewStatus(item.data())))
           .sort(newestFirst)
           .map((item) => feedReportFromDoc(item.id, item.data())),
       ),
@@ -314,7 +316,7 @@ export function watchReports(
 ): Unsubscribe {
   const source = collection(db, "reports");
   const reportsQuery = scope
-    ? query(source, or(where("barangayId", "==", scope), where("verification", "==", "Verified")))
+    ? query(source, or(where("barangayId", "==", scope), where("verification", "in", ["Verified", "Resolved"])))
     : query(source);
   return onSnapshot(
     reportsQuery,
@@ -323,9 +325,7 @@ export function watchReports(
         snapshot.docs.sort(newestFirst).map((item) => {
           const data = item.data();
           const type = reportType(data);
-          const status = normalizeStatus(
-            data.verification ?? data.status,
-          ) as SyncedReport["status"];
+          const status = reportReviewStatus(data) as SyncedReport["status"];
           const condition =
             type === "Road Update"
               ? `Road Status: ${data.roadStatus ?? data.condition ?? data.cause ?? "Not specified"} • Flooding: ${data.floodingLevel ?? "Not specified"}`
@@ -354,6 +354,7 @@ export function watchReports(
             createdAt: data.createdAt,
             updatedAt: data.updatedAt,
             verifiedAt: data.verifiedAt,
+            resolvedAt: data.resolvedAt,
             status,
             condition,
             roadStatus: typeof data.roadStatus === 'string' ? data.roadStatus : undefined,

@@ -12,6 +12,8 @@ const legendItems = [
   { label: 'Limited', color: roadStatusColors.LIMITED },
   { label: 'Not Passable', color: roadStatusColors['NOT PASSABLE'] },
   { label: 'Evac Center', color: evacuationCenterColor },
+  { label: 'Full center', color: '#dc2626' },
+  { label: 'Unavailable center', color: '#64748b' },
 ] as const;
 
 /** A retractable map key that keeps the map unobstructed by default. */

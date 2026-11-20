@@ -1,3 +1,5 @@
+import { AlertDateFilter } from '@/components/alerts/AlertDateFilter';
+import { matchesAlertDate, type AlertDateRange } from '@/services/alertFeed';
 import { router, type Href } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -16,6 +18,7 @@ const filters: AlertFilter[] = ['All', 'Critical', 'Weather', 'Community'];
 
 export function AlertsScreen() {
   const { alerts, loading: isLoading, error: hasError, stale, retry } = useResidentAlerts();
+  const [dateRange, setDateRange] = useState<AlertDateRange>({start:null,end:null,error:''});
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedFilter, setSelectedFilter] = useState<AlertFilter>('All');
 
@@ -27,9 +30,9 @@ export function AlertsScreen() {
       const matchesSearch = !normalizedQuery
         || `${alert.title} ${alert.description} ${alert.source}`.toLowerCase().includes(normalizedQuery);
 
-      return matchesFilter && matchesSearch;
+      return matchesFilter && matchesSearch && matchesAlertDate(alert.publishedAt, dateRange);
     });
-  }, [alerts, searchQuery, selectedFilter]);
+  }, [alerts, searchQuery, selectedFilter, dateRange]);
 
   const handleAlertPress = (alert: AlertCardData) => {
     router.push(`/alert-details?alertId=${alert.id}` as Href);
@@ -64,6 +67,7 @@ export function AlertsScreen() {
         ))}
       </ScrollView>
 
+      <View style={styles.searchContainer}><AlertDateFilter onChange={setDateRange} /></View>
       <View style={styles.alertList}>
         {isLoading ? (
           <EmptyState title="Loading alerts" description="Checking the latest LGU advisories." style={styles.emptyState} />

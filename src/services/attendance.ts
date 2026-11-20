@@ -1,3 +1,4 @@
+import { evacuationCenterStatus } from '@/services/evacuationCenterMetrics';
 import { doc, getDoc, getDocFromServer, runTransaction, serverTimestamp } from 'firebase/firestore';
 import { auth, db } from '@/services/firebase';
 import { enqueue, registerOutboxHandler, type OutboxJob } from '@/services/outbox';
@@ -42,7 +43,7 @@ async function saveAttendance(job: OutboxJob) {
     const occupied = Number(center.occupied ?? center.currentOccupancy ?? center.occupancyCount ?? 0);
     const capacity = Number(center.capacity ?? center.maxCapacity ?? 0);
     const plan = planAttendance({ selected: input.memberIds, existing, centerId: input.evacuationCenterId!,
-      activeCenterId: active?.evacuationCenterId, occupied, capacity, closed: String(center.status).toUpperCase() === 'CLOSED',
+      activeCenterId: active?.evacuationCenterId, occupied, capacity, closed: ['CLOSED', 'UNAVAILABLE'].includes(evacuationCenterStatus(center)),
       validMembers: household?.members?.map((member: any) => String(member.id)) });
     const memberIds = plan.added;
     const absentMemberIds = household ? household.members.map((member: any) => String(member.id)).filter((id: string) => !input.memberIds.includes(id) && !existing.includes(id)) : [];

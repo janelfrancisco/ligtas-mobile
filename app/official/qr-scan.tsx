@@ -1,3 +1,4 @@
+import { centerStatusLabel } from '@/services/evacuationCenterMetrics';
 import { Ionicons } from "@expo/vector-icons";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, Pressable, StyleSheet, View } from "react-native";
@@ -47,6 +48,7 @@ export default function OfficialQrScan() {
   const [selectedMembers, setSelectedMembers] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const selectedCenterAvailable = centers.some(item => item.id === center?.id && ['OPEN', 'NEARLY FULL'].includes(item.status));
   useAndroidBack(() => {
     if (loading) return true;
     if (stage === 'center') return false;
@@ -64,6 +66,10 @@ export default function OfficialQrScan() {
   );
 
   const selectCenter = (item: EvacuationCenter) => {
+    if (!['OPEN', 'NEARLY FULL'].includes(item.status)) {
+      setError('This center cannot accept new check-ins. Choose an available center.');
+      return;
+    }
     setCenter(item);
     setStage("lookup");
     setError("");
@@ -108,6 +114,11 @@ export default function OfficialQrScan() {
 
   const submitCheckin = () => {
     if (!center || !household) return;
+    const latestCenter = centers.find(item => item.id === center.id);
+    if (!latestCenter || !['OPEN', 'NEARLY FULL'].includes(latestCenter.status)) {
+      setError('This center cannot accept new check-ins. Choose an available center.');
+      return;
+    }
     if (!selectedMembers.length) {
       setError("Select at least one present household member.");
       return;
@@ -174,6 +185,7 @@ export default function OfficialQrScan() {
     >
       <View style={styles.inner}>
         <SyncStatus />
+        {center && stage !== 'center' && stage !== 'success' && !selectedCenterAvailable ? <Notice text="This center cannot accept new check-ins. Choose an available center." /> : null}
         {stage === "center" ? (
           <>
             <Text style={styles.title}>Evacuation Check-in</Text>
@@ -181,6 +193,8 @@ export default function OfficialQrScan() {
               {centers.map((item) => (
                 <Pressable
                   key={item.id}
+                  disabled={!['OPEN', 'NEARLY FULL'].includes(item.status)}
+                  accessibilityState={{disabled: !['OPEN', 'NEARLY FULL'].includes(item.status)}}
                   accessibilityRole="button"
                   style={({ pressed }) => [
                     styles.centerCard,
@@ -194,6 +208,7 @@ export default function OfficialQrScan() {
                   <View style={styles.centerCopy}>
                     <Text style={styles.centerName}>{item.name}</Text>
                     <Text style={styles.centerAddress}>{item.address}</Text>
+                    <Text style={styles.centerAddress}>{centerStatusLabel(item.status)}</Text>
                     <Text style={styles.capacity}>
                       {item.occupancy} capacity
                     </Text>
@@ -349,7 +364,7 @@ export default function OfficialQrScan() {
             <PrimaryButton
               title={loading ? "Saving..." : "Check In Household"}
               fullWidth
-              disabled={loading}
+              disabled={loading || !selectedCenterAvailable}
               onPress={submitCheckin}
               style={styles.submit}
             />
@@ -401,8 +416,9 @@ export default function OfficialQrScan() {
             {error ? <Notice text={error} /> : null}
             <PrimaryButton
               title={loading ? "Saving..." : "Save Attendance"}
-              disabled={loading}
+              disabled={loading || !selectedCenterAvailable}
               onPress={async () => {
+                if (!selectedCenterAvailable) return;
                 const names = manualMembers
                   .split("\n")
                   .map((name) => name.trim())

@@ -5,11 +5,12 @@ const vm = require('node:vm');
 const ts = require('typescript');
 const validationCode = ts.transpileModule(readFileSync(require.resolve('../src/services/validation.ts'), 'utf8'), {compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText;
 const validation = {}; vm.runInNewContext(validationCode,{exports:validation});
+const alertFeed = {}; vm.runInNewContext(ts.transpileModule(readFileSync(require.resolve('../src/services/alertFeed.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports:alertFeed,require:()=>validation});
 function load(relative, exportedNames) {
  const source = readFileSync(require.resolve(relative),'utf8')+'\nexport { '+exportedNames.join(',')+' };';
  const code = ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText;
  const exports = {};
- vm.runInNewContext(code,{exports,require:name=>name==='react'?{createContext:()=>({})}:name.includes('validation')?validation:name.includes('firestoreMappers')?{timestampText:()=> 'Recently'}:{}});
+ vm.runInNewContext(code,{exports,require:name=>name==='react'?{createContext:()=>({})}:name.includes('alertFeed')?alertFeed:name.includes('validation')?validation:name.includes('firestoreMappers')?{timestampText:()=> 'Recently'}:{}});
  return exports;
 }
 test('LGU and barangay mobile alert feeds never show drafts',()=>{

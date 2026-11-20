@@ -12,7 +12,7 @@ import { VerificationBadge, type VerificationStatus } from '@/components/reports
 import { useAuth } from '@/contexts/AuthContext';
 import { db } from '@/services/firebase';
 import { timestampText } from '@/services/firestoreMappers';
-import { reportLocationLabel } from '@/services/reportPresentation';
+import { reportLocationLabel, reportReviewStatus, reportResolutionDate } from '@/services/reportPresentation';
 import { colors, fontFamily, radius, spacing, typography } from '@/theme';
 
 export default function ReportDetails() {
@@ -32,16 +32,18 @@ export default function ReportDetails() {
     const timeout = setTimeout(() => { setLoading(false); setError('Unable to load the report. Check your connection.'); }, 15000);
     const stop = onSnapshot(doc(db, 'reports', reportId), (snapshot) => {
       clearTimeout(timeout); setLoading(false);
-      setReport(snapshot.data() ?? null);
-      setError(snapshot.exists() ? '' : 'This report is no longer available.');
-    }, () => { clearTimeout(timeout); setLoading(false); setError('This report is unavailable or you do not have access.'); });
+      const data = snapshot.data();
+      const publicStatus = data ? reportReviewStatus(data) : 'Pending';
+      const canDisplay = data && (user.role !== 'RESIDENT' || data.reporterId === user.id || ['Verified','Resolved'].includes(publicStatus));
+      setReport(canDisplay ? data : null);
+      setError(canDisplay ? '' : 'This report is no longer available.');
+    }, () => { clearTimeout(timeout); setLoading(false); setReport(null); setError('This report is unavailable or you do not have access.'); });
     return () => { clearTimeout(timeout); stop(); };
   }, [reportId, user?.id]);
   /* eslint-enable react-hooks/set-state-in-effect */
   const photo = typeof report?.photoUrl === 'string' && report.photoUrl.startsWith('https://') ? report.photoUrl : null;
   const isRoad = String(report?.type ?? report?.reportType ?? '').toLowerCase().includes('road');
-  const rawStatus = report?.verification ?? report?.status;
-  const status: VerificationStatus = ['Verified', 'Pending', 'Rejected', 'Resolved'].includes(rawStatus) ? rawStatus : 'Pending';
+  const status: VerificationStatus = reportReviewStatus(report ?? {});
   const condition = report?.waterLevel ?? report?.roadStatus ?? report?.condition;
   const rawLocation = String(report?.location ?? '');
   const coordinates = rawLocation.match(/[\(\[]?\s*[+-]?\d{1,2}\.\d+\s*,\s*[+-]?\d{1,3}\.\d+\s*[\)\]]?/g) ?? [];
@@ -74,6 +76,7 @@ export default function ReportDetails() {
         {isRoad ? <RoadConditions roadStatus={report.roadStatus} floodingLevel={report.floodingLevel} condition={report.condition} /> : condition ? <View style={styles.detailRow}><Text style={styles.detailLabel}>{isRoad ? 'Road Status' : 'Water Level'}</Text><Text style={styles.detailValue}>{condition}</Text></View> : null}
         {!photo && report.photoLocalUri ? <Text style={styles.meta}>This older report has no shared photo. The original uploader needs to submit the photo again.</Text> : null}
         <View style={styles.detailRow}><Text style={styles.detailLabel}>Reporter</Text><Text style={styles.detailValue}>{report.reporterName ?? report.reporter ?? 'Resident'}</Text></View>
+        {status === 'Resolved' && <View style={styles.detailRow}><Text style={styles.detailLabel}>Resolved</Text><Text style={styles.detailValue}>{reportResolutionDate(report.resolvedAt) || 'Resolution date not recorded.'}</Text></View>}
         <View style={styles.detailRow}><Text style={styles.detailLabel}>Submitted</Text><Text style={styles.detailValue}>{timestampText(report.createdAt, 'Recently')}</Text></View>
         <View style={styles.detailRow}><Text style={styles.detailLabel}>Status</Text><Text style={styles.detailValue}>{status}</Text></View>
       </View>

@@ -30,7 +30,7 @@ function changeActivity(collection,before,after,id){
  }else if(collection==='alerts'){
   module='Alerts';targetType='alert';const active=value=>['active','published'].includes(String(value?.status).toLowerCase());
   if(!before)action=active(after)?'alert_created_and_published':'alert_created_draft';
-  else if(active(before)&&!active(after))action='alert_deactivated';
+  else if(active(before)&&!active(after))action=String(after.status).toLowerCase()==='expired'?'alert_expired':'alert_deactivated';
   else if(!active(before)&&active(after))action='alert_published';
   else if(['title','message','priority','locationScope','status'].some(key=>!equal(before[key],after[key])))action='alert_updated';
   details.status=after.status || '';
@@ -53,6 +53,7 @@ function createActivityHandler(db,collection){return async event=>{
  if(!activity)return;
  const profile=(await db.doc('users/'+event.authId).get()).data();
  const actor=profile || (collection==='users' && event.authId===event.params.id ? after : null);
+ if(String(actor?.role || '').trim().toUpperCase()==='RESIDENT')return;
  const record={...activity,actorId:event.authId,actorName:actor?.name || actor?.displayName || 'Not recorded',actorRole:actor?.role || 'UNKNOWN',actorBarangayId:actor?.barangayId || null,
   timestamp:event.data.after.updateTime || new Date(event.time),source:'firestore',eventId:event.id};
  const key=createHash('sha256').update(collection+':'+event.id).digest('hex');

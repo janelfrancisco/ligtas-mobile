@@ -13,8 +13,8 @@ export function readAlertCache(value: unknown, now = Date.now()): AlertCacheEntr
   try {
     const cache = typeof value === 'string' ? JSON.parse(value) : value as any;
     if (!cache || typeof cache.cachedAt !== 'number' || cache.cachedAt > now || now - cache.cachedAt > ALERT_CACHE_TTL_MS || !Array.isArray(cache.entries)) return null;
-    return cache.entries.filter((entry: AlertCacheEntry) => entry?.alert?.id
-      && (entry.expiresAt === null || (typeof entry.expiresAt === 'number' && entry.expiresAt > now)));
+    return projectAlertEntries(cache.entries.filter((entry: AlertCacheEntry) => entry?.alert?.id
+      && (entry.expiresAt === null || (typeof entry.expiresAt === 'number' && Number.isFinite(entry.expiresAt)))), now);
   } catch {
     return null;
   }
@@ -22,4 +22,12 @@ export function readAlertCache(value: unknown, now = Date.now()): AlertCacheEntr
 
 export function filterCachedAlerts(value: unknown, now = Date.now()): AlertCardData[] | null {
   return readAlertCache(value, now)?.map(entry => entry.alert) ?? null;
+}
+
+export function projectAlertEntries(entries: AlertCacheEntry[], now = Date.now()): AlertCacheEntry[] {
+  return entries.map(entry => ({
+    ...entry,
+    alert: { ...entry.alert, status: entry.alert.status === 'Expired' || (entry.expiresAt !== null && entry.expiresAt <= now) ? 'Expired' as const : 'Active' as const },
+  })).sort((left, right) => Number(left.alert.status === 'Expired') - Number(right.alert.status === 'Expired')
+    || (right.alert.publishedAt ?? 0) - (left.alert.publishedAt ?? 0));
 }

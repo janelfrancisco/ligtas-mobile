@@ -11,7 +11,7 @@ import { useEvacuationCheckins } from '@/contexts/EvacuationCheckinsContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { watchAttendanceCenters } from '@/services/operationalCache';
 import { checkoutAttendance } from '@/services/attendance';
-import { availableCenterSpace, centerOccupancyPercentage } from '@/services/evacuationCenterMetrics';
+import { availableCenterSpace, centerOccupancyPercentage, centerStatusLabel } from '@/services/evacuationCenterMetrics';
 import { SyncStatus } from '@/components/common/SyncStatus';
 import { TextButton } from '@/components/buttons/TextButton';
 import { activeHouseholdsAtCenter, type ActiveHousehold } from '@/services/activeHouseholds';
@@ -109,7 +109,7 @@ function CenterCard({ center, households, busy, onCheckout }: { center: Evacuati
         <View style={styles.centerCopy}>
           <Text style={styles.centerName}>{center.name}</Text>
           <View style={styles.statusRow}>
-            <Text style={[styles.status, center.status === 'FULL' && styles.full, center.status === 'NEARLY FULL' && styles.nearlyFull, (center.status === 'CLOSED' || center.status === 'UNAVAILABLE') && styles.closed]}>{center.status}</Text>
+            <Text style={[styles.status, center.status === 'FULL' && styles.full, center.status === 'NEARLY FULL' && styles.nearlyFull, (center.status === 'CLOSED' || center.status === 'UNAVAILABLE') && styles.closed]}>{centerStatusLabel(center.status)}</Text>
           </View>
         </View>
         <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={16} color={colors.text.secondary} style={styles.chevron} />
@@ -121,6 +121,7 @@ function CenterCard({ center, households, busy, onCheckout }: { center: Evacuati
       </View>
       </Pressable>
       {expanded ? <View style={styles.centerDetails}>
+        {(center.status === 'UNAVAILABLE' || center.status === 'CLOSED') && center.deactivationReason ? <Text style={styles.centerAddress}>{center.deactivationReason}</Text> : null}
         <Text style={styles.householdsLabel}>Checked-in Households</Text>
         {households.map((household) => <View key={household.id} style={styles.activeHousehold}>
           <View style={styles.householdIcon}><Ionicons name="people-outline" size={17} color={colors.primary} /></View>

@@ -1,3 +1,6 @@
+import { mobileAlertStatus } from '@/services/alertFeed';
+import { watchExpiry } from '@/services/alerts';
+import { alertTimestampMillis } from '@/services/validation';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { collection, onSnapshot, orderBy, query } from 'firebase/firestore';
 
@@ -8,7 +11,7 @@ import { timestampText } from '@/services/firestoreMappers';
 import type { OfficialAlertCategory, OfficialAlertPriority } from '@/services/officialAlerts';
 import { useAuth } from './AuthContext';
 
-export type OfficialAlertStatus = 'Draft' | 'Active' | 'Resolved' | 'Closed';
+export type OfficialAlertStatus = 'Draft' | 'Active' | 'Expired' | 'Resolved' | 'Closed';
 export type OfficialAlert = {
   id: string;
   category: OfficialAlertCategory;
@@ -22,6 +25,7 @@ export type OfficialAlert = {
   issuedBy: string;
   affectedAreas: string[];
   isRead: boolean;
+  publishedAt: number | null;
 };
 
 type Value = {
@@ -47,14 +51,24 @@ export function OfficialAlertsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (initializing || !canRead) return undefined;
     const alertsQuery = query(collection(db, 'alerts'), orderBy('createdAt', 'desc'));
-    return onSnapshot(alertsQuery, (snapshot) => {
-      setSnapshotState({ owner: user, attempt, error: false, alerts: snapshot.docs
-        .filter((item) => officialCanSeeAlert(item.data(), user))
-        .map((item) => alertFromDoc(item.id, item.data(), false)) });
-    }, (error) => {
-      console.error('Official alerts sync failed:', error);
-      setSnapshotState({ owner: user, attempt, error: true, alerts: [] });
+    let records: {id:string;data:any}[] = [];
+    const expiry = watchExpiry(() => {
+      const visible = records.filter(item => officialCanSeeAlert(item.data, user));
+      const alerts = visible.map(item => alertFromDoc(item.id, item.data, false))
+        .sort((left,right) => Number(left.status === 'Expired') - Number(right.status === 'Expired') || (right.publishedAt ?? 0) - (left.publishedAt ?? 0));
+      setSnapshotState({owner:user,attempt,error:false,alerts});
+      const deadlines = visible.filter(item => item.data.validityMode !== 'manual').map(item => alertTimestampMillis(item.data.expiresAt)).filter((time): time is number => time !== null && time > Date.now());
+      return deadlines.length ? Math.min(...deadlines) : null;
     });
+    const stop = onSnapshot(alertsQuery, snapshot => {
+      records = snapshot.docs.map(item => ({id:item.id,data:item.data()}));
+      expiry.refresh();
+    }, error => {
+      console.error('Official alerts sync failed:', error);
+      expiry.stop();
+      setSnapshotState({owner:user,attempt,error:true,alerts:[]});
+    });
+    return () => { expiry.stop(); stop(); };
   }, [initializing, canRead, user, attempt]);
 
   const value = useMemo(() => {
@@ -94,6 +108,7 @@ function alertFromDoc(id: string, data: any, isRead: boolean): OfficialAlert {
 
   return {
     id,
+    publishedAt: alertTimestampMillis(data.publishedAt ?? data.createdAt),
     category: categoryFromData(data),
     priority: priorityFromData(data),
     status,
@@ -109,6 +124,8 @@ function alertFromDoc(id: string, data: any, isRead: boolean): OfficialAlert {
 }
 
 function statusFromData(data: any): OfficialAlertStatus {
+  const feedStatus = mobileAlertStatus(data);
+  if (feedStatus) return feedStatus;
   const raw = String(data.status ?? '').toLowerCase();
   if (raw.includes('draft')) return 'Draft';
   if (raw.includes('resolve')) return 'Resolved';
@@ -118,9 +135,10 @@ function statusFromData(data: any): OfficialAlertStatus {
 
 function officialCanSeeAlert(data: any, user: any) {
   if (String(data.status ?? '').toLowerCase() === 'draft') return false;
+  if (!mobileAlertStatus(data)) return false;
   if (user?.role === 'LGU_ADMIN') return true;
   return user?.role === 'BARANGAY_OFFICIAL'
-    && isPublished(data) && alertInArea(data, user.barangayId);
+    && alertInArea(data, user.barangayId);
 }
 
 function priorityFromData(data: any): OfficialAlertPriority {

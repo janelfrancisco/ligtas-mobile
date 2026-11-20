@@ -25,7 +25,7 @@ export function StatusBadge({ status }: StatusBadgeProps) {
   return (
     <View style={[styles.badge, { backgroundColor: colorsForStatus.background }]}>
       <View style={[styles.dot, { backgroundColor: colorsForStatus.text }]} />
-      <Text style={[styles.label, { color: colorsForStatus.text }]}>{status}</Text>
+      <Text style={[styles.label, { color: colorsForStatus.text }]}>{status === 'CLOSED' || status === 'UNAVAILABLE' ? 'Unavailable' : status === 'FULL' ? 'Full' : status}</Text>
     </View>
   );
 }

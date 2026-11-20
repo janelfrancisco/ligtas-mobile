@@ -1,3 +1,4 @@
+import { reportReviewStatus } from './reportPresentation';
 import { connectedRoadExtent } from './reportRoadRouting';
 import { ROAD_NETWORK } from './roadNetworkData';
 import { isPointInBalagtas } from './balagtasBoundary';
@@ -81,8 +82,7 @@ export function incidentRoadPath(data: any): Point[] | undefined {
  }return result.length>1?result:undefined;
 }
 export function approvedRoadIssue(id: string, data: any, lastUpdated: string): Road | null {
- if(String(data.verification??data.reportStatus??data.status??'').toLowerCase()!=='verified')return null;
- if(['rejected','resolved','pending'].includes(String(data.status??'').toLowerCase()))return null;
+ if(reportReviewStatus(data)!=='Verified')return null;
  const kind=String(data.type??data.reportType??'').toLowerCase();
  if(kind&&!kind.includes('flood')&&!kind.includes('road'))return null;
  const flood=kind.includes('flood');

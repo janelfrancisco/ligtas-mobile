@@ -1,9 +1,10 @@
+import { mobileAlertStatus } from './alertFeed';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState } from 'react-native';
 import { collection, doc, onSnapshot, where, query, type Unsubscribe } from 'firebase/firestore';
 
-import { alertTimestampMillis, isPublished, alertInArea } from '@/services/validation';
-import { alertCacheKey, readAlertCache, type AlertCacheEntry } from '@/services/alertCache';
+import { alertTimestampMillis, alertInArea } from '@/services/validation';
+import { alertCacheKey, readAlertCache, projectAlertEntries, type AlertCacheEntry } from '@/services/alertCache';
 import { db } from '@/services/firebase';
 import type { AlertCardData } from '@/components/alerts/AlertCard';
 import type { AlertStatus } from '@/components/alerts/AlertStatusBadge';
@@ -14,6 +15,7 @@ function toDateText(value: any) {
   if (millis === null) return 'Draft';
 
   return new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Manila',
     month: 'short',
     day: 'numeric',
     hour: 'numeric',
@@ -31,6 +33,7 @@ function toCategory(data: any): AlertCardData['category'] {
 }
 
 function alertStatus(data: any): AlertStatus {
+  if (mobileAlertStatus(data) === 'Expired') return 'Expired';
   const raw = String(data.status ?? '').toLowerCase();
   if (raw.includes('resolve')) return 'Resolved';
   if (raw.includes('monitor') || raw.includes('draft')) return 'Monitoring';
@@ -64,6 +67,8 @@ function alertCardFromDoc(id: string, data: any): AlertCardData {
   return {
     id,
     displayId: typeof data.displayId === 'string' && data.displayId ? data.displayId : id,
+    status: mobileAlertStatus(data) ?? 'Active',
+    publishedAt: alertTimestampMillis(data.publishedAt ?? data.createdAt),
     category: toCategory(data),
     title: data.title ?? data.alertType ?? 'Flood alert',
     description: data.message ?? data.description ?? 'No details provided.',
@@ -109,7 +114,7 @@ function alertDetailsFromDoc(id: string, data: any): SavedAlertDetails {
     affectedAreas,
     recommendations: Array.isArray(data.recommendations) ? data.recommendations.map(String) : [],
     status: alertStatus(data),
-    navigationQuery: canNavigateEvacuationAlert(data) ? navigationQuery : undefined,
+    navigationQuery: mobileAlertStatus(data) === 'Active' && canNavigateEvacuationAlert(data) ? navigationQuery : undefined,
   };
 }
 
@@ -123,12 +128,13 @@ export function watchAlertDetails(
   let receivedSnapshot = false;
   const expiry = watchExpiry(() => {
     if (!receivedSnapshot) return null;
-    if (!data || !isPublished(data, Date.now()) || !alertInArea(data, barangayId)) {
+    if (!data || !mobileAlertStatus(data, Date.now()) || !alertInArea(data, barangayId)) {
       onChange(null);
       return null;
     }
     onChange(alertDetailsFromDoc(id, data));
-    return data.validityMode==='manual'?null:alertTimestampMillis(data.expiresAt);
+    const deadline = data.validityMode==='manual' ? null : alertTimestampMillis(data.expiresAt);
+    return deadline !== null && deadline > Date.now() ? deadline : null;
   });
   const stop = onSnapshot(doc(db, 'alerts', id), { includeMetadataChanges: true }, snapshot => {
     if (snapshot.metadata.fromCache && !snapshot.exists()) return;
@@ -150,7 +156,7 @@ export function watchAlerts(
   onError: (error: unknown) => void,
   barangayId?: string | null,
 ): Unsubscribe {
-  const alertsQuery = query(collection(db, 'alerts'), where('status', 'in', ['active', 'published', 'monitoring', 'Active', 'Published', 'Monitoring']));
+  const alertsQuery = query(collection(db, 'alerts'), where('status', 'in', ['active', 'published', 'monitoring', 'Active', 'Published', 'Monitoring', 'expired', 'Expired']));
   const key = alertCacheKey(barangayId);
   let active = true;
   let serverSnapshotDelivered = false;
@@ -159,10 +165,10 @@ export function watchAlerts(
   const expiry = watchExpiry(() => {
     if (entries === null) return null;
     const now = Date.now();
-    entries = entries.filter(entry => entry.expiresAt === null || entry.expiresAt > now);
+    entries = projectAlertEntries(entries, now);
     onChange(entries.map(entry => entry.alert), { fromCache, stale: fromCache });
     return entries.reduce<number | null>((next, entry) => {
-      if (entry.expiresAt === null) return next;
+      if (entry.expiresAt === null || entry.expiresAt <= now) return next;
       return next === null ? entry.expiresAt : Math.min(next, entry.expiresAt);
     }, null);
   });
@@ -178,7 +184,7 @@ export function watchAlerts(
     const now = Date.now();
     entries = snapshot.docs
       .map(item => ({ id: item.id, data: item.data() }))
-      .filter(({ data }) => isPublished(data, now) && alertInArea(data, barangayId))
+      .filter(({ data }) => mobileAlertStatus(data, now) && alertInArea(data, barangayId))
       .sort((a, b) => (alertTimestampMillis(b.data.publishedAt ?? b.data.createdAt) ?? 0)
         - (alertTimestampMillis(a.data.publishedAt ?? a.data.createdAt) ?? 0))
       .map(({ id, data }) => ({ alert: alertCardFromDoc(id, data), expiresAt: data.validityMode==='manual'?null:alertTimestampMillis(data.expiresAt) }));

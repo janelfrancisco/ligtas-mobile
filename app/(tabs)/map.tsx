@@ -46,6 +46,9 @@ export default function MapTabScreen() {
   const [selectedCenter, setSelectedCenter] = useState<EvacuationCenter | null>(
     null,
   );
+  useEffect(() => {
+    setSelectedCenter(current => current ? evacuationCenters.find(center => center.id === current.id) ?? null : null);
+  }, [evacuationCenters]);
   const [selectedRoadId, setSelectedRoadId] = useState<string | null>(null);
   const selectedRoad = roads.find(road => road.id === selectedRoadId) ?? null;
 

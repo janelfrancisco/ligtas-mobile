@@ -6,8 +6,8 @@ import type { Road } from '@/components/map/RoadCard';
 import { resolveBalagtasCoordinate } from '@/services/balagtasLocations';
 import { db } from '@/services/firebase';
 import { timestampText } from '@/services/firestoreMappers';
-import { availableCenterSpace, evacuationCenterStatus } from '@/services/evacuationCenterMetrics';
-import { reportBarangayLabel } from '@/services/reportPresentation';
+import { availableCenterSpace, evacuationCenterStatus, centerAvailabilityRank } from '@/services/evacuationCenterMetrics';
+import { reportBarangayLabel, reportReviewStatus } from '@/services/reportPresentation';
 
 export type MapReport = {
   id: string;
@@ -18,6 +18,8 @@ export type MapReport = {
   latitude?: number;
   longitude?: number;
 };
+
+const centerAvailabilitySort = (left: EvacuationCenter, right: EvacuationCenter) => centerAvailabilityRank(left) - centerAvailabilityRank(right);
 
 function centerStatus(data: any): EvacuationCenterStatus {
   return evacuationCenterStatus(data);
@@ -67,6 +69,7 @@ export function watchEvacuationCenters(onChange: (centers: EvacuationCenter[]) =
         name: String(data.name ?? data.centerName ?? 'Evacuation Center'),
         occupancy: `${occupied}/${capacity}`,
         status,
+        deactivationReason: String(data.deactivationReason ?? ''),
         occupied,
         capacity,
         availableSpace: availableCenterSpace(capacity, occupied, status === 'CLOSED' || status === 'UNAVAILABLE'),
@@ -79,7 +82,7 @@ export function watchEvacuationCenters(onChange: (centers: EvacuationCenter[]) =
         latitude: mapPoint?.latitude,
         longitude: mapPoint?.longitude,
       };
-      }));
+      }).sort(centerAvailabilitySort));
     },
     () => onError?.(),
   );
@@ -90,7 +93,7 @@ export function watchRoads(onChange: (roads: Road[]) => void, onError?: () => vo
   const canonicalIds = new Set<string>();
   const publish = () => onChange([...mirrors.values()].filter(road => !canonicalIds.has(road.id)).concat([...reports.values()]));
   const read = (data: any, id: string) => approvedRoadIssue(id, data, timestampText(data.updatedAt ?? data.createdAt, 'Recently'));
-  const reportUnsubscribe = onSnapshot(query(collection(db, 'reports'), where('verification', '==', 'Verified')), snapshot => {
+  const reportUnsubscribe = onSnapshot(query(collection(db, 'reports'), where('verification', 'in', ['Verified', 'Resolved'])), snapshot => {
     reports = new Map();
     for (const change of snapshot.docChanges()) canonicalIds.add(String(change.doc.data().roadConditionId ?? change.doc.id));
     for (const item of snapshot.docs) {
@@ -109,7 +112,7 @@ export function watchRoads(onChange: (roads: Road[]) => void, onError?: () => vo
 export function watchMapReports(onChange: (reports: MapReport[]) => void, onError?: () => void): Unsubscribe {
   return onSnapshot(
     query(collection(db, 'reports'), where('verification', '==', 'Verified')),
-    (snapshot) => onChange(snapshot.docs.map((item) => {
+    (snapshot) => onChange(snapshot.docs.filter(item => reportReviewStatus(item.data()) === 'Verified').map((item) => {
       const data = item.data();
       const mapPoint = resolvedCoordinates(data);
       const type = String(data.type ?? data.reportType ?? '').toLowerCase().includes('road') ? 'road' : 'flood';

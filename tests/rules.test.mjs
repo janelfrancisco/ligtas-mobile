@@ -421,6 +421,10 @@ test('duplicate, cross-area, over-capacity, and closed-center attendance is deni
   await assertFails(entry('overflow', Array.from({ length: 11 }, (_, i) => `person-${i}`), 11));
   await env.withSecurityRulesDisabled(async (context) => updateDoc(doc(context.firestore(), 'evacuationCenters/center'), { status: 'CLOSED' }));
   await assertFails(entry('closed', ['head'], 1));
+  await env.withSecurityRulesDisabled(async context => updateDoc(doc(context.firestore(),'evacuationCenters/center'),{status:'DEACTIVATED'}));
+  await assertFails(entry('deactivated', ['head'], 1));
+  await env.withSecurityRulesDisabled(async context => updateDoc(doc(context.firestore(),'evacuationCenters/center'),{status:'UNAVAILABLE'}));
+  await assertFails(entry('unavailable', ['head'], 1));
   await env.withSecurityRulesDisabled(async (context) => updateDoc(doc(context.firestore(), 'evacuationCenters/center'), { status: 'OPEN' }));
   await assertSucceeds(entry('valid', ['head'], 1));
   await assertFails(entry('duplicate', ['head'], 2));
@@ -573,4 +577,38 @@ test('alert lifecycle cannot bypass the backend through direct Firebase writes, 
  for(const uid of ['resident','official','admin','super']){const store=db(uid);await assertFails(updateDoc(doc(store,'alerts/ended'),{status:'published'}));await assertFails(updateDoc(doc(store,'alerts/public'),{message:'Bypass audited editing'}));await assertFails(deleteDoc(doc(store,'alerts/ended')));await assertFails(setDoc(doc(store,'alerts/new'),{status:'published',validityMode:'manual'}));}
  await assertSucceeds(getDoc(doc(db('admin'),'alerts/ended')));// Super Admin continues using the authorized backend, rather than new direct Firebase read permissions.
  await assertFails(getDoc(doc(db('super'),'alerts/ended')));
+});
+
+test('center operational management requires backend safeguards even for administrators', async () => {
+  for (const uid of ['resident','official','admin']) {
+    const store=db(uid);
+    await assertFails(updateDoc(doc(store,'evacuationCenters/center'),{status:'CLOSED',deactivationReason:'Bypass'}));
+    await assertFails(deleteDoc(doc(store,'evacuationCenters/center')));
+  }
+  await assertSucceeds(getDoc(doc(db('resident'),'evacuationCenters/center')));
+});
+
+test('residents can read published expired alert history but cannot read deactivated alerts', async () => {
+  await env.withSecurityRulesDisabled(async context=>{
+    const store=context.firestore();
+    await setDoc(doc(store,'alerts/expired'),{status:'expired',title:'Historical advisory',publishedAt:new Date()});
+    await setDoc(doc(store,'alerts/deactivated'),{status:'deactivated',title:'Withdrawn advisory'});
+  });
+  await assertSucceeds(getDoc(doc(db('resident'),'alerts/expired')));
+  await assertFails(getDoc(doc(db('resident'),'alerts/deactivated')));
+  await assertSucceeds(getDocs(query(collection(db('resident'),'alerts'),where('status','in',['active','published','monitoring','Active','Published','Monitoring','expired','Expired']))));
+});
+
+test('resolved report history remains public while rejected and invalid reports stay private', async () => {
+  await env.withSecurityRulesDisabled(async context=>{
+    const store=context.firestore();
+    for(const status of ['Resolved','Rejected','Invalid'])await setDoc(doc(store,'reports/'+status.toLowerCase()),{...report('other'),status,verification:status,resolvedAt:status==='Resolved'?new Date():null});
+  });
+  const resident=db('resident');
+  await assertSucceeds(getDoc(doc(resident,'reports/resolved')));
+  await assertFails(getDoc(doc(resident,'reports/rejected')));
+  await assertFails(getDoc(doc(resident,'reports/invalid')));
+  const feed=await assertSucceeds(getDocs(query(collection(resident,'reports'),where('verification','in',['Verified','Resolved']))));
+  assert.ok(feed.docs.some(item=>item.id==='resolved'));
+  assert.ok(!feed.docs.some(item=>['rejected','invalid'].includes(item.id)));
 });

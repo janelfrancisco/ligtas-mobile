@@ -5,7 +5,7 @@ export function planAttendance(input: {
   if (!Number.isSafeInteger(input.occupied) || input.occupied < 0 || !Number.isSafeInteger(input.capacity) || input.capacity < 0) {
     throw new Error('Center occupancy needs correction by an administrator.');
   }
-  if (input.closed) throw new Error('This evacuation center is closed. Select an open center.');
+  if (input.closed) throw new Error('This evacuation center is unavailable. Select an active center.');
   if (input.existing.length && input.activeCenterId !== input.centerId) throw new Error('This household is checked in at another center. Check out before transferring.');
   if (input.validMembers && input.selected.some((id) => !input.validMembers!.includes(id))) throw new Error('Household members changed. Look up the household again.');
   const added = [...new Set(input.selected)].filter((id) => !input.existing.includes(id));

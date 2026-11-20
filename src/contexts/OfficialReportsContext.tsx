@@ -1,3 +1,4 @@
+import { reportResolutionDate } from '@/services/reportPresentation';
 import { createContext, ReactNode, useContext, useCallback, useEffect, useMemo, useState } from 'react';
 
 import { useAuth } from '@/contexts/AuthContext';
@@ -27,6 +28,7 @@ export type OfficialReport = {
   submittedByOfficial?: boolean;
   verifiedAt?: string;
   verifiedDate?: Date | null;
+  resolutionDate?: string;
 };
 
 type OfficialReportsContextValue = {
@@ -78,6 +80,7 @@ export function OfficialReportsProvider({ children }: { children: ReactNode }) {
         photoUrl: report.photoUrl,
         submittedByOfficial: report.submittedByOfficial,
         verifiedAt: formatRelativeTime(report.verifiedAt ?? report.updatedAt),
+        resolutionDate: reportResolutionDate(report.resolvedAt),
         verifiedDate: report.verifiedAt?.toDate?.() ?? null,
       })) });
     }, () => {
@@ -93,7 +96,7 @@ export function OfficialReportsProvider({ children }: { children: ReactNode }) {
   const value = useMemo(() => ({
     reports: scopedReports,
     loading, error, retry: () => setAttempt(value => value + 1),
-    feedReports: reports.filter(report => report.status === 'Verified'),
+    feedReports: reports.filter(report => ['Verified','Resolved'].includes(report.status)),
     verifyReport,
     rejectReport,
     pendingCount: scopedReports.filter((report) => report.status === 'Pending' && !report.submittedByOfficial).length,

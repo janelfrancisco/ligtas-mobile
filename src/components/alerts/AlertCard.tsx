@@ -12,6 +12,8 @@ export type AlertCardData = {
   description: string;
   source: 'PAGASA' | 'MDRRMO' | 'LGU';
   timestamp: string;
+  publishedAt?: number | null;
+  status?: 'Active' | 'Expired';
 };
 
 type AlertCardProps = AlertCardData & {
@@ -22,5 +24,5 @@ type AlertCardProps = AlertCardData & {
 export function AlertCard({ onPress, style, ...alert }: AlertCardProps) {
   const { isRead, markAsRead } = useNotifications();
   const key = `alert:${alert.id}`;
-  return <CompactAlertCard {...alert} style={style} unread={!isRead(key)} tone={alert.category === 'Critical' ? 'critical' : alert.category === 'Weather' ? 'warning' : 'info'} onPress={() => { markAsRead(key); onPress(alert); }} />;
+  return <CompactAlertCard {...alert} style={style} unread={!isRead(key)} expired={alert.status === 'Expired'} tone={alert.category === 'Critical' ? 'critical' : alert.category === 'Weather' ? 'warning' : 'info'} onPress={() => { markAsRead(key); onPress(alert); }} />;
 }

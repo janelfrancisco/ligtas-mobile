@@ -285,6 +285,7 @@ function ReportCard({
     reporter={report.reporter}
     timestamp={report.status === 'Verified' ? report.verifiedAt || report.submittedAt : report.submittedAt}
     verification={report.status}
+    resolutionDate={report.resolutionDate}
     photoColor={report.photoColor ?? '#CBD5E1'}
     photoUrl={report.photoUrl}
     waterLevel={report.waterLevel}
