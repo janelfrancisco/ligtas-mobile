@@ -8,7 +8,9 @@ export async function backendOperation<T=any>(path:string,body?:unknown,method='
  try{
   const response=await fetch(base+'/'+path,{method,signal:controller.signal,headers:{Accept:'application/json',...(body!==undefined?{'Content-Type':'application/json'}:{}),...(token?{Authorization:'Bearer '+token}:{})},...(body!==undefined?{body:JSON.stringify(body)}:{})});
   const payload=await response.json().catch(()=>null);
-  if(!response.ok)throw new Error(payload?.error || 'The operation could not be completed.');
+  if(!response.ok)throw Object.assign(new Error(payload?.error || 'The operation could not be completed.'), {
+    status: response.status, code: payload?.code || (response.status >= 500 || response.status === 429 ? 'unavailable' : 'request-rejected'),
+  });
   return payload?.data as T;
  }finally{clearTimeout(timer);}
 }

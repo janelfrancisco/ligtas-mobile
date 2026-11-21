@@ -270,6 +270,7 @@ test('official activation switches a regular or manual-emergency resident and an
         useReducer: () => [state, (action: any) => { state = reduceEmergencyViewState(state, action); }],
         useEffect: (callback: () => any) => { cleanup = callback(); } },
       'react-native': { Alert: { alert: (...args: any[]) => notices.push(args) }, AppState: { currentState: 'active', addEventListener: () => ({ remove() {} }) } },
+      'expo-network': { addNetworkStateListener: () => ({ remove() {} }), getNetworkStateAsync: async () => ({ isConnected: true }) },
       '@react-native-async-storage/async-storage': { __esModule: true, default: { getItem: async (key: string) => cache.get(key) ?? null, setItem: async (key: string, value: string) => { cache.set(key, value); } } },
       'firebase/firestore': { doc: () => ({}), getDocFromServer: () => startup, onSnapshot: (_ref: any, _options: any, next: any) => { snapshot = next; return () => {}; } },
       '@/contexts/AuthContext': { useAuth: () => ({ user: { id: 'resident', role: 'RESIDENT' }, initializing: false }) },

@@ -3,6 +3,13 @@ export type AppLanguage = 'English' | 'Filipino';
 export const LANGUAGE_STORAGE_KEY = 'ligtas:language';
 
 const filipino: Record<string, string> = {
+  'Already checked in': 'Naka-check in na',
+  'Attendance already processed': 'Naproseso na ang attendance',
+  'These residents are already registered at an evacuation center. No additional people were counted.': 'Nakatala na ang mga residenteng ito sa evacuation center. Walang karagdagang taong ibinilang.',
+  'This attendance was already processed. No additional people were counted.': 'Naproseso na ang attendance na ito. Walang karagdagang taong ibinilang.',
+  'Attendance confirmed. Only eligible members were counted.': 'Kumpirmado ang attendance. Mga kwalipikadong miyembro lamang ang ibinilang.',
+  'Barangay Official · Emergency Mode': 'Opisyal ng Barangay · Emergency Mode',
+  'Dismiss': 'Isara',
   'A password reset link was sent via email.': 'Naipadala sa email ang link para i-reset ang password.',
   'Your report has been saved for verification.': 'Nai-save ang iyong ulat para sa beripikasyon.',
   'Your report has been saved.': 'Nai-save ang iyong ulat.',

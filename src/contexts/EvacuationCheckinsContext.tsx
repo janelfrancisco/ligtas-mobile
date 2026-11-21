@@ -1,13 +1,17 @@
 import { createContext, useCallback, ReactNode, useContext, useEffect, useMemo, useState } from 'react';
-import { collection, onSnapshot, query, where } from 'firebase/firestore';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Network from 'expo-network';
 import { AppState } from 'react-native';
 
 import { useAuth } from '@/contexts/AuthContext';
-import { db } from '@/services/firebase';
+import { backendOperation } from '@/services/backendOperation';
+import { watchUploadedAttendance } from '@/services/outbox';
+import { watchAttendanceCenters } from '@/services/operationalCache';
 
 import { queueAttendance, type AttendanceInput } from '@/services/attendance';
+import type { AttendanceOutcome } from '@/services/outbox';
 import { isForegroundTransition } from '@/services/accountActivity';
-import { checkinEventTime, recentCheckins } from '@/services/recentCheckins';
+import { recentCheckins } from '@/services/recentCheckins';
 
 export type EvacuationCheckin = {
   status?: string;
@@ -30,7 +34,7 @@ type Value = {
   recent: EvacuationCheckin[];
   checkinsToday: number;
   hasCheckin: (householdId: string, evacuationCenter: string) => boolean;
-  recordCheckin: (checkin: Omit<EvacuationCheckin, 'id' | 'recordedAt' | 'recordedBy'>) => Promise<boolean>;
+  recordCheckin: (checkin: AttendanceInput) => Promise<AttendanceOutcome | { status: 'queued' }>;
 };
 
 const Context = createContext<Value | undefined>(undefined);
@@ -45,43 +49,49 @@ export function EvacuationCheckinsProvider({ children }: { children: ReactNode }
   const { entries: recent, nextChangeAt } = useMemo(() => recentCheckins(checkins, snapshot.now), [checkins, snapshot.now]);
 
   useEffect(() => {
-    if (initializing || !scope) return;
-    const records = query(collection(db, 'evacuationRecords'), ...(user?.role === 'LGU_ADMIN' ? [] : [where('barangayId', '==', user?.barangayId ?? '__unassigned__')]));
-    const listen = () => onSnapshot(records, { includeMetadataChanges: true }, (result) => {
-      const entries = result.docs.map((item) => {
-        const data = item.data();
-        return {
-          id: item.id,
-          status: data.status ?? 'checked_in',
-          householdId: String(data.householdId ?? ''),
-          householdName: typeof data.householdName === 'string' ? data.householdName : undefined,
-          householdDisplayId: typeof data.householdDisplayId === 'string' ? data.householdDisplayId
-            : typeof data.householdReference === 'string' ? data.householdReference : undefined,
-          evacuationCenterId: typeof data.evacuationCenterId === 'string' ? data.evacuationCenterId : undefined,
-          evacuationCenter: String(data.evacuationCenter ?? data.centerName ?? ''),
-          memberIds: Array.isArray(data.memberIds) ? data.memberIds.map(String) : [],
-          memberNames: Array.isArray(data.memberNames) ? data.memberNames.map(String) : undefined,
-          recordedAt: checkinEventTime(data),
-          recordedBy: typeof data.recordedBy === 'string' ? data.recordedBy : null,
-        };
-      });
-      setSnapshot((previous) => ({ scope, now: Date.now(), records: result.metadata.fromCache && !entries.length && previous.scope === scope ? previous.records : entries }));
-    }, (error) => {
-      console.error('Evacuation check-in sync failed:', error);
-      setSnapshot({ scope, records: EMPTY_CHECKINS, now: Date.now() });
+    if (initializing || !scope || !user?.id) return;
+    let active = true, live = false, fetching = false, queued = false, catalog = '';
+    const key = 'ligtas:attendance-records:' + scope;
+    void AsyncStorage.getItem(key).then(cached => {
+      if (active && !live && cached) setSnapshot({ scope, records: JSON.parse(cached), now: Date.now() });
+    }).catch(() => undefined);
+    const refresh = () => {
+      if (!active) return;
+      if (fetching) { queued = true; return; }
+      fetching = true; queued = false;
+      void backendOperation<EvacuationCheckin[]>('evacuation-centers/attendance', undefined, 'GET').then(records => {
+        if (!active || !Array.isArray(records)) return;
+        live = true;
+        setSnapshot({ scope, records, now: Date.now() });
+        void AsyncStorage.setItem(key, JSON.stringify(records)).catch(() => undefined);
+      }).catch(error => {
+        if (active && [401, 403].includes(error?.status)) {
+          live = true;
+          setSnapshot({ scope, records: EMPTY_CHECKINS, now: Date.now() });
+          void AsyncStorage.removeItem(key).catch(() => undefined);
+        }
+      }).finally(() => { fetching = false; if (active && queued) refresh(); });
+    };
+    refresh();
+    const stopCenters = watchAttendanceCenters(centers => {
+      const next = centers.map(center => [center.id, center.occupied, center.status].join(':')).join('|');
+      if (catalog && next !== catalog) refresh();
+      catalog = next;
+    }, () => undefined);
+    const stopOutbox = watchUploadedAttendance(refresh);
+    let connected: boolean | null = null;
+    const network = Network.addNetworkStateListener(value => {
+      const next = value.isConnected === false || value.isInternetReachable === false ? false : value.isConnected === true ? true : null;
+      if (next === true && connected !== true) refresh();
+      if (next !== null) connected = next;
     });
-    let stop = listen();
     let previousState = AppState.currentState;
-    const subscription = AppState.addEventListener('change', (next) => {
-      if (isForegroundTransition(previousState, next)) {
-        setSnapshot((previous) => ({ ...previous, now: Date.now() }));
-        stop();
-        stop = listen();
-      }
+    const subscription = AppState.addEventListener('change', next => {
+      if (isForegroundTransition(previousState, next)) refresh();
       previousState = next;
     });
-    return () => { stop(); subscription.remove(); };
-  }, [initializing, scope, user?.role, user?.barangayId]);
+    return () => { active = false; stopCenters(); stopOutbox(); subscription.remove(); network.remove(); };
+  }, [initializing, scope, user?.id]);
 
   useEffect(() => {
     if (nextChangeAt === null) return;
@@ -94,8 +104,8 @@ export function EvacuationCheckinsProvider({ children }: { children: ReactNode }
   )), [checkins]);
 
   const recordCheckin = async (checkin: AttendanceInput) => {
-    await queueAttendance(checkin);
-    return true;
+    const result = await queueAttendance(checkin);
+    return 'outcome' in result && result.outcome ? result.outcome : { status: 'queued' as const };
   };
 
   const value = useMemo(() => ({

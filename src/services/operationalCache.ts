@@ -21,8 +21,23 @@ function cachedSubscription<T>(key: string, watch: (next: (items: T[]) => void, 
   }, onError);
   return () => { active = false; stop(); };
 }
+const attendanceListeners = new Set<{ next: (items: EvacuationCenter[]) => void; error: () => void }>();
+let attendanceStop: (() => void) | null = null;
+let attendanceCenters: EvacuationCenter[] | null = null;
 export function watchAttendanceCenters(onChange: (items: EvacuationCenter[]) => void, onError: () => void) {
-  return cachedSubscription('ligtas:attendance-centers', watchEvacuationCenters, items => onChange([...items].sort((left,right) => centerAvailabilityRank(left) - centerAvailabilityRank(right))), onError);
+  const listener = { next: onChange, error: onError };
+  attendanceListeners.add(listener);
+  if (attendanceCenters) onChange(attendanceCenters);
+  if (!attendanceStop) {
+    attendanceStop = cachedSubscription('ligtas:attendance-centers', watchEvacuationCenters, items => {
+      attendanceCenters = [...items].sort((left, right) => centerAvailabilityRank(left) - centerAvailabilityRank(right));
+      attendanceListeners.forEach(item => item.next(attendanceCenters!));
+    }, () => attendanceListeners.forEach(item => item.error()));
+  }
+  return () => {
+    attendanceListeners.delete(listener);
+    if (!attendanceListeners.size) { attendanceStop?.(); attendanceStop = null; }
+  };
 }
 export function watchSavedContacts(onChange: (items: EmergencyContact[]) => void, onError: () => void) {
   return cachedSubscription('ligtas:emergency-contacts', watchEmergencyContacts, onChange, onError);

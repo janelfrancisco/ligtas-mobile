@@ -42,7 +42,7 @@ function QueuedItem({ job }: { job: OutboxJob }) {
   const [expanded, setExpanded] = useState(false);
   const [busy, setBusy] = useState(false);
   const kind = job.kind === 'report' ? 'Report' : 'Attendance';
-  const status = job.failed ? 'Upload failed' : 'Pending upload';
+  const status = job.resolved === 'already_checked_in' ? 'Already checked in' : job.resolved ? 'Attendance already processed' : job.failed ? 'Upload failed' : 'Pending upload';
   const color = job.failed ? colors.danger : colors.primary;
   const location = job.payload.input?.location ?? job.payload.evacuationCenter;
   const act = async (discard: boolean) => {
@@ -60,7 +60,7 @@ function QueuedItem({ job }: { job: OutboxJob }) {
     {expanded ? <View style={styles.details}>
       {typeof location === 'string' && location ? <Text style={styles.copy} translate={false}>{location}</Text> : null}
       <Text style={styles.copy}>{job.error ?? 'Saved on this device. Waiting to upload.'}</Text>
-      {job.failed ? <View style={styles.actions}>
+      {job.resolved ? <Pressable accessibilityRole="button" disabled={busy} style={styles.action} onPress={() => act(true)}><Text style={{ color: colors.primary }}>Dismiss</Text></Pressable> : job.failed ? <View style={styles.actions}>
         <Pressable accessibilityRole="button" disabled={busy} style={styles.action} onPress={() => act(false)}><Text style={{ color: colors.primary }}>Retry</Text></Pressable>
         <Pressable accessibilityRole="button" disabled={busy} style={styles.action} onPress={() => Alert.alert(t('Remove unsent record?'), t('This removes the saved item from this device.'), [{ text: t('Cancel') }, { text: t('Remove'), style: 'destructive', onPress: () => { void act(true); } }])}><Text style={{ color: colors.danger }}>Remove</Text></Pressable>
       </View> : null}

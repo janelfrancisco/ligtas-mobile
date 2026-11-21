@@ -1,10 +1,11 @@
-import { evacuationCenterStatus } from '@/services/evacuationCenterMetrics';
 import { doc, getDoc, getDocFromServer, runTransaction, serverTimestamp } from 'firebase/firestore';
 import { auth, db } from '@/services/firebase';
-import { enqueue, registerOutboxHandler, type OutboxJob } from '@/services/outbox';
-import { planAttendance } from '@/services/attendanceValidation';
+import { enqueue, registerOutboxHandler, type AttendanceOutcome, type OutboxJob } from '@/services/outbox';
 import { readWithTimeout } from '@/services/readTimeout';
-import { normalizeUserRole } from '@/services/validation';
+import { normalizeUserRole, parseHouseholdQr } from '@/services/validation';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { backendOperation } from '@/services/backendOperation';
+import type { HouseholdRecord } from '@/services/households';
 
 export type AttendanceInput = {
   householdId: string; householdName?: string; evacuationCenterId?: string; evacuationCenter: string;
@@ -20,44 +21,22 @@ async function officialProfile() {
 }
 export function queueAttendance(input: AttendanceInput) {
   if (!input.evacuationCenterId || !input.memberIds.length) throw new Error('Choose a center and at least one present member.');
-  return enqueue('checkin', input);
+  return enqueue('checkin', input, true);
 }
 async function saveAttendance(job: OutboxJob) {
-  const official = await officialProfile();
-  if (official.uid !== job.ownerId) throw new Error('Sign in to the account that saved this attendance.');
+  if (auth.currentUser?.uid !== job.ownerId) throw new Error('Sign in to the account that saved this attendance.');
   const input = job.payload as AttendanceInput;
-  const recordRef = doc(db, 'evacuationRecords', job.id);
-  const centerRef = doc(db, 'evacuationCenters', input.evacuationCenterId!);
-  const activeRef = doc(db, 'activeEvacuations', input.householdId);
-  await runTransaction(db, async (transaction) => {
-    const record = await transaction.get(recordRef);
-    if (record.exists()) return;
-    const center = (await transaction.get(centerRef)).data();
-    const active = (await transaction.get(activeRef)).data();
-    const household = input.manual ? null : (await transaction.get(doc(db, 'households', input.householdId))).data();
-    if (!center) throw new Error('Evacuation center no longer exists.');
-    if (!input.manual && !household) throw new Error('Household not found.');
-    const barangayId = household?.barangayId ?? official.barangayId;
-    if (!barangayId || (official.role !== 'LGU_ADMIN' && barangayId !== official.barangayId)) throw new Error('This household belongs to another barangay.');
-    const existing: string[] = active?.memberIds ?? [];
-    const occupied = Number(center.occupied ?? center.currentOccupancy ?? center.occupancyCount ?? 0);
-    const capacity = Number(center.capacity ?? center.maxCapacity ?? 0);
-    const plan = planAttendance({ selected: input.memberIds, existing, centerId: input.evacuationCenterId!,
-      activeCenterId: active?.evacuationCenterId, occupied, capacity, closed: ['CLOSED', 'UNAVAILABLE'].includes(evacuationCenterStatus(center)),
-      validMembers: household?.members?.map((member: any) => String(member.id)) });
-    const memberIds = plan.added;
-    const absentMemberIds = household ? household.members.map((member: any) => String(member.id)).filter((id: string) => !input.memberIds.includes(id) && !existing.includes(id)) : [];
-    transaction.set(recordRef, { ...input, memberIds, absentMemberIds, barangayId,
-      memberNames: memberIds.map((id) => input.memberNames?.[input.memberIds.indexOf(id)] ?? id),
-      peopleCount: memberIds.length, status: 'checked_in', recordedBy: official.uid, recordedByName: official.name ?? 'Official',
-      recordedAt: serverTimestamp(), observedAt: job.createdAt, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
-    transaction.set(activeRef, { householdId: input.householdId, evacuationCenterId: input.evacuationCenterId,
-      memberIds: plan.active, barangayId, lastAttendanceId: job.id, updatedAt: serverTimestamp() });
-    transaction.update(centerRef, { occupied: occupied + memberIds.length, currentOccupancy: occupied + memberIds.length,
-      occupancyCount: occupied + memberIds.length, lastAttendanceId: job.id, updatedAt: serverTimestamp() });
-  });
+  const result = await backendOperation<AttendanceOutcome>('evacuation-centers/' + encodeURIComponent(input.evacuationCenterId!) + '/attendance',
+    { ...input, id: job.id, observedAt: job.createdAt, ...(job.duplicateReviewOnly ? { duplicateReviewOnly: true } : {}) });
+  if (!result || !['checked_in', 'already_checked_in', 'already_processed'].includes(result.status)
+    || !Number.isSafeInteger(result.addedCount) || result.addedCount < 0) throw new Error('The server did not confirm attendance. Your saved item can be retried.');
+  return result;
 }
-export async function checkoutAttendance(id: string) {
+export async function checkoutAttendance(id: string, centerId?: string) {
+  if (centerId) {
+    await backendOperation('evacuation-centers/' + encodeURIComponent(centerId) + '/attendance/' + encodeURIComponent(id) + '/checkout');
+    return;
+  }
   const official = await officialProfile();
   const ref = doc(db, 'evacuationRecords', id);
   await runTransaction(db, async (transaction) => {
@@ -88,5 +67,25 @@ export async function checkoutAttendance(id: string) {
     }
     throw error;
   });
+}
+export async function getAttendanceHousehold(value: string, centerId: string): Promise<HouseholdRecord | null> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) throw new Error('Please log in first.');
+  const reference = parseHouseholdQr(value), key = 'ligtas:attendance-household:' + uid + ':' + centerId + ':' + reference;
+  try {
+    const result = await backendOperation<any>('evacuation-centers/' + encodeURIComponent(centerId) + '/household', { reference });
+    if (auth.currentUser?.uid !== uid) throw new Error('Please sign in again.');
+    if (!result?.id || !Array.isArray(result.members)) throw new Error('The server did not confirm this household.');
+    const household: HouseholdRecord = { ...result, street: '', contact: '', head: typeof result.head === 'string' ? result.head : '', barangay: result.barangayId ?? '' };
+    await AsyncStorage.setItem(key, JSON.stringify(household)).catch(() => undefined);
+    return household;
+  } catch (error) {
+    if (auth.currentUser?.uid !== uid) throw new Error('Please sign in again.');
+    if ((error as { code?: string }).code !== 'unavailable' && (error as Error).name !== 'AbortError' && !/network|offline|fetch|timed out/i.test(String(error))) throw error;
+    const cached = await AsyncStorage.getItem(key) ?? await AsyncStorage.getItem('ligtas:household:' + uid + ':' + reference);
+    if (auth.currentUser?.uid !== uid) throw new Error('Please sign in again.');
+    if (!cached) throw new Error('This household is not available offline. Use manual registration.');
+    return JSON.parse(cached);
+  }
 }
 registerOutboxHandler('checkin', saveAttendance);

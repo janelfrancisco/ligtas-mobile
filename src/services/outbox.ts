@@ -5,10 +5,14 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { Platform } from 'react-native';
 import { auth } from '@/services/firebase';
 
-export type OutboxJob = { id: string; ownerId: string; kind: 'report' | 'checkin'; payload: any; createdAt: string; error?: string; failed?: boolean };
-type Handler = (job: OutboxJob) => Promise<void>;
+export type AttendanceOutcome = { status: 'checked_in' | 'already_checked_in' | 'already_processed'; addedCount: number; duplicateCount: number; centerId: string };
+export type OutboxJob = { id: string; ownerId: string; kind: 'report' | 'checkin'; payload: any; createdAt: string; error?: string; failed?: boolean; duplicateReviewOnly?: boolean; resolved?: 'already_checked_in' | 'already_processed' };
+type Handler = (job: OutboxJob) => Promise<void | AttendanceOutcome>;
 const handlers = new Map<string, Handler>();
 const listeners = new Set<() => void>();
+const attendanceListeners = new Set<() => void>();
+export function watchUploadedAttendance(listener: () => void) { attendanceListeners.add(listener); return () => { attendanceListeners.delete(listener); }; }
+const completed = new Map<string, AttendanceOutcome>();
 let running: Promise<void> | null = null;
 const prefix = (uid: string) => `ligtas:outbox:${uid}:`;
 const key = (job: OutboxJob) => `${prefix(job.ownerId)}${job.id}`;
@@ -24,7 +28,7 @@ export async function listOutbox(uid = auth.currentUser?.uid) {
 export async function saveOutboxJob(job: OutboxJob) {
   await AsyncStorage.setItem(key(job), JSON.stringify(job)); emit();
 }
-export async function enqueue(kind: OutboxJob['kind'], payload: any) {
+export async function enqueue(kind: OutboxJob['kind'], payload: any, waitForUpload = false) {
   const ownerId = auth.currentUser?.uid;
   if (!ownerId) throw new Error('Please log in before saving a record.');
   const id = Crypto.randomUUID();
@@ -39,8 +43,13 @@ export async function enqueue(kind: OutboxJob['kind'], payload: any) {
   }
   const job: OutboxJob = { id, ownerId, kind, payload: { ...payload, ...(payload.input ? { input: { ...payload.input, photoUri: photoUri ?? null } } : {}) }, createdAt: new Date().toISOString() };
   await saveOutboxJob(job);
-  void flushOutbox().catch(() => undefined);
-  return { queued: true, id };
+  if (!waitForUpload) { void flushOutbox().catch(() => undefined); return { queued: true as const, id }; }
+  await flushOutbox();
+  const outcome = completed.get(key(job)); completed.delete(key(job));
+  if (auth.currentUser?.uid !== ownerId) throw new Error('Sign in to the account that saved this attendance.');
+  const remaining = (await listOutbox(ownerId)).find(item => item.id === id);
+  if (remaining?.failed) throw new Error(remaining.error || 'Unable to synchronize attendance. Your saved item can be retried.');
+  return { queued: !outcome, id, outcome };
 }
 export async function discardOutbox(job: OutboxJob) {
   if (auth.currentUser?.uid !== job.ownerId) throw new Error('Please sign in to the account that saved this item.');
@@ -67,15 +76,32 @@ export async function flushOutbox() {
     if (network.isConnected === false || network.isInternetReachable === false) return;
     for (const job of await listOutbox(uid)) {
       if (auth.currentUser?.uid !== uid) break;
-      if (job.failed) continue;
+      if (job.resolved) continue;
+      // Older builds incorrectly stored confirmed duplicates as failed uploads.
+      // Recheck these with the authoritative attendance transaction, never infer success from the old text.
+      if (job.failed && !(job.kind === 'checkin' && /already checked in/i.test(job.error ?? ''))) continue;
       const handler = handlers.get(job.kind);
       if (!handler) continue;
       try {
-        await handler(job);
-        await removeJob(job);
+        if (job.kind === 'checkin' && job.failed && /already checked in/i.test(job.error ?? '')) {
+          // Preserve this intent through network failures and future manual retries.
+          job.duplicateReviewOnly = true;
+          await saveOutboxJob(job);
+        }
+        const result = await handler(job);
+        if (auth.currentUser?.uid !== uid) break;
+        if (result) {
+          attendanceListeners.forEach(listener => listener());
+          completed.set(key(job), result);
+          if (completed.size > 100) completed.delete(completed.keys().next().value!);
+        }
+        if (result && result.status !== 'checked_in') {
+          await saveOutboxJob({ ...job, failed: false, resolved: result.status,
+            error: result.status === 'already_checked_in' ? 'These residents are already registered at an evacuation center. No additional people were counted.' : 'This attendance was already processed. No additional people were counted.' });
+        } else await removeJob(job);
       } catch (error) {
         const code = (error as { code?: string }).code;
-        const temporary = ['unavailable', 'deadline-exceeded', 'auth/network-request-failed', 'aborted'].includes(code ?? '') || /network|offline|timed out|fetch/i.test(String(error));
+        const temporary = ['unavailable', 'deadline-exceeded', 'auth/network-request-failed', 'aborted', 'resource-exhausted'].includes(code ?? '') || (error as Error).name === 'AbortError' || /network|offline|timed out|fetch/i.test(String(error));
         await saveOutboxJob({ ...job, error: temporary ? 'Waiting for a connection. Your record is saved on this device.' : (error instanceof Error ? error.message : 'Unable to upload. Please review and retry.'), failed: !temporary });
         if (temporary) break;
       }

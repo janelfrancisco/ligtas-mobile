@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { doc, getDocFromServer, onSnapshot } from 'firebase/firestore';
 import { Alert, AppState } from 'react-native';
+import * as Network from 'expo-network';
 import { createContext, useContext, useEffect, useReducer, useRef, type ReactNode } from 'react';
 
 import { useAuth } from '@/contexts/AuthContext';
@@ -33,7 +34,8 @@ export function EmergencyModeProvider({ children }: { children: ReactNode }) {
   const { t } = useLanguage();
   const translate = useRef(t);
   useEffect(() => { translate.current = t; }, [t]);
-  const uid = user?.role === 'RESIDENT' ? user.id : null;
+  const uid = user?.id ?? null;
+  const resident = user?.role === 'RESIDENT';
   const [state, dispatch] = useReducer(reduceEmergencyViewState, INITIAL_EMERGENCY_VIEW_STATE);
 
   useEffect(() => {
@@ -45,6 +47,11 @@ export function EmergencyModeProvider({ children }: { children: ReactNode }) {
     let verified = false;
     let serverUpdates = 0;
     let listenerFailed = false;
+    let refreshInFlight = false;
+    let refreshQueued = false;
+    let requestVersion = 0;
+    let connected: boolean | null = null;
+    let networkEvents = 0;
     let previousAppState = AppState.currentState;
     const announced = new Set<string>();
     const announceActivation = (next: EmergencyModeState) => {
@@ -56,7 +63,9 @@ export function EmergencyModeProvider({ children }: { children: ReactNode }) {
       void AsyncStorage.getItem(key).catch(() => null).then(previous => {
         if (!active || previous === revision || !mode?.active
           || mode.revision !== next.revision || mode.changedAtMillis !== next.changedAtMillis) return;
-        Alert.alert(translate.current('Emergency mode activated'), translate.current('LGU or MDRRMO personnel activated emergency mode. Your resident interface is now in emergency mode.'));
+        Alert.alert(translate.current('Emergency mode activated'), translate.current(resident
+          ? 'LGU or MDRRMO personnel activated emergency mode. Your resident interface is now in emergency mode.'
+          : 'Official Emergency Mode is active.'));
         void AsyncStorage.setItem(key, revision).catch(() => undefined);
       });
     };
@@ -102,39 +111,63 @@ export function EmergencyModeProvider({ children }: { children: ReactNode }) {
     };
     let stopListening = listen();
     const refreshFromServer = () => {
+      if (!active) return;
+      if (refreshInFlight) { refreshQueued = true; return; }
+      refreshInFlight = true;
+      refreshQueued = false;
+      const request = ++requestVersion;
       const latestUpdate = serverUpdates;
       void getDocFromServer(setting).then((snapshot) => {
-        if (serverUpdates === latestUpdate) apply(normalizeEmergencyMode(snapshot.data()), false);
-      }).catch(() => undefined);
+        if (active && request === requestVersion && serverUpdates === latestUpdate) apply(normalizeEmergencyMode(snapshot.data()), false);
+      }).catch(() => undefined).finally(() => {
+        if (request !== requestVersion) return;
+        refreshInFlight = false;
+        if (active && refreshQueued && connected !== false) refreshFromServer();
+      });
     };
     refreshFromServer();
+    const resume = () => {
+      if (!active) return;
+      if (listenerFailed) { stopListening(); stopListening = listen(); }
+      refreshFromServer();
+    };
+    const networkState = (value: Network.NetworkState) => {
+      const next = value.isConnected === false || value.isInternetReachable === false ? false
+        : value.isConnected === true ? true : null;
+      if (next === false) { connected = false; requestVersion += 1; refreshInFlight = false; refreshQueued = false; return; }
+      if (next === true && connected !== true) {
+        const reconnect = connected === false;
+        connected = true;
+        if (reconnect || !refreshInFlight) resume();
+      }
+    };
+    const network = Network.addNetworkStateListener(value => { networkEvents++; networkState(value); });
+    void Network.getNetworkStateAsync().then(value => { if (active && !networkEvents) networkState(value); }).catch(() => undefined);
     const subscription = AppState.addEventListener('change', (next) => {
       const resumed = isForegroundTransition(previousAppState, next);
       previousAppState = next;
       if (!resumed) return;
-      if (listenerFailed) {
-        stopListening();
-        stopListening = listen();
-      }
-      refreshFromServer();
+      resume();
     });
 
     return () => {
       active = false;
+      requestVersion += 1;
       clearTimeout(startupTimer);
       stopListening();
       subscription.remove();
+      network.remove();
       dispatch({ type: 'reset', uid });
     };
-  }, [initializing, uid]);
+  }, [initializing, uid, resident]);
 
   const current = uid && uid === state.uid ? state : INITIAL_EMERGENCY_VIEW_STATE;
   return <Context.Provider value={{
     mode: current.mode,
     active: current.mode?.active ?? null,
-    viewActive: emergencyViewActive(current),
+    viewActive: resident ? emergencyViewActive(current) : current.mode?.active === true,
     loading: initializing || (Boolean(uid) && !current.ready),
-    setViewMode: (active) => { if (uid) dispatch({ type: 'select', uid, active }); },
+    setViewMode: (active) => { if (uid && resident) dispatch({ type: 'select', uid, active }); },
   }}>{children}</Context.Provider>;
 }
 

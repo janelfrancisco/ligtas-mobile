@@ -1,4 +1,4 @@
-import { checkinCenterDirectory } from '@/services/checkinCenterDirectory';
+import { checkinCenterDirectory, normalizeCenterBarangay } from '@/services/checkinCenterDirectory';
 import { useDeviceLocation } from '@/hooks/useDeviceLocation';
 import { useAuth } from '@/contexts/AuthContext';
 import { SearchBar } from '@/components/search/SearchBar';
@@ -17,7 +17,8 @@ import type { EvacuationCenter } from "@/components/map/EvacuationCenterCard";
 import { useEvacuationCheckins } from "@/contexts/EvacuationCheckinsContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useAndroidBack } from '@/hooks/useAndroidBack';
-import { getHousehold, type HouseholdRecord } from "@/services/households";
+import type { HouseholdRecord } from "@/services/households";
+import { getAttendanceHousehold } from '@/services/attendance';
 import { watchAttendanceCenters } from "@/services/operationalCache";
 import { colors, fontFamily, radius, spacing, typography } from "@/theme";
 
@@ -57,7 +58,9 @@ export default function OfficialQrScan() {
   const [selectedMembers, setSelectedMembers] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [outcome, setOutcome] = useState<'checked_in' | 'already_checked_in' | 'already_processed' | 'queued'>('queued');
   const selectedCenterAvailable = centers.some(item => item.id === center?.id && ['OPEN', 'NEARLY FULL'].includes(item.status));
+  const selectedCenterScannable = centers.some(item => item.id === center?.id && ['OPEN', 'NEARLY FULL', 'FULL'].includes(item.status));
   useAndroidBack(() => {
     if (loading) return true;
     if (stage === 'center') return false;
@@ -75,7 +78,13 @@ export default function OfficialQrScan() {
   );
 
   const selectCenter = (item: EvacuationCenter) => {
-    if (!['OPEN', 'NEARLY FULL'].includes(item.status)) {
+    if (user?.role === 'BARANGAY_OFFICIAL' && normalizeCenterBarangay(item.barangay) !== normalizeCenterBarangay(user.barangayId)) {
+      setError('You are not authorized to operate this evacuation center.');
+      return;
+    }
+    // Full centers still allow a scan to confirm existing occupants. The server
+    // accepts duplicates only and rejects any additions beyond capacity.
+    if (!['OPEN', 'NEARLY FULL', 'FULL'].includes(item.status)) {
       setError('This center cannot accept new check-ins. Choose an available center.');
       return;
     }
@@ -102,7 +111,8 @@ export default function OfficialQrScan() {
     setLoading(true);
     setError("");
     try {
-      const record = await getHousehold(id);
+      if (!center) return;
+      const record = await getAttendanceHousehold(id, center.id);
       if (!record) {
         setError("Household not found.");
         return;
@@ -124,7 +134,7 @@ export default function OfficialQrScan() {
   const submitCheckin = () => {
     if (!center || !household) return;
     const latestCenter = centers.find(item => item.id === center.id);
-    if (!latestCenter || !['OPEN', 'NEARLY FULL'].includes(latestCenter.status)) {
+    if (!latestCenter || !['OPEN', 'NEARLY FULL', 'FULL'].includes(latestCenter.status)) {
       setError('This center cannot accept new check-ins. Choose an available center.');
       return;
     }
@@ -157,11 +167,8 @@ export default function OfficialQrScan() {
                 memberIds: selectedMembers,
                 memberNames,
               });
-              if (saved) setStage("success");
-              else
-                setError(
-                  "This household is already checked in at this center.",
-                );
+              setOutcome(saved.status);
+              setStage("success");
             } catch (err) {
               setError(
                 err instanceof Error
@@ -208,7 +215,7 @@ export default function OfficialQrScan() {
                 const tone = item.status === 'OPEN' ? styles.centerAvailable : item.status === 'NEARLY FULL' ? styles.centerNearlyFull : item.status === 'FULL' ? styles.centerFull : styles.centerUnavailable;
                 return <View key={item.id}>
                   {(index === 0 || orderedCenters[index-1].group !== group) && <Text style={styles.centerGroupTitle}>{group === 0 ? 'Your barangay' : group === 1 ? 'Nearby centers' : 'Other centers'}</Text>}
-                  <Pressable disabled={!available} accessibilityState={{disabled: !available}} accessibilityRole="button" accessibilityLabel={item.name + ', ' + (item.barangay || 'Barangay not recorded') + ', ' + label} style={({pressed})=>[styles.centerCard,pressed&&styles.pressed]} onPress={()=>selectCenter(item)}>
+                  <Pressable disabled={!available && item.status !== 'FULL'} accessibilityState={{disabled: !available && item.status !== 'FULL'}} accessibilityRole="button" accessibilityLabel={item.name + ', ' + (item.barangay || 'Barangay not recorded') + ', ' + label} style={({pressed})=>[styles.centerCard,pressed&&styles.pressed]} onPress={()=>selectCenter(item)}>
                     <View style={styles.centerIcon}><Ionicons name="home-outline" size={21} color={available ? colors.primary : colors.text.disabled}/></View>
                     <View style={styles.centerCopy}>
                       <Text style={styles.centerName}>{item.name}</Text>
@@ -362,7 +369,7 @@ export default function OfficialQrScan() {
             <PrimaryButton
               title={loading ? "Saving..." : "Check In Household"}
               fullWidth
-              disabled={loading || !selectedCenterAvailable}
+              disabled={loading || !selectedCenterScannable}
               onPress={submitCheckin}
               style={styles.submit}
             />
@@ -427,7 +434,7 @@ export default function OfficialQrScan() {
                 }
                 setLoading(true);
                 try {
-                  await recordCheckin({
+                  const saved = await recordCheckin({
                     householdId: "MANUAL-" + Crypto.randomUUID(),
                     householdName: manualName.trim(),
                     evacuationCenter: center.name,
@@ -437,6 +444,7 @@ export default function OfficialQrScan() {
                     memberNames: names,
                     memberIds: names.map((_, index) => String(index)),
                   });
+                  setOutcome(saved.status);
                   setManualName("");
                   setManualMembers("");
                   setManualContact("");
@@ -464,10 +472,9 @@ export default function OfficialQrScan() {
             <View style={styles.successIcon}>
               <Ionicons name="checkmark" size={38} color="#15803D" />
             </View>
-            <Text style={styles.successTitle}>Attendance saved.</Text>
+            <Text style={styles.successTitle}>{outcome === 'already_checked_in' ? 'Already checked in' : outcome === 'already_processed' ? 'Attendance already processed' : outcome === 'queued' ? 'Pending upload' : 'Attendance saved.'}</Text>
             <Text style={styles.successText}>
-              Saved on this device. Attendance uploads when a connection is
-              available.
+              {outcome === 'already_checked_in' ? 'These residents are already registered at an evacuation center. No additional people were counted.' : outcome === 'already_processed' ? 'This attendance was already processed. No additional people were counted.' : outcome === 'checked_in' ? 'Attendance confirmed. Only eligible members were counted.' : 'Saved on this device. Attendance uploads when a connection is available.'}
             </Text>
             <PrimaryButton
               title="Scan another household"

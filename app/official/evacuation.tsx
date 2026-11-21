@@ -33,7 +33,7 @@ export default function OfficialEvacuation() {
       if (checkoutBusy.current) return;
       checkoutBusy.current = true;
       setBusy(ids[0]);
-      try { for (const id of ids) await checkoutAttendance(id); }
+      try { for (const id of ids) await checkoutAttendance(id, checkins.find(item => item.id === id)?.evacuationCenterId); }
       catch (error) { Alert.alert(t('Unable to check out'), t(error instanceof Error ? error.message : 'Please try again.')); }
       finally { checkoutBusy.current = false; setBusy(null); }
     } },
