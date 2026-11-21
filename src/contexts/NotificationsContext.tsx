@@ -112,7 +112,8 @@ function alertBarangayValues(data: any) {
   return values.map((value) => normalizeBarangay(String(value ?? ''))).filter(Boolean);
 }
 
-function isAlertRelevantToUser(data: any, user: User | null) {
+type NotificationRecipient = Pick<User, 'id' | 'role' | 'barangayId'>;
+function isAlertRelevantToUser(data: any, user: NotificationRecipient | null) {
   if (!user) return false;
   if (user.role === 'LGU_ADMIN') return true;
 
@@ -136,7 +137,7 @@ function alertMessage(data: any) {
   return !message || message === title ? 'New LGU advisory posted.' : message;
 }
 
-function notificationFromAlert(id: string, data: any, readIds: string[], user: User | null): AppNotification | null {
+function notificationFromAlert(id: string, data: any, readIds: string[], user: NotificationRecipient | null): AppNotification | null {
   if (!isPublishedAlert(data)) return null;
   if (!isAlertRelevantToUser(data, user)) return null;
 
@@ -246,6 +247,10 @@ function membershipDecisionNotification(id: string, data: any, readIds: string[]
 
 export function NotificationsProvider({ children }: { children: ReactNode }) {
   const { user, initializing } = useAuth();
+  const userId = user?.id;
+  const role = user?.role;
+  const barangayId = user?.barangayId;
+  const recipient = useMemo(() => userId && role ? { id: userId, role, barangayId } : null, [userId, role, barangayId]);
   const { mode } = useEmergencyMode();
   const [readIds, setReadIds] = useState<string[]>([]);
   const [preferences, setPreferences] = useState<Record<NotificationPreference, boolean>>(defaultPreferences);
@@ -289,7 +294,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       const next = snapshot.docs
         .map((item) => {
           const data = item.data();
-          const notification = notificationFromAlert(item.id, data, readIds, user);
+          const notification = notificationFromAlert(item.id, data, [], recipient);
           return notification ? datedNotification(notification, data.publishedAt ?? data.createdAt ?? data.updatedAt) : null;
         })
         .filter((item): item is { notification: AppNotification; dateValue: number } => Boolean(item))
@@ -301,18 +306,18 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       setAlertNotifications([]);
     }));
 
-    if (user?.id) {
-      const uid = user.id;
+    if (recipient?.id) {
+      const uid = recipient.id;
       unsubscribes.push(onSnapshot(query(collection(db, 'householdRequests'), where('userId', '==', uid)), snapshot => {
-        const items = snapshot.docs.map(item => membershipDecisionNotification(item.id, item.data(), readIds, uid))
+        const items = snapshot.docs.map(item => membershipDecisionNotification(item.id, item.data(), [], uid))
           .filter((item): item is AppNotification => item !== null);
         setMembershipNotifications({ uid, items });
       }, () => undefined));
-      unsubscribes.push(onSnapshot(query(collection(db, 'reports'), where('reporterId', '==', user.id)),  (snapshot) => {
+      unsubscribes.push(onSnapshot(query(collection(db, 'reports'), where('reporterId', '==', uid)),  (snapshot) => {
         const next = snapshot.docs
           .map((item) => {
             const data = item.data();
-            const notification = notificationFromReport(item.id, data, readIds, user.id);
+            const notification = notificationFromReport(item.id, data, [], uid);
             return notification ? datedNotification(notification, data.verifiedAt ?? data.updatedAt ?? data.createdAt) : null;
           })
           .filter((item): item is { notification: AppNotification; dateValue: number } => Boolean(item))
@@ -328,7 +333,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     }
 
     return () => unsubscribes.forEach((unsubscribe) => unsubscribe());
-  }, [initializing, readIds, user]);
+  }, [initializing, recipient]);
 
   const notifications = useMemo(() => {
     const household = householdNotification(user, readIds);
@@ -339,7 +344,8 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       ...alertNotifications,
       ...reportNotifications,
       ...(household ? [household] : []),
-    ].filter((notification) => isEnabledByPreference(notification, preferences))
+    ].map((notification) => ({ ...notification, read: readIds.includes(notification.id) }))
+      .filter((notification) => isEnabledByPreference(notification, preferences))
       .sort((a, b) => (b.sortAt ?? 0) - (a.sortAt ?? 0));
   }, [alertNotifications, preferences, readIds, reportNotifications, user, mode, membershipNotifications]);
 
