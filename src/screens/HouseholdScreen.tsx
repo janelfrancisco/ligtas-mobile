@@ -13,6 +13,7 @@ import { SecondaryButton } from '@/components/buttons/SecondaryButton';
 import { BaseCard } from '@/components/cards/BaseCard';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { ScreenContainer } from '@/components/layout/ScreenContainer';
+import { useScreenBottomSafeArea } from '@/components/layout/useScreenBottomSafeArea';
 import QRCode from 'react-native-qrcode-svg';
 import Svg, { G, Rect, Text as SvgText } from 'react-native-svg';
 import { createHousehold, watchHousehold, previewHouseholdMembership, requestHouseholdMembership, watchHouseholdRequests, decideHouseholdRequest, saveHouseholdWithMembers, type HouseholdPreview, type HouseholdMember, type HouseholdRequest, type HouseholdRecord } from '@/services/households';
@@ -34,6 +35,7 @@ export function HouseholdScreen() {
 }
 
 function HouseholdScreenContent() {
+  const bottomSafeArea = useScreenBottomSafeArea();
   const { user } = useAuth();
   const [error, setError] = useState('');
   const [view, setView] = useState<ViewState>('landing');
@@ -53,7 +55,7 @@ function HouseholdScreenContent() {
   }, [user?.householdId]);
 
   return (
-    <ScreenContainer header={<AppHeader />} scrollable contentContainerStyle={styles.content} backgroundColor="#F8FAFC">
+    <ScreenContainer bottomSafeArea={bottomSafeArea} header={<AppHeader />} scrollable contentContainerStyle={styles.content} backgroundColor="#F8FAFC">
       {error ? <Text style={styles.error}>{error}</Text> : null}
       {!user?.householdId ? <MembershipRequests key={user?.id ?? 'guest'} onPendingChange={setPendingRequest} /> : null}
       {view === 'landing' ? <Landing pending={pendingRequest} onCreate={() => setView('create')} onJoin={() => setView('join')} /> : null}

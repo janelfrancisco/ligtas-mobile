@@ -10,11 +10,13 @@ import { BaseCard } from '@/components/cards/BaseCard';
 import { ProfileAvatar } from '@/components/common/ProfileAvatar';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { ScreenContainer } from '@/components/layout/ScreenContainer';
+import { useScreenBottomSafeArea } from '@/components/layout/useScreenBottomSafeArea';
 import { useAuth } from '@/contexts/AuthContext';
 import { colors, fontFamily, radius, spacing, typography } from '@/theme';
 import { reportBarangayLabel } from '@/services/reportPresentation';
 
 export function ProfileScreen({ header }: { header?: ReactNode } = {}) {
+  const bottomSafeArea = useScreenBottomSafeArea();
   const { user, updateProfile } = useAuth();
   const router = useRouter();
   const [editing, setEditing] = useState(false);
@@ -61,7 +63,7 @@ export function ProfileScreen({ header }: { header?: ReactNode } = {}) {
   ];
 
   return (
-    <ScreenContainer header={header ?? <AppHeader />} scrollable contentContainerStyle={styles.content} backgroundColor="#F8FAFC">
+    <ScreenContainer bottomSafeArea={bottomSafeArea} header={header ?? <AppHeader />} scrollable contentContainerStyle={styles.content} backgroundColor="#F8FAFC">
       <Text style={styles.title}>Profile</Text>
       <BaseCard style={styles.profileCard} backgroundColor={colors.background.elevated}>
         <View style={styles.avatar}><ProfileAvatar photoURL={user?.photoURL} size={88} iconSize={40} iconName="person" /></View>

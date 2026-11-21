@@ -5,6 +5,7 @@ import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { ScreenContainer } from '@/components/layout/ScreenContainer';
+import { useScreenBottomSafeArea } from '@/components/layout/useScreenBottomSafeArea';
 import { SettingLinkRow, ToggleSettingRow } from '@/components/settings/SettingRow';
 import { SettingSection } from '@/components/settings/SettingSection';
 import { useAuth } from '@/contexts/AuthContext';
@@ -24,6 +25,7 @@ const preferenceIcons = {
 } as const;
 
 export default function SettingsScreen() {
+  const bottomSafeArea = useScreenBottomSafeArea();
   const { user, signOut } = useAuth();
   const { language, setLanguage, t } = useLanguage();
   const { preferences, setPreference, markAllAsRead, unreadCount } = useNotifications();
@@ -82,7 +84,7 @@ export default function SettingsScreen() {
   };
 
   return (
-    <ScreenContainer header={<AppHeader />} scrollable contentContainerStyle={styles.content} backgroundColor={colors.background.default}>
+    <ScreenContainer bottomSafeArea={bottomSafeArea} header={<AppHeader />} scrollable contentContainerStyle={styles.content} backgroundColor={colors.background.default}>
       <View style={styles.inner}>
         <Text style={styles.title}>Settings</Text>
         <SyncStatus />

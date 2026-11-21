@@ -18,7 +18,7 @@ export default function EmergencyAlerts() {
   useEffect(() => watchEmergencyAlerts(setAlerts, () => setError('Unable to load emergency alerts.')), []);
 
   return (
-    <ScreenContainer header={<AppHeader />} scrollable contentContainerStyle={styles.content} backgroundColor="#FFF">
+    <ScreenContainer bottomSafeArea={false} header={<AppHeader />} scrollable contentContainerStyle={styles.content} backgroundColor="#FFF">
       <View style={styles.inner}>
         <Text style={styles.title}>Critical Alerts</Text>
         {alerts.length ? alerts.map((alert) => (
