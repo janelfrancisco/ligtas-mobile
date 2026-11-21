@@ -147,6 +147,11 @@ export function EmergencyModeProvider({ children }: { children: ReactNode }) {
       const resumed = isForegroundTransition(previousAppState, next);
       previousAppState = next;
       if (!resumed) return;
+      // Network events may be suspended in the background. Do not wait for an
+      // earlier offline/stalled read before rechecking the authoritative state.
+      requestVersion += 1;
+      refreshInFlight = false;
+      refreshQueued = false;
       resume();
     });
 

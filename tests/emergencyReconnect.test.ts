@@ -64,6 +64,12 @@ test('foreground refresh applies a disable and failed reads retain the last know
   h.requests[2].reject(new Error('offline')); await tick(); assert.equal(h.render().active, true);
   h.foreground('background'); h.foreground('active'); h.requests[3].resolve(false, 3); await tick(); assert.equal(h.render().active, false); h.cleanup();
 });
+test('foreground recheck does not wait behind a stalled pre-background server request', async () => {
+  const h = harness(); await tick(); h.network(true);
+  h.foreground('background'); h.foreground('active'); assert.equal(h.requests.length, 3);
+  h.requests[2].resolve(true, 3); await tick();
+  h.requests[1].resolve(false, 2); await tick(); assert.equal(h.render().active, true); h.cleanup();
+});
 test('a terminated listener resumes once after reconnect and newer snapshots win over older reads', async () => {
   const h = harness(); await tick(); h.snapshots[0].error(new Error('unavailable')); h.network(true);
   assert.equal(h.listeners(), 2); assert.equal(h.stopped(), 1);
