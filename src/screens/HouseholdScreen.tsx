@@ -350,7 +350,7 @@ function HouseholdDashboard({ household }: { household: Household }) {
     try {
       const saved = await downloadHouseholdQr(qr.current, household.displayId ?? household.id);
       if (!saved) return;
-      Alert.alert(t('QR downloaded'), t(Platform.OS === 'web' ? 'Your household QR image has been downloaded.' : Platform.OS === 'android' ? 'Your household QR image has been saved to the selected folder.' : 'Your household QR image has been saved to your photos.'));
+      Alert.alert(t('QR downloaded'), t(Platform.OS === 'web' ? 'Your household QR image has been downloaded.' : 'Your household QR image has been saved to your gallery.'));
     } catch (error) {
       Alert.alert(t('Download unavailable'), t(error instanceof Error ? error.message : 'Unable to save the household QR image.'));
     } finally { sharingRef.current = false; setDownloading(false); }

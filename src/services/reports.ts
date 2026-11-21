@@ -2,16 +2,14 @@ import { backendOperation } from './backendOperation';
 import { reportLocationInput } from './reportLocations';
 import { roadCauseValue } from './roadCause';
 import { incidentRoadPath } from './approvedRoadIssues';
-import { assertBarangayReportReviewer, buildReportReview } from './reportReview';
 import { reportBarangayLabel, reportDisplayId, reportedWaterLevel, reportReviewStatus, reportResolutionDate } from '@/services/reportPresentation';
 import { reportPhotoFile } from '@/services/reportPhotoFile';
 import {
-  query, where, or, runTransaction,
+  query, where, or,
   collection,
   doc,
   getDoc,
   onSnapshot,
-  serverTimestamp,
   type Unsubscribe,
 } from "firebase/firestore";
 
@@ -370,26 +368,9 @@ export function watchReports(
 }
 
 export async function updateReportStatus(id: string, status: 'Pending' | 'Verified' | 'Rejected' | 'Resolved') {
-  if (status === 'Resolved') throw new Error('Only the LGU Admin can mark a report as Resolved. Coordinate the latest conditions with your LGU.');
-  const official = await requireOfficialProfile();
-  assertBarangayReportReviewer(official);
-  const reportRef = doc(db, 'reports', id);
-  await runTransaction(db, async (transaction) => {
-    const report = (await transaction.get(reportRef)).data();
-    if (!report) throw new Error('Report not found.');
-    assertBarangayReportReviewer(official, report);
-    if (report.status === 'Resolved') throw new Error('This report has already been resolved by the LGU Admin.');
-    const roadRef = report.roadConditionId ? doc(db, 'roadConditions', report.roadConditionId) : null;
-    const road = roadRef ? await transaction.get(roadRef) : null;
-    const values = buildReportReview(report, status, official, serverTimestamp());
-    if (!values) return;
-    transaction.update(reportRef, values);
-    if (roadRef && road?.exists()) {
-      const { status: _status, ...review } = values;
-      transaction.update(roadRef, { ...review, reportStatus: status });
-    }
-  });
+  await backendOperation('reports/' + encodeURIComponent(id), { status }, 'PATCH');
 }
+
 function queueReport(type: 'flood' | 'road', input: FloodReportInput | RoadReportInput, official = false) {
   if (type === 'road') input = { ...input, cause: roadCauseValue((input as RoadReportInput).cause) } as RoadReportInput;
   if (!input.location.trim() || !input.description.trim()) throw new Error('Enter the location and description.');

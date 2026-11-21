@@ -633,3 +633,27 @@ test('resolved report history remains public while rejected and invalid reports 
   assert.ok(feed.docs.some(item=>item.id==='resolved'));
   assert.ok(!feed.docs.some(item=>['rejected','invalid'].includes(item.id)));
 });
+
+test('incident membership and grouped status changes are backend-only, including admin clients',async()=>{
+ await env.withSecurityRulesDisabled(async context=>{
+  const store=context.firestore();await setDoc(doc(store,'reports/grouped'),{...report('resident'),type:'flood',status:'Verified',verification:'Verified',incidentId:'group',incidentReportCount:2,incidentReportIds:['grouped','support']});
+  await setDoc(doc(store,'incidents/group'),{reportIds:['grouped','support'],status:'Verified'});
+ });
+ for(const uid of ['resident','official','outsider','admin']){
+  const store=db(uid);
+  await assertSucceeds(getDoc(doc(store,'reports/grouped')));
+  await assertFails(updateDoc(doc(store,'reports/grouped'),{incidentId:null,incidentReportCount:0,incidentReportIds:[]}));
+  await assertFails(updateDoc(doc(store,'reports/grouped'),{status:'Resolved',verification:'Resolved',resolvedBy:uid,resolvedAt:serverTimestamp(),updatedAt:serverTimestamp()}));
+  await assertFails(updateDoc(doc(store,'reports/grouped'),{status:'Rejected',verification:'Rejected',reviewedBy:uid,reviewedAt:serverTimestamp(),updatedAt:serverTimestamp()}));
+  await assertFails(deleteDoc(doc(store,'reports/grouped')));
+  await assertFails(setDoc(doc(store,'incidents/forged'),{reportIds:['grouped'],status:'Verified'}));
+  await assertFails(updateDoc(doc(store,'incidents/group'),{reportIds:[]}));
+  await assertFails(deleteDoc(doc(store,'incidents/group')));
+ }
+});
+
+test('per-member checkout metadata cannot be forged when creating or updating client attendance',async()=>{
+ const store=db('official');
+ const create=metadata=>{const batch=writeBatch(store);batch.set(doc(store,'evacuationRecords/member-metadata'),{householdId:'H-12345',evacuationCenterId:'center',barangayId:'borol_1st',recordedBy:'official',status:'checked_in',peopleCount:1,memberIds:['head'],...metadata});batch.set(doc(store,'activeEvacuations/H-12345'),{householdId:'H-12345',evacuationCenterId:'center',barangayId:'borol_1st',memberIds:['head'],lastAttendanceId:'member-metadata'});batch.update(doc(store,'evacuationCenters/center'),{occupied:1,currentOccupancy:1,occupancyCount:1,lastAttendanceId:'member-metadata'});return batch.commit();};
+ await assertFails(create({memberCheckouts:{head:{checkedOutBy:'official'}}}));await assertSucceeds(create({}));await assertFails(updateDoc(doc(store,'evacuationRecords/member-metadata'),{memberCheckouts:{head:{checkedOutBy:'official'}}}));
+});

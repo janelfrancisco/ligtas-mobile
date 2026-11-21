@@ -1,3 +1,4 @@
+import { RelatedReportGrouping } from '@/components/reports/RelatedReportGrouping';
 import { RoadConditions } from '@/components/reports/RoadConditions';
 import { OfficialReportBadge } from '@/components/reports/OfficialReportBadge';
 import { FeedCard } from '@/components/reports/FeedCard';
@@ -137,7 +138,7 @@ export default function OfficialReports() {
                   key={report.id}
                   report={report}
                   onOpen={() => setSelected(report)}
-                  onVerify={() => confirm(report, "verify")}
+                  onVerify={() => setSelected(report)}
                   onReject={() => confirm(report, "reject")}
                   busy={actionId?.startsWith(`${report.id}:`) ?? false}
                 />
@@ -251,7 +252,7 @@ function VerificationCard({
           onPress={onVerify}
         >
           <Ionicons name="checkmark" size={17} color={colors.text.inverse} />
-          <Text style={styles.verifyText}>{busy ? "Saving..." : "Verify"}</Text>
+          <Text style={styles.verifyText}>{busy ? "Saving..." : "Review Report"}</Text>
         </Pressable>
         <Pressable
           accessibilityRole="button"
@@ -367,6 +368,7 @@ function ReportDetails({
   onReject: () => void;
   busy: boolean;
 }) {
+  const [groupingBusy, setGroupingBusy] = useState(false);
   const [photoOpen, setPhotoOpen] = useState(false);
   const [photoError, setPhotoError] = useState(false);
   const insets = useSafeAreaInsets();
@@ -412,13 +414,14 @@ function ReportDetails({
             <DetailRow label="Reporter" value={report.reporter} />
             <DetailRow label="Submitted" value={report.submittedAt} />
             <DetailRow label="Status" value={report.status} />
+            {report.status === 'Pending' && !report.submittedByOfficial ? <RelatedReportGrouping reportId={report.id} disabled={busy} onBusyChange={setGroupingBusy} onSaved={onClose} /> : null}
           </ScrollView>
           {report.status === "Pending" && !report.submittedByOfficial ? (
             <View style={styles.detailActions}>
-              <Pressable disabled={busy} style={[styles.verifyButton, busy && styles.disabledButton]} onPress={onVerify}>
-                <Text style={styles.verifyText}>{busy ? "Saving..." : "Verify"}</Text>
+              <Pressable accessibilityRole="button" disabled={busy || groupingBusy} style={[styles.verifyButton, (busy || groupingBusy) && styles.disabledButton]} onPress={onVerify}>
+                <Text style={styles.verifyText}>{busy ? "Saving..." : "Verify Report Only"}</Text>
               </Pressable>
-              <Pressable disabled={busy} style={[styles.rejectButton, busy && styles.disabledButton]} onPress={onReject}>
+              <Pressable accessibilityRole="button" disabled={busy || groupingBusy} style={[styles.rejectButton, (busy || groupingBusy) && styles.disabledButton]} onPress={onReject}>
                 <Text style={styles.rejectText}>Reject</Text>
               </Pressable>
             </View>

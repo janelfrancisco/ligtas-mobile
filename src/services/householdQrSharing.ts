@@ -37,19 +37,18 @@ export async function downloadHouseholdQr(image: QrImage | null, reference: stri
     document.body.appendChild(link); link.click(); link.remove();
     return true;
   }
-  if (Platform.OS === 'android') {
-    const filename = qrFilename(reference), data = await qrImageData(image);
-    const permission = await FileSystem.StorageAccessFramework.requestDirectoryPermissionsAsync();
-    if (!permission.granted) return false;
-    const uri = await FileSystem.StorageAccessFramework.createFileAsync(permission.directoryUri, filename, 'image/png');
-    await FileSystem.writeAsStringAsync(uri, data, { encoding: FileSystem.EncodingType.Base64 });
-    return true;
-  }
-  // Load the compatible iOS implementation only when saving, never during route initialization.
-  const MediaLibrary = await import('expo-media-library/legacy');
+  const MediaLibrary = await import('expo-media-library');
   const permission = await MediaLibrary.requestPermissionsAsync(true, ['photo']);
   if (!permission.granted) throw new Error('Allow photo saving in Settings to download your household QR.');
-  const uri = await qrImageFile(image, reference);
-  await MediaLibrary.saveToLibraryAsync(uri);
-  return true;
+  const { File, Paths } = await import('expo-file-system');
+  const data = await qrImageData(image);
+  const file = new File(Paths.cache, qrFilename(reference));
+  try {
+    file.create({ overwrite: true });
+    file.write(data, { encoding: 'base64' });
+    await MediaLibrary.Asset.create(file.uri);
+    return true;
+  } finally {
+    try { if (file.exists) file.delete(); } catch { /* Cache cleanup must not change the save result. */ }
+  }
 }

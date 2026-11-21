@@ -109,7 +109,8 @@ service cloud.firestore {
       allow read: if resource.data.verification in ['Verified', 'Resolved'] || (signedIn() && resource.data.reporterId == request.auth.uid) || inArea(resource.data);
       // Only the authenticated backend can assign incident coordinates to a barangay.
       allow create: if false;
-      allow update: if pairedRoadReport(id) && (adminResolution(resource.data, request.resource.data, 'status') || (reportReviewer(resource.data)
+      // Group membership and grouped lifecycle transitions are server-owned.
+      allow update: if resource.data.get('incidentId', null) == null && pairedRoadReport(id) && (adminResolution(resource.data, request.resource.data, 'status') || (reportReviewer(resource.data)
         && resource.data.status != 'Resolved'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'verification', 'reviewedBy', 'reviewedByName',
           'reviewedAt', 'verifiedAt', 'verifiedBy', 'verifiedByName', 'resolvedAt', 'updatedAt'])
@@ -117,8 +118,11 @@ service cloud.firestore {
         && request.resource.data.status in ['Pending', 'Verified', 'Rejected']
         && request.resource.data.status == request.resource.data.verification
         && validReviewMetadata(resource.data, request.resource.data, 'status')));
-      allow delete: if admin();
+      allow delete: if admin() && resource.data.get('incidentId', null) == null;
     }
+    // incidents: server-managed reportIds, barangayIds, status and audit metadata.
+    // Access is through authenticated report endpoints; no direct client writes.
+    match /incidents/{id} { allow read, write: if false; }
     function pairedRoadReport(id) {
       let report = request.resource.data;
       let roadId = report.get('roadConditionId', null);
@@ -134,13 +138,13 @@ service cloud.firestore {
         || (signedIn() && resource.data.get('reporterId', '') == request.auth.uid)
         || inArea(resource.data);
       allow create: if false; // The backend creates report mirrors atomically.
-      allow update: if validRoadMirror(id) && (adminResolution(resource.data, request.resource.data, 'reportStatus') || (reportReviewer(resource.data)
+      allow update: if resource.data.get('incidentId', null) == null && validRoadMirror(id) && (adminResolution(resource.data, request.resource.data, 'reportStatus') || (reportReviewer(resource.data)
         && resource.data.get('reportStatus', '') != 'Resolved' && request.resource.data.reportStatus != 'Resolved'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['verification', 'reportStatus', 'reviewedBy',
           'reviewedByName', 'reviewedAt', 'verifiedAt', 'verifiedBy', 'verifiedByName', 'resolvedAt', 'updatedAt'])
         && validResolutionTransition(resource.data, request.resource.data, resource.data.get('reportStatus', 'Pending'), request.resource.data.reportStatus)
         && validReviewMetadata(resource.data, request.resource.data, 'reportStatus')));
-      allow delete: if admin();
+      allow delete: if admin() && resource.data.get('incidentId', null) == null;
     }
     function validRoadMirror(id) {
       let mirror = request.resource.data;
@@ -207,6 +211,7 @@ service cloud.firestore {
       allow get: if signedIn() && resource == null;
       allow read: if inArea(resource.data);
       allow create: if inArea(request.resource.data) && request.resource.data.recordedBy == request.auth.uid
+        && !('memberCheckouts' in request.resource.data) // Individual checkout metadata is server-owned.
         && validAttendanceSource(request.resource.data)
         && request.resource.data.status == 'checked_in' && request.resource.data.peopleCount > 0
         && request.resource.data.peopleCount is int && request.resource.data.peopleCount <= 100
@@ -215,6 +220,7 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/activeEvacuations/$(request.resource.data.householdId)).data.lastAttendanceId == id
         && getAfter(/databases/$(database)/documents/evacuationCenters/$(request.resource.data.evacuationCenterId)).data.lastAttendanceId == id;
       allow update: if inArea(resource.data) && resource.data.status == 'checked_in'
+        && resource.data.get('memberCheckouts', {}).size() == 0 // Partial attendance uses the backend transaction.
         && request.resource.data.status == 'checked_out' && request.resource.data.checkedOutBy == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'checkedOutAt', 'checkedOutBy', 'updatedAt'])
         && getAfter(/databases/$(database)/documents/activeEvacuations/$(resource.data.householdId)).data.memberIds.toSet()

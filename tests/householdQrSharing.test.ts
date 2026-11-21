@@ -17,7 +17,7 @@ function load(file: string, imports: Record<string, unknown>, expose = '') {
   } }).outputText;
   const exports: Record<string, any> = {};
   vm.runInNewContext(code, { exports, Error, Promise, require: (name: string) => {
-    if (name === 'expo-media-library' || name === 'expo-media-library/legacy') throw new Error('Native media module is unavailable in this Expo Go fixture');
+    if ((name === 'expo-media-library' || name === 'expo-media-library/legacy') && !imports[name]) throw new Error('Native media module is unavailable in this Expo Go fixture');
     if (name === 'react/jsx-runtime') return { jsx, jsxs: jsx };
     if (name === 'react-native') return { View: 'View', Pressable: 'Pressable', Modal: 'Modal', useWindowDimensions: () => ({ width: 320 }), StyleSheet: { create: (styles: unknown) => styles }, ...imports[name] as object };
     if (name === '@/components/common/LocalizedText') return { LocalizedText: 'Text' };
@@ -39,8 +39,19 @@ function shareFixture(available = true, failShare = false, saveAllowed = true) {
   const shares: { uri: string; options: Record<string, unknown> }[] = [];
   const downloads: string[] = [], permissions: any[] = [];
   const service = load('src/services/householdQrSharing.ts', {
+    'expo-media-library': {
+      requestPermissionsAsync: async (writeOnly: boolean) => { assert.equal(writeOnly, true); permissions.push('gallery'); return {granted:saveAllowed}; },
+      Asset: { create: async (uri: string) => { downloads.push(uri); return {id:'saved-qr'}; } },
+    },
+    'expo-file-system': { Paths: {cache:'file:///cache/'}, File: class {
+      uri: string; exists = false;
+      constructor(base: string, name: string) { this.uri = base + name; }
+      create() { this.exists = true; }
+      write(data: string, options: {encoding:string}) { writes.push({uri:this.uri,data,...options}); }
+      delete() { this.exists = false; }
+    } },
     'expo-file-system/legacy': {
-      StorageAccessFramework: { requestDirectoryPermissionsAsync: async () => { permissions.push('folder-picker'); return { granted: saveAllowed, directoryUri: 'content://chosen-folder' }; }, createFileAsync: async (directory: string, filename: string, mime: string) => { assert.equal(mime, 'image/png'); const uri = directory + '/' + filename; downloads.push(uri); return uri; } },
+      StorageAccessFramework: {}, // Modern builds no longer expose these legacy native methods.
       cacheDirectory: 'file:///cache/', EncodingType: { Base64: 'base64' }, makeDirectoryAsync: async () => {},
       writeAsStringAsync: async (uri: string, data: string, options: { encoding: string }) => { writes.push({ uri, data, ...options }); },
     },
@@ -155,14 +166,14 @@ test('Remove clears only endpoint B for the shared Flooding and Road Update map 
   assert.equal(translateText('Remove', 'Filipino'), 'Alisin');
 });
 
-test('Android QR saving works without media-library native modules and respects folder-picker cancellation', async () => {
+test('QR download saves directly to the gallery and handles denied permission', async () => {
   const { service, downloads, writes, permissions } = shareFixture();
   assert.equal(await service.downloadHouseholdQr({ toDataURL: (done: any) => done('qr-png') }, 'HH-00001'), true);
-  assert.equal(downloads[0], 'content://chosen-folder/LigTAS-HH-00001.png');
+  assert.equal(downloads[0], 'file:///cache/LigTAS-HH-00001.png');
   assert.equal(writes[0].data, 'qr-png');
-  assert.equal(permissions[0], 'folder-picker');
+  assert.equal(permissions[0], 'gallery');
   const denied = shareFixture(true, false, false);
-  assert.equal(await denied.service.downloadHouseholdQr({ toDataURL: (done: any) => done('qr-png') }, 'HH-00001'), false);
+  await assert.rejects(denied.service.downloadHouseholdQr({ toDataURL: (done: any) => done('qr-png') }, 'HH-00001'), /Allow photo saving/);
   assert.equal(denied.downloads.length, 0); assert.equal(denied.writes.length, 0);
   await assert.rejects(service.downloadHouseholdQr(null, 'HH-00001'), /not ready/);
 });
