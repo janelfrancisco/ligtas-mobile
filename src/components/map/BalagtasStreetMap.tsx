@@ -3,6 +3,7 @@ import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { BALAGTAS_BOUNDARY } from '@/services/balagtasBoundary';
 import { buildMobileMapDocument, mapScriptData, type StreetMapData } from '@/services/mobileMapDocument';
+import { withFloodGroups } from '@/services/floodOverlap';
 
 const baseUrl = 'https://ligtas-d7a4c.firebaseapp.com/';
 export function BalagtasStreetMap({ data, selectedCenterId, selectedRoadId, recenterLocationRequest, evacuationCenterMap = false, evacuationCenterOnly = false, creditsPosition = 'bottomright', onCenter, onRoad }: {
@@ -15,7 +16,7 @@ export function BalagtasStreetMap({ data, selectedCenterId, selectedRoadId, rece
   const [failed, setFailed] = useState(false);
   const [revision, setRevision] = useState(0);
   const source = useMemo(() => ({ html: buildMobileMapDocument(BALAGTAS_BOUNDARY, { evacuationCenterMap: centerOnly, creditsPosition }), baseUrl }), [centerOnly, creditsPosition]);
-  const serialized = useMemo(() => mapScriptData(data), [data]);
+  const serialized = useMemo(() => mapScriptData(withFloodGroups(data)), [data]);
   useEffect(() => {
     if (ready) webview.current?.injectJavaScript('window.updateMap(' + serialized + ');true;');
   }, [ready, serialized]);

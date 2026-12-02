@@ -13,6 +13,7 @@ export type EvacuationCenter = {
   occupancy: string;
   status: EvacuationCenterStatus;
   occupied: number;
+  attendanceRevision?: string;
   capacity: number;
   availableSpace?: number;
   barangay?: string;

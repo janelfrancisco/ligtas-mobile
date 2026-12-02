@@ -119,7 +119,7 @@ export default function OfficialQrScan() {
       }
 
       setHousehold(record);
-      setSelectedMembers(record.members.map((member) => member.id));
+      setSelectedMembers([]);
       setStage("household");
     } catch (err) {
       setError(

@@ -43,12 +43,8 @@ export default function MapTabScreen() {
   const { location: currentLocation, accuracy, status: locationStatus } = useDeviceLocation();
   const { t } = useLanguage();
   const [recenterRevision, setRecenterRevision] = useState(0);
-  const [selectedCenter, setSelectedCenter] = useState<EvacuationCenter | null>(
-    null,
-  );
-  useEffect(() => {
-    setSelectedCenter(current => current ? evacuationCenters.find(center => center.id === current.id) ?? null : null);
-  }, [evacuationCenters]);
+  const [selectedCenterId, setSelectedCenterId] = useState<string | null>(null);
+  const selectedCenter = evacuationCenters.find(center => center.id === selectedCenterId) ?? null;
   const [selectedRoadId, setSelectedRoadId] = useState<string | null>(null);
   const selectedRoad = roads.find(road => road.id === selectedRoadId) ?? null;
 
@@ -63,20 +59,20 @@ export default function MapTabScreen() {
 
   const mapData = useMemo(() => ({
     centers: evacuationCenters,
-    roads: roads.map(road => ({id:road.id,name:road.name,status:road.status,description:road.description,affectedEnd:road.affectedEnd,latitude:road.latitude,longitude:road.longitude,segments:roadSegments(road)})),
+    roads: roads.map(road => ({...road,segments:roadSegments(road)})),
     currentLocation, tab:selectedTab,
   }), [evacuationCenters,roads,currentLocation,selectedTab]);
 
   const clearSelection = () => {
-    setSelectedCenter(null);
+    setSelectedCenterId(null);
     setSelectedRoadId(null);
   };
   const showCenterDetails = (id: string) => {
     setSelectedRoadId(null);
-    setSelectedCenter(evacuationCenters.find(center => center.id === id) ?? null);
+    setSelectedCenterId(id);
   };
   const showRoadDetails = (id: string) => {
-    setSelectedCenter(null);
+    setSelectedCenterId(null);
     setSelectedRoadId(id);
   };
   const visibleItems =
@@ -85,7 +81,7 @@ export default function MapTabScreen() {
           <EvacuationCenterCard
             key={center.id}
             {...center}
-            onPress={setSelectedCenter}
+            onPress={center => showCenterDetails(center.id)}
           />
         ))
       : roads.map((road) => (

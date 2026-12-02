@@ -27,6 +27,11 @@ export type EvacuationCheckin = {
   memberNames?: string[];
   recordedAt: number | null;
   recordedBy?: string | null;
+  householdRoster?: import('@/services/householdAttendance').HouseholdAttendance | null;
+  originalMemberIds?: string[];
+  originalMemberNames?: string[];
+  memberCheckouts?: Record<string, { checkedOutAt: number | null }>;
+  checkedOutAt?: number | null;
 };
 
 type Value = {
@@ -74,7 +79,7 @@ export function EvacuationCheckinsProvider({ children }: { children: ReactNode }
     };
     refresh();
     const stopCenters = watchAttendanceCenters(centers => {
-      const next = centers.map(center => [center.id, center.occupied, center.status].join(':')).join('|');
+      const next = centers.map(center => [center.id, center.occupied, center.status, center.attendanceRevision].join(':')).join('|');
       if (catalog && next !== catalog) refresh();
       catalog = next;
     }, () => undefined);

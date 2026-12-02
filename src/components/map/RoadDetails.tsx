@@ -1,6 +1,6 @@
 import { LocationText } from '@/components/common/LocationText';
 import { mapDirectionsUrl } from '@/services/mapNavigation';
-import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { Road } from '@/components/map/RoadCard';
 import { StatusBadge } from '@/components/map/StatusBadge';
@@ -16,6 +16,12 @@ export function RoadDetails({ road }: RoadDetailsProps) {
         <StatusBadge status={road.status} />
       </View>
       <Detail label="Current condition" value={road.description} />
+      {road.reportId ? <Detail label="Report ID" value={road.reportId} /> : null}
+      {road.reporter ? <Detail label="Reporter" value={road.reporter} /> : null}
+      {road.barangay ? <Detail label="Barangay" value={road.barangay} /> : null}
+      {road.severity ? <Detail label="Flood severity" value={road.severity} /> : null}
+      {road.reviewStatus ? <Detail label="Report status" value={road.reviewStatus} /> : null}
+      {road.photos?.map(uri => <Image key={uri} source={{uri}} accessibilityLabel="Report evidence" style={{width:'100%',height:180}} resizeMode="contain" />)}
       {road.reason ? <Detail label="Reason" value={road.reason} /> : null}
       <Detail label="Last updated" value={road.lastUpdated} />
       <View style={styles.detailBlock}><Text style={styles.meta}>Location</Text><LocationText style={styles.body} value={road.location} /></View>
