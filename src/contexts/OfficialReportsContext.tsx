@@ -1,3 +1,4 @@
+import { reportSubmissionLabel } from '@/services/reportOrder';
 import { reportResolutionDate } from '@/services/reportPresentation';
 import { createContext, ReactNode, useContext, useCallback, useEffect, useMemo, useState } from 'react';
 
@@ -34,6 +35,7 @@ export type OfficialReport = {
 type OfficialReportsContextValue = {
   reports: OfficialReport[];
   feedReports: OfficialReport[];
+  ownReports: OfficialReport[];
   loading: boolean;
   error: boolean;
   retry: () => void;
@@ -71,7 +73,7 @@ export function OfficialReportsProvider({ children }: { children: ReactNode }) {
         reporter: report.reporter,
         reporterId: report.reporterId,
         priority: report.priority,
-        submittedAt: formatRelativeTime(report.createdAt),
+        submittedAt: reportSubmissionLabel(report),
         status: report.status,
         condition: report.condition,
         roadStatus: report.roadStatus,
@@ -96,12 +98,13 @@ export function OfficialReportsProvider({ children }: { children: ReactNode }) {
   const value = useMemo(() => ({
     reports: scopedReports,
     loading, error, retry: () => setAttempt(value => value + 1),
+    ownReports: reports.filter(report => report.reporterId === user?.id),
     feedReports: reports.filter(report => ['Verified','Resolved'].includes(report.status)),
     verifyReport,
     rejectReport,
-    pendingCount: scopedReports.filter((report) => report.status === 'Pending' && !report.submittedByOfficial).length,
+    pendingCount: scopedReports.filter((report) => report.status === 'Pending').length,
     verifiedTodayCount: scopedReports.filter((report) => report.status === 'Verified' && report.verifiedDate?.toDateString() === new Date().toDateString()).length,
-  }), [scopedReports, reports, loading, error, verifyReport, rejectReport]);
+  }), [scopedReports, reports, loading, error, verifyReport, rejectReport, user?.id]);
   return <OfficialReportsContext.Provider value={value}>{children}</OfficialReportsContext.Provider>;
 }
 

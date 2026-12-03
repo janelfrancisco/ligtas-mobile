@@ -1,10 +1,11 @@
+import { newestReportFirst } from '@/services/reportOrder';
 import { useEffect, useState } from 'react';
 import { Alert, Image, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { backendOperation } from '@/services/backendOperation';
 import { colors, fontFamily } from '@/theme';
 
-type RelatedReport = { id: string; location?: string; barangayName?: string; priority?: string; severityLevel?: string; createdAt?: any; description?: string; photoUrl?: string; attachments?: any[]; photos?: any[]; evidence?: any[]; distanceMetres?: number };
+type RelatedReport = { id: string; location?: string; barangayName?: string; priority?: string; severityLevel?: string; createdAt?: any; submittedAt?: any; description?: string; photoUrl?: string; attachments?: any[]; photos?: any[]; evidence?: any[]; distanceMetres?: number };
 function submissionTime(value: any) {
   const date = new Date(value?.seconds != null || value?._seconds != null ? (value.seconds ?? value._seconds) * 1000 : value);
   return Number.isFinite(date.getTime()) ? date.toLocaleString('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'Time not recorded';
@@ -32,7 +33,7 @@ function ReportGroupingState({ reportId, disabled, onSaved, onBusyChange }: Para
   useEffect(() => {
     let active = true;
     backendOperation<RelatedReport[]>('reports/' + encodeURIComponent(reportId) + '/related', undefined, 'GET')
-      .then(items => { if (active) setReports(items); })
+      .then(items => { if (active) setReports([...items].sort(newestReportFirst)); })
       .catch(reason => { if (active) { setReports([]); setError(reason.message || 'Related reports could not be loaded.'); } })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };

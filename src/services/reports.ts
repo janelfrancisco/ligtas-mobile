@@ -1,3 +1,4 @@
+import { newestReportFirst, reportSubmissionLabel } from './reportOrder';
 import { backendOperation } from './backendOperation';
 import { reportLocationInput } from './reportLocations';
 import { roadCauseValue } from './roadCause';
@@ -65,6 +66,7 @@ export type SyncedReport = {
   reporter: string;
   reporterId?: string;
   createdAt: any;
+  submittedAt?: any;
   updatedAt: any;
   verifiedAt?: any;
   resolvedAt?: any;
@@ -132,17 +134,6 @@ async function uploadReportPhoto(photoUri?: string | null) {
 
 function reportPhoto(data: any) {
   return typeof data.photoUrl === "string" ? data.photoUrl : undefined;
-}
-
-function newestFirst(a: { data(): any }, b: { data(): any }) {
-  const resolvedOrder = Number(reportReviewStatus(a.data()) === 'Resolved') - Number(reportReviewStatus(b.data()) === 'Resolved');
-  if (resolvedOrder) return resolvedOrder;
-  const millis = (data: any) => {
-    const value = data.createdAt ?? data.submittedAt ?? data.updatedAt;
-    const time = value?.toMillis ? value.toMillis() : new Date(value ?? 0).getTime();
-    return Number.isFinite(time) ? time : 0;
-  };
-  return millis(b.data()) - millis(a.data());
 }
 
 // Hinahanap ang tamang road match, sa TAMANG PAGKAKASUNOD-SUNOD:
@@ -236,7 +227,7 @@ function feedReportFromDoc(id: string, data: any): FeedReport {
     reporter: String(
       data.reporterName ?? data.reporter ?? data.createdByName ?? "Resident",
     ),
-    timestamp: timestampText(data.createdAt ?? data.updatedAt, "Recently"),
+    timestamp: reportSubmissionLabel(data),
     resolutionDate: reportResolutionDate(data.resolvedAt),
     verification: reportReviewStatus(data) as FeedReport["verification"],
     photoColor: photoColor(data),
@@ -254,7 +245,7 @@ function myReportFromDoc(id: string, data: any): MyReport {
     resolutionDate: reportResolutionDate(data.resolvedAt),
     verification: reportReviewStatus(data) as MyReport["verification"],
     location: String(data.location ?? data.address ?? "No location provided."),
-    date: timestampText(data.createdAt ?? data.updatedAt, "Recently"),
+    date: reportSubmissionLabel(data),
     description: String(
       data.description ?? data.details ?? "No description provided.",
     ),
@@ -273,7 +264,7 @@ export function watchReportFeed(
       onChange(
         snapshot.docs
           .filter(item => ['Verified', 'Resolved'].includes(reportReviewStatus(item.data())))
-          .sort(newestFirst)
+          .sort((a, b) => newestReportFirst({ ...a.data(), id: a.id }, { ...b.data(), id: b.id }))
           .map((item) => feedReportFromDoc(item.id, item.data())),
       ),
     () => onError?.(),
@@ -300,7 +291,7 @@ export function watchMyReports(
               data.userId === currentUserId
             );
           })
-          .sort(newestFirst)
+          .sort((a, b) => newestReportFirst({ ...a.data(), id: a.id }, { ...b.data(), id: b.id }))
           .map((item) => myReportFromDoc(item.id, item.data())),
       ),
     () => onError?.(),
@@ -314,13 +305,13 @@ export function watchReports(
 ): Unsubscribe {
   const source = collection(db, "reports");
   const reportsQuery = scope
-    ? query(source, or(where("barangayId", "==", scope), where("verification", "in", ["Verified", "Resolved"])))
+    ? query(source, or(where("barangayId", "==", scope), where("reporterId", "==", auth.currentUser?.uid ?? "__signed_out__"), where("verification", "in", ["Verified", "Resolved"])))
     : query(source);
   return onSnapshot(
     reportsQuery,
     (snapshot) =>
       onChange(
-        snapshot.docs.sort(newestFirst).map((item) => {
+        snapshot.docs.sort((a, b) => newestReportFirst({ ...a.data(), id: a.id }, { ...b.data(), id: b.id })).map((item) => {
           const data = item.data();
           const type = reportType(data);
           const status = reportReviewStatus(data) as SyncedReport["status"];
@@ -350,6 +341,7 @@ export function watchReports(
                 "Resident",
             ),
             createdAt: data.createdAt,
+            submittedAt: data.submittedAt,
             updatedAt: data.updatedAt,
             verifiedAt: data.verifiedAt,
             resolvedAt: data.resolvedAt,

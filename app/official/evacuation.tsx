@@ -1,3 +1,4 @@
+import { MemberAttendanceRow } from '@/components/household/MemberAttendanceRow';
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
@@ -133,20 +134,20 @@ function CenterCard({ center, households, busy, onCheckout }: { center: Evacuati
       {expanded ? <View style={styles.centerDetails}>
         {(center.status === 'UNAVAILABLE' || center.status === 'CLOSED') && center.deactivationReason ? <Text style={styles.centerAddress}>{center.deactivationReason}</Text> : null}
         <Text style={styles.householdsLabel}>Checked-in Households</Text>
+        <Text style={styles.checkinMeta}>{households.length} checked-in households · {households.reduce((sum, household) => sum + household.members.length, 0)} members at this center</Text>
         {households.map((household) => <View key={household.id} style={styles.activeHousehold}>
-          <View style={styles.householdIcon}><Ionicons name="people-outline" size={17} color={colors.primary} /></View>
-          <View style={{flex:1}}><Text style={styles.activeHouseholdName} translate={false}>{household.name}</Text>
-            <Text>{household.members.length} at this center / {household.roster?.totalMembers ?? 'Unknown'} household members</Text>
-            {household.roster ? <Text>{household.roster.checkedInCount} checked in across all centers · {household.roster.barangayId ?? 'Barangay not recorded'}</Text> : null}
-            {household.members.map(member => <View key={member.id}><Text translate={false}>{member.name}</Text>
-              <Text>Checked In · {member.recordedAt === null ? 'Time not recorded' : new Date(member.recordedAt).toLocaleString()}</Text>
-              <TextButton title={'Check out ' + member.name} disabled={busy} onPress={() => onCheckout(member.recordId,member.id)} />
-            </View>)}
-            {household.roster?.members.filter(member => !household.members.some(current => current.id === member.id)).map(member => <View key={member.id}>
-              <Text translate={false}>{member.name}</Text><Text>{member.status}{member.centerName ? ' · ' + member.centerName : ''}</Text>
-              {member.checkedOutAt !== null ? <Text>Check-out: {new Date(member.checkedOutAt).toLocaleString()}</Text> : null}
-            </View>)}
-          </View>
+          <Text style={styles.activeHouseholdName} translate={false}>{household.name}</Text>
+          <Text style={styles.checkinMeta} translate={false}>{household.roster?.displayId || household.displayId || household.id} · {household.roster?.barangayId || 'Barangay not recorded'}</Text>
+          {household.roster?.head ? <Text style={styles.checkinMeta} translate={false}>Head: {household.roster.head}</Text> : null}
+          <Text style={styles.checkinMeta}>{household.members.length} at this center · {household.roster?.totalMembers ?? 'Unknown'} total members</Text>
+          {household.roster ? <Text style={styles.checkinMeta}>{household.roster.checkedInCount} checked in across all centers</Text> : null}
+          {household.roster?.members.map(member => {
+            const active = household.members.find(current => current.id === member.id);
+            return <MemberAttendanceRow key={member.id} member={member} disabled={busy} onCheckout={active ? () => onCheckout(active.recordId, active.id) : undefined} />;
+          })}
+          {household.members.filter(member => !household.roster?.members.some(item => item.id === member.id)).map(member => <MemberAttendanceRow key={member.id} disabled={busy}
+            member={{id:member.id,name:member.name,relationship:'Household member',status:'Checked In',centerId:center.id,centerName:center.name,checkedInAt:member.recordedAt,checkedOutAt:null,history:[]}}
+            onCheckout={() => onCheckout(member.recordId,member.id)} />)}
         </View>)}
         {!households.length ? <Text style={styles.centerAddress}>No households currently checked in.</Text> : null}
       </View> : null}
@@ -183,7 +184,7 @@ const styles = StyleSheet.create({
   centerDetails: { marginTop: spacing.md, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.border.default },
   householdsLabel: { fontFamily: fontFamily.semibold, fontSize: 13, lineHeight: 20, color: colors.text.secondary, marginBottom: 8 },
   householdIcon: { width: 30, height: 30, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: '#EAF3FF', marginRight: 8 },
-  activeHousehold: { flexDirection: 'row', alignItems: 'center', paddingVertical: 4 },
+  activeHousehold: { paddingVertical: 12, marginTop: 8, borderTopWidth: 1, borderTopColor: colors.border.default },
   activeHouseholdName: { ...typography.styles.body, fontFamily: fontFamily.medium, fontWeight: 'normal', fontSize: 13, lineHeight: 20, color: colors.text.primary, flex: 1, paddingVertical: 8 },
   full: { color: '#B91C1C', backgroundColor: '#FEE2E2' },
   nearlyFull: { color: '#B45309', backgroundColor: '#FFF4E5' },
@@ -192,7 +193,7 @@ const styles = StyleSheet.create({
   capacityRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 6, marginTop: 8 },
   capacityValue: { fontFamily: fontFamily.semibold, color: colors.text.primary },
   capacityText: { ...typography.styles.caption, fontSize: 12, lineHeight: 18, color: colors.text.secondary },
-  checkinCard: { flexDirection: 'row', alignItems: 'center', padding: 13 },
+  checkinCard: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 8, padding: 13 },
   checkinIcon: { width: 38, height: 38, borderRadius: radius.full, backgroundColor: '#DCFCE7', alignItems: 'center', justifyContent: 'center', marginRight: 11 },
   checkinCopy: { flex: 1 },
   checkinName: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 14, color: colors.text.primary },

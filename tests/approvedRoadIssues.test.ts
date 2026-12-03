@@ -1,3 +1,4 @@
+import * as reportOrder from '../src/services/reportOrder';
 import ts from 'typescript';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
@@ -50,7 +51,8 @@ test('the actual mobile listeners add approved lines, deduplicate mirrors and re
  const exported:any={};
  const firestore={collection:(_:unknown,name:string)=>name,where:()=>({}),query:(name:string)=>name,onSnapshot:(name:string,callback:Function)=>{callbacks.set(name,callback);return()=>{stopped++;};}};
  vm.runInNewContext(code,{exports:exported,require:(name:string)=>{
-  if(name==='firebase/firestore')return firestore;
+  if(name.includes('reportOrder'))return reportOrder;
+      if(name==='firebase/firestore')return firestore;
   if(name.includes('approvedRoadIssues'))return {approvedRoadIssue};
   if(name.includes('firebase'))return {db:{}};
   if(name.includes('firestoreMappers'))return {timestampText:()=> 'Now'};

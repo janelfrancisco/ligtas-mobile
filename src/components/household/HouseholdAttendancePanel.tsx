@@ -1,3 +1,4 @@
+import { MemberAttendanceRow } from './MemberAttendanceRow';
 import { useEffect, useState } from 'react';
 import { AppState, Pressable, View } from 'react-native';
 import * as Network from 'expo-network';
@@ -10,7 +11,6 @@ import { useAuth } from '@/contexts/AuthContext';
 import type { HouseholdAttendance } from '@/services/householdAttendance';
 import { isForegroundTransition } from '@/services/accountActivity';
 
-const time = (value: number | null) => value === null ? 'Time not recorded' : new Date(value).toLocaleString();
 export function HouseholdAttendancePanel({ householdId }: { householdId: string }) {
   const { user } = useAuth();
   const [data, setData] = useState<HouseholdAttendance | null>(null);
@@ -45,14 +45,8 @@ export function HouseholdAttendancePanel({ householdId }: { householdId: string 
     <Text style={{fontWeight:'600'}}>Evacuation Status</Text>
     {data ? <Text>{data.checkedInCount} / {data.totalMembers} members checked in</Text> : <Text>Attendance has not been verified.</Text>}
     {error ? <Text accessibilityRole="alert">{error}</Text> : null}
-    {data?.members.map(member => <View key={member.id} style={{paddingVertical:8}}>
-      <Text translate={false}>{member.name}</Text><Text>{member.status}</Text>
-      {member.centerName ? <Text translate={false}>{member.centerName}</Text> : null}
-      {member.checkedInAt !== null ? <Text>Check-in: {time(member.checkedInAt)}</Text> : null}
-      {member.checkedOutAt !== null ? <Text>Check-out: {time(member.checkedOutAt)}</Text> : null}
-      {member.requiresReview ? <Text>Attendance needs administrator review.</Text> : null}
-      {member.history.length > 1 ? <Text translate={false}>{member.history.slice(1).map(event => `${event.centerName}: ${time(event.checkedInAt)} — ${event.active ? 'Checked In' : 'Checked Out: ' + time(event.checkedOutAt)}`).join('\n')}</Text> : null}
-    </View>)}
+    {data ? <View style={{marginTop:8}}><Text translate={false}>{data.name}{data.head ? ' · Head: ' + data.head : ''}</Text><Text translate={false}>{data.displayId || data.id} · {data.barangayId || 'Barangay not recorded'}</Text><Text>{data.checkedInCount} checked in across all centers · {data.totalMembers} total members</Text></View> : null}
+    {data?.members.map(member => <MemberAttendanceRow key={member.id} member={member} />)}
     <Pressable accessibilityRole="button" onPress={() => setAttempt(value => value + 1)}><Text>Refresh attendance</Text></Pressable>
   </BaseCard>;
 }

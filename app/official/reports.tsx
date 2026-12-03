@@ -25,32 +25,29 @@ import {
   useOfficialReports
 } from "@/contexts/OfficialReportsContext";
 import { colors, fontFamily, radius, spacing, typography } from "@/theme";
-import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 
 type Tab = "verify" | "feed" | "mine";
 type FeedFilter = "All" | "Flooding" | "Road Obstruction";
 
 export default function OfficialReports() {
-  const { user } = useAuth();
   const { t } = useLanguage();
-  const { reports, feedReports, loading, error, retry, verifyReport, rejectReport } = useOfficialReports();
+  const { reports, feedReports, ownReports, loading, error, retry, verifyReport, rejectReport } = useOfficialReports();
   const [tab, setTab] = useState<Tab>("verify");
   const [filter, setFilter] = useState<FeedFilter>("All");
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const selected = [...reports, ...feedReports].find(report => report.id === selectedId) ?? null;
+  const selected = [...reports, ...feedReports, ...ownReports].find(report => report.id === selectedId) ?? null;
   const setSelected = (report: OfficialReport | null) => setSelectedId(report?.id ?? null);
   const [actionId, setActionId] = useState<string | null>(null);
   const pending = reports.filter(
-    (report) => report.status === "Pending" && !report.submittedByOfficial,
-  ).sort((a, b) => ['Critical', 'High', 'Normal'].indexOf(a.priority ?? 'Normal') - ['Critical', 'High', 'Normal'].indexOf(b.priority ?? 'Normal'));
+    (report) => report.status === "Pending",
+  );
   const feed = feedReports.filter(
     (report) =>
       report.status === "Verified" &&
       (filter === "All" || report.type === filter),
   );
-  const mine = reports.filter((report) => report.submittedByOfficial);
-  const ownReports = mine.filter((report) => report.reporterId === user?.id);
+
   const confirm = (report: OfficialReport, action: "verify" | "reject") =>
     Alert.alert(
       t(action === "verify" ? "Verify this report?" : "Reject this report?"),
@@ -202,6 +199,7 @@ export default function OfficialReports() {
       <ReportDetails
         key={selectedId ?? 'closed'}
         report={selected}
+        canReview={!!selected && reports.some(report => report.id === selected.id)}
         onClose={() => setSelected(null)}
         onVerify={() => selected && confirm(selected, "verify")}
         onReject={() => selected && confirm(selected, "reject")}
@@ -284,7 +282,7 @@ function ReportCard({
     description={report.description}
     condition={report.condition}
     reporter={report.reporter}
-    timestamp={report.status === 'Verified' ? report.verifiedAt || report.submittedAt : report.submittedAt}
+    timestamp={report.submittedAt}
     verification={report.status}
     resolutionDate={report.resolutionDate}
     photoColor={report.photoColor ?? '#CBD5E1'}
@@ -361,12 +359,14 @@ function ReportDetails({
   onVerify,
   onReject,
   busy,
+  canReview,
 }: {
   report: OfficialReport | null;
   onClose: () => void;
   onVerify: () => void;
   onReject: () => void;
   busy: boolean;
+  canReview: boolean;
 }) {
   const [groupingBusy, setGroupingBusy] = useState(false);
   const [photoOpen, setPhotoOpen] = useState(false);
@@ -414,9 +414,9 @@ function ReportDetails({
             <DetailRow label="Reporter" value={report.reporter} />
             <DetailRow label="Submitted" value={report.submittedAt} />
             <DetailRow label="Status" value={report.status} />
-            {report.status === 'Pending' && !report.submittedByOfficial ? <RelatedReportGrouping reportId={report.id} disabled={busy} onBusyChange={setGroupingBusy} onSaved={onClose} /> : null}
+            {report.status === 'Pending' && canReview ? <RelatedReportGrouping reportId={report.id} disabled={busy} onBusyChange={setGroupingBusy} onSaved={onClose} /> : null}
           </ScrollView>
-          {report.status === "Pending" && !report.submittedByOfficial ? (
+          {report.status === "Pending" && canReview ? (
             <View style={styles.detailActions}>
               <Pressable accessibilityRole="button" disabled={busy || groupingBusy} style={[styles.verifyButton, (busy || groupingBusy) && styles.disabledButton]} onPress={onVerify}>
                 <Text style={styles.verifyText}>{busy ? "Saving..." : "Verify Report Only"}</Text>
@@ -455,7 +455,7 @@ const styles = StyleSheet.create({
   photoClose: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   fullPhoto: { flex: 1, width: '100%' },
   content: { paddingHorizontal: 18, paddingTop: spacing.md, paddingBottom: 30 },
-  inner: { width: "100%", maxWidth: 560, alignSelf: "center" },
+  inner: { width: "100%", maxWidth: 560, alignSelf: "center", gap: 12 },
   title: {
     ...typography.styles.title,
     fontFamily: fontFamily.bold,

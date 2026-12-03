@@ -1,3 +1,4 @@
+import * as reportOrder from '../src/services/reportOrder';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -34,6 +35,7 @@ function harness() {
     'react/jsx-runtime': { jsx, jsxs: jsx },
     'react-native': { Alert: {}, Image: 'Image', Modal: 'Modal', Pressable: 'Pressable', ScrollView: 'ScrollView', View: 'View', StyleSheet: { create: (value: unknown) => value } },
     '@/components/common/LocalizedText': { LocalizedText: 'Text' },
+    '@/services/reportOrder': reportOrder,
     '@/theme': { colors: { text: {} }, fontFamily: {} },
     '@/services/backendOperation': { backendOperation: (...args: unknown[]) => new Promise((resolve, reject) => requests.push({ args, resolve, reject })) },
   };

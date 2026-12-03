@@ -18,6 +18,7 @@ export type Road = {
   longitude?: number;
   affectedEnd?: { latitude: number; longitude: number };
   path?: { latitude: number; longitude: number }[];
+  createdAt?: number;
   reportId?: string; reporter?: string; barangay?: string; severity?: string; reviewStatus?: string; reportedAt?: string; photos?: string[];
 };
 type RoadCardProps = Road & { onPress?: (road: Road) => void };

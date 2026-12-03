@@ -18,6 +18,7 @@ function panel(load: () => Promise<unknown>, saved: string | null = null) {
     'react-native':{Pressable:'Pressable',View:'View',AppState:{currentState:'active',addEventListener:(_:string,next:typeof app)=>{app=next;return {remove(){}};}}},
     'expo-network':{addNetworkStateListener:(next:typeof network)=>{network=next;return {remove(){}};}},
     '@react-native-async-storage/async-storage':{__esModule:true,default:{getItem:async()=>saved,setItem:async()=>{},removeItem:async()=>{removed++;}}},
+    './MemberAttendanceRow':{MemberAttendanceRow:'MemberAttendanceRow'},
     '@/components/common/LocalizedText':{LocalizedText:'Text'},'@/components/cards/BaseCard':{BaseCard:'Card'},
     '@/contexts/AuthContext':{useAuth:()=>({user:{id:'resident'}})},
     '@/services/backendOperation':{backendOperation:()=>{calls++;return load();}},
@@ -35,7 +36,7 @@ const roster={id:'h1',checkedInCount:1,totalMembers:3,members:[{id:'one',name:'M
 
 test('household attendance renders independent member states and refreshes only on real reconnect, foreground or occupancy changes',async()=>{
   const view=panel(async()=>roster);await flush();
-  const text=view.render().filter(node=>node.type==='Text').map(node=>node.props.children).flat().join(' ');
+  const text=JSON.stringify(view.render());
   for(const expected of ['Member One','Member Two','Not Checked In','Center A','Center B'])assert(text.includes(expected));
   view.network({isConnected:true});await flush();const connected=view.calls();
   view.network({isConnected:true});view.app('active');view.centers([{id:'a',occupied:1}]);view.centers([{id:'a',occupied:1}]);await flush();assert.equal(view.calls(),connected);
@@ -50,7 +51,7 @@ test('household attendance renders independent member states and refreshes only 
 test('a rejected household access request clears cached private attendance rather than restoring it',async()=>{
   const view=panel(async()=>{throw Object.assign(new Error('Forbidden'),{status:403});},JSON.stringify(roster));await flush();
   assert.equal(view.removed(),1);
-  assert(!view.render().some(node=>node.type==='Text'&&node.props.children==='Member One'));
+  assert(!view.render().some(node=>node.props.member?.name==='Member One'));
   view.dispose();
 });
 

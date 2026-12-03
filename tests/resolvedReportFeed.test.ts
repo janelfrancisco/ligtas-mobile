@@ -1,3 +1,4 @@
+import * as reportOrder from '../src/services/reportOrder';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -5,7 +6,7 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import * as presentation from '../src/services/reportPresentation';
 
-test('public reports stay visible when resolved, move below active records, and disappear when rejected', () => {
+test('public reports stay visible when resolved, retain their submission order, and disappear when rejected', () => {
   let next: (snapshot:any) => void = () => {};
   let visible:any[] = [];
   const api:any = {};
@@ -13,6 +14,7 @@ test('public reports stay visible when resolved, move below active records, and 
   vm.runInNewContext(code, {
     exports:api, console, Date, Intl,
     require:(name:string)=>{
+      if(name.includes('reportOrder'))return reportOrder;
       if(name==='firebase/firestore')return {collection:()=>null,query:()=>null,where:()=>null,onSnapshot:(_query:any,callback:any)=>{next=callback;return()=>{};}};
       if(name.includes('reportPresentation'))return presentation;
       if(name.includes('outbox'))return {registerOutboxHandler:()=>{}};
@@ -28,10 +30,10 @@ test('public reports stay visible when resolved, move below active records, and 
   send([first,second]);
   assert.deepEqual(Array.from(visible,item=>item.id),['0','1']);
   send([{...first,status:'Resolved',verification:'Resolved',resolvedAt:new Date('2026-11-20T02:00:00Z')},second]);
-  assert.deepEqual(Array.from(visible,item=>item.id),['1','0']);
-  assert.equal(visible[1].verification,'Resolved');
-  assert.match(visible[1].resolutionDate,/Nov 20, 2026/);
-  assert.match(visible[1].resolutionDate,/10:00/);
+  assert.deepEqual(Array.from(visible,item=>item.id),['0','1']);
+  assert.equal(visible[0].verification,'Resolved');
+  assert.match(visible[0].resolutionDate,/Nov 20, 2026/);
+  assert.match(visible[0].resolutionDate,/10:00/);
   send([{...first,status:'Rejected'},second,{...first,status:'Invalid'}]);
   assert.deepEqual(Array.from(visible,item=>item.id),['1']);
 });

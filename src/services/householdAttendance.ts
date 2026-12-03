@@ -3,4 +3,4 @@ export type MemberAttendance = {
   centerId: string | null; centerName: string | null; checkedInAt: number | null; checkedOutAt: number | null; requiresReview?: boolean;
   history: { recordId: string; centerId: string; centerName: string; checkedInAt: number | null; checkedOutAt: number | null; active: boolean }[];
 };
-export type HouseholdAttendance = { id: string; name: string; head: string; barangayId: string | null; totalMembers: number; checkedInCount: number; members: MemberAttendance[] };
+export type HouseholdAttendance = { id: string; displayId?: string | null; name: string; head: string; barangayId: string | null; totalMembers: number; checkedInCount: number; members: MemberAttendance[] };

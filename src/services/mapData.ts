@@ -1,3 +1,4 @@
+import { newestReportFirst } from './reportOrder';
 import { approvedRoadIssue } from './approvedRoadIssues';
 import { collection, onSnapshot, query, where, type Unsubscribe } from 'firebase/firestore';
 
@@ -92,7 +93,7 @@ export function watchEvacuationCenters(onChange: (centers: EvacuationCenter[]) =
 export function watchRoads(onChange: (roads: Road[]) => void, onError?: () => void): Unsubscribe {
   let reports = new Map<string, Road>(); let mirrors = new Map<string, Road>();
   const canonicalIds = new Set<string>();
-  const publish = () => onChange([...mirrors.values()].filter(road => !canonicalIds.has(road.id)).concat([...reports.values()]));
+  const publish = () => onChange([...mirrors.values()].filter(road => !canonicalIds.has(road.id)).concat([...reports.values()]).sort(newestReportFirst));
   const read = (data: any, id: string) => approvedRoadIssue(id, data, timestampText(data.updatedAt ?? data.createdAt, 'Recently'));
   const reportUnsubscribe = onSnapshot(query(collection(db, 'reports'), where('verification', 'in', ['Verified', 'Resolved'])), snapshot => {
     reports = new Map();
@@ -113,7 +114,7 @@ export function watchRoads(onChange: (roads: Road[]) => void, onError?: () => vo
 export function watchMapReports(onChange: (reports: MapReport[]) => void, onError?: () => void): Unsubscribe {
   return onSnapshot(
     query(collection(db, 'reports'), where('verification', '==', 'Verified')),
-    (snapshot) => onChange(snapshot.docs.filter(item => reportReviewStatus(item.data()) === 'Verified').map((item) => {
+    (snapshot) => onChange(snapshot.docs.filter(item => reportReviewStatus(item.data()) === 'Verified').sort((a,b)=>newestReportFirst({...a.data(),id:a.id},{...b.data(),id:b.id})).map((item) => {
       const data = item.data();
       const mapPoint = resolvedCoordinates(data);
       const type = String(data.type ?? data.reportType ?? '').toLowerCase().includes('road') ? 'road' : 'flood';

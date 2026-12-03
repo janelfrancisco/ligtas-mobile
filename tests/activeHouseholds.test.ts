@@ -55,6 +55,7 @@ test('center expansion lists households and checks them out without toggling the
     if (name === 'react/jsx-runtime') return { jsx: element, jsxs: element };
     if (name === 'react-native') return { View: 'View', Pressable: 'Pressable', StyleSheet: { create: (value: unknown) => value } };
     if (name === '@/components/common/LocalizedText') return { LocalizedText: 'Text' };
+    if (name === '@/components/household/MemberAttendanceRow') return { MemberAttendanceRow: 'MemberAttendanceRow' };
     if (name === '@/components/buttons/TextButton') return { TextButton: 'TextButton' };
     if (name === '@/theme') return { colors: theme, typography: theme, spacing: theme, radius: theme, fontFamily: theme };
     if (name === '@/services/evacuationCenterMetrics') return centerMetrics;
@@ -73,11 +74,11 @@ test('center expansion lists households and checks them out without toggling the
   assert(nodes.some(node => node.props.children === 'HH-00001'));
   assert(nodes.some(node => node.props.children === center.name));
   assert(!nodes.some(node => [center.address, center.description, center.contactNumber].includes(node.props.children)));
-  nodes.find(node => node.props.title === 'Check out One').props.onPress();
+  nodes.find(node => node.props.member?.name === 'One').props.onCheckout();
   assert.deepEqual(checkedOut, ['one', 'member-one']);
   assert.equal(expanded, true);
   nodes = elements(exported.CenterCard({ ...props, busy: true }));
-  assert.equal(nodes.find(node => node.props.title === 'Check out One').props.disabled, true);
+  assert.equal(nodes.find(node => node.props.member?.name === 'One').props.disabled, true);
   nodes = elements(exported.CenterCard({ ...props, households: [] }));
   assert(nodes.some(node => node.props.children === 'No households currently checked in.'));
 });
