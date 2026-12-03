@@ -84,18 +84,22 @@ const goBagCategories = [
 
 export default function PreparednessTabScreen() {
   const { user } = useAuth();
+  return <PreparednessContent key={user?.id ?? 'guest'} />;
+}
+
+function PreparednessContent() {
+  const { user } = useAuth();
   const { t } = useLanguage();
   const [contacts, setContacts] = useState<EmergencyContact[]>([]);
   const [contactError, setContactError] = useState('');
   const [checklistReady, setChecklistReady] = useState(false);
+  const [checkedItems, setCheckedItems] = useState<number[]>([]);
   const checklistKey = `ligtas:go-bag:${user?.id ?? 'guest'}`;
   const hotlines = contacts.filter((contact) => !contact.barangayId || contact.barangayId === user?.barangayId);
   useEffect(() => watchSavedContacts(setContacts, () => setContactError('Unable to refresh contacts. Showing saved numbers.')), []);
   useEffect(() => {
     let active = true;
     let live = false;
-    setCheckedItems([]);
-    setChecklistReady(false);
     void AsyncStorage.getItem(checklistKey).then((value) => {
       if (active && !live) { setCheckedItems(value ? JSON.parse(value) : []); setChecklistReady(true); }
     }).catch(() => { if (active) setChecklistReady(true); });
@@ -110,7 +114,6 @@ export default function PreparednessTabScreen() {
   const [isManualOpen, setIsManualOpen] = useState(false);
   const [activePhase, setActivePhase] = useState<PhaseId>('before');
   const [isChecklistOpen, setIsChecklistOpen] = useState(false);
-  const [checkedItems, setCheckedItems] = useState<number[]>([]);
   const [expandedCategories, setExpandedCategories] = useState<string[]>([]);
 
   const toggleChecklistItem = (index: number) => {

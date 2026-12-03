@@ -5,6 +5,12 @@ const expoConfig = require('eslint-config-expo/flat');
 module.exports = defineConfig([
   expoConfig,
   {
+    files: ['**/*.cjs'],
+    languageOptions: {
+      globals: { __dirname: 'readonly' },
+    },
+  },
+  {
     ignores: ['dist/*'],
   },
 ]);

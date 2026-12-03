@@ -156,7 +156,13 @@ export function watchAlerts(
   onError: (error: unknown) => void,
   barangayId?: string | null,
 ): Unsubscribe {
-  const alertsQuery = query(collection(db, 'alerts'), where('status', 'in', ['active', 'published', 'monitoring', 'Active', 'Published', 'Monitoring', 'expired', 'Expired']));
+  // Rules are not filters. Keep the legacy active query and prove publication
+  // separately for expired history, rather than opening all historical alerts.
+  const alertsQueries = [
+    query(collection(db, 'alerts'), where('status', 'in', ['active', 'published', 'monitoring', 'Active', 'Published', 'Monitoring'])),
+    query(collection(db, 'alerts'), where('status', 'in', ['expired', 'Expired']), where('publishedAt', '!=', null)),
+  ];
+  const snapshots = new Map<number, { docs: { id: string; data: () => Record<string, any> }[]; fromCache: boolean }>();
   const key = alertCacheKey(barangayId);
   let active = true;
   let serverSnapshotDelivered = false;
@@ -178,11 +184,14 @@ export function watchAlerts(
     entries = cached ?? [];
     expiry.refresh();
   });
-  const unsubscribe = onSnapshot(alertsQuery, { includeMetadataChanges: true }, snapshot => {
-    if (snapshot.metadata.fromCache && !serverSnapshotDelivered && snapshot.empty) return;
-    fromCache = snapshot.metadata.fromCache;
+  const unsubscribes = alertsQueries.map((alertsQuery, index) => onSnapshot(alertsQuery, { includeMetadataChanges: true }, snapshot => {
+    snapshots.set(index, { docs: snapshot.docs, fromCache: snapshot.metadata.fromCache });
+    if (snapshots.size !== alertsQueries.length) return;
+    fromCache = [...snapshots.values()].some(value => value.fromCache);
+    const documents = new Map([...snapshots.values()].flatMap(value => value.docs).map(item => [item.id, item]));
+    if (fromCache && !serverSnapshotDelivered && documents.size === 0) return;
     const now = Date.now();
-    entries = snapshot.docs
+    entries = [...documents.values()]
       .map(item => ({ id: item.id, data: item.data() }))
       .filter(({ data }) => mobileAlertStatus(data, now) && alertInArea(data, barangayId))
       .sort((a, b) => (alertTimestampMillis(b.data.publishedAt ?? b.data.createdAt) ?? 0)
@@ -196,10 +205,10 @@ export function watchAlerts(
   }, error => {
     fromCache = true;
     onError(error);
-  });
+  }));
   return () => {
     active = false;
     expiry.stop();
-    unsubscribe();
+    unsubscribes.forEach(unsubscribe => unsubscribe());
   };
 }

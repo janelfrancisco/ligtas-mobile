@@ -7,6 +7,7 @@ import { emergencyViewActive, INITIAL_EMERGENCY_VIEW_STATE, reduceEmergencyViewS
 import * as emergencyState from '../src/services/emergencyModeState';
 import * as registration from '../src/services/residentRegistration';
 import { roadCauseValue } from '../src/services/roadCause';
+import * as notificationPresentation from '../src/services/notificationPresentation';
 
 const jsx = (type: unknown, props: any) => ({ type, props });
 function load(file: string, imports: Record<string, unknown>, globals: Record<string, unknown> = {}, expose = '') {
@@ -73,14 +74,15 @@ test('Android in-screen Back delegates when it has no prior step and removes its
 
 test('a closed-app emergency notification waits for mode loading and opens only the current official emergency', async () => {
   for (const mode of [{ loading: true, active: null }, { loading: false, active: true }, { loading: false, active: false }]) {
-    const routes: string[] = [];
-    let modules = 0;
+    const routes: unknown[] = [];
+    let modules = 0, channelSyncs = 0;
     const component = load('src/components/common/PushNotificationRouting.tsx', {
       react: { useEffect: (callback: () => void) => callback() },
-      'expo-router': { useRootNavigationState: () => ({ key: 'root' }), router: { replace: (route: string) => routes.push(route) } },
+      'expo-router': { useRootNavigationState: () => ({ key: 'root' }), router: { replace: (route: unknown) => routes.push(route) } },
       '@/contexts/AuthContext': { useAuth: () => ({ user: { id: 'resident', role: 'RESIDENT' }, initializing: false, hasSessionLogin: true }) },
       '@/contexts/EmergencyModeContext': { useEmergencyMode: () => mode },
-      '@/services/pushNotifications': { notificationModule: async () => {
+      '@/services/notificationPresentation': notificationPresentation,
+      '@/services/pushNotifications': { syncRegisteredNotificationChannels: async () => { channelSyncs++; }, notificationModule: async () => {
         modules++;
         return { addNotificationResponseReceivedListener: () => ({ remove() {} }), addPushTokenListener: () => ({ remove() {} }),
           getLastNotificationResponseAsync: async () => ({ notification: { request: { identifier: 'activation', content: { data: { userId: 'resident', kind: 'emergency', targetId: 'emergencyMode' } } } } }),
@@ -89,7 +91,8 @@ test('a closed-app emergency notification waits for mode loading and opens only 
     });
     component.PushNotificationRouting(); await flush();
     assert.equal(modules, mode.loading ? 0 : 1);
-    assert.deepEqual(routes, mode.active === true ? ['/emergency/evacuation'] : []);
+    assert.equal(channelSyncs, mode.loading ? 0 : 1);
+    assert.deepEqual(routes, mode.active === true ? [{pathname:'/emergency/evacuation'}] : []);
   }
 });
 

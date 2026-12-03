@@ -6,7 +6,9 @@ import { projectAlertEntries } from '../src/services/alertCache';
 test('active, manually expired and automatically expired alerts remain distinct from deactivated alerts', () => {
   const now = Date.parse('2026-11-20T04:00:00Z');
   assert.equal(mobileAlertStatus({status:'published',validityMode:'manual'},now),'Active');
-  assert.equal(mobileAlertStatus({status:'expired',validityMode:'manual'},now),'Expired');
+  assert.equal(mobileAlertStatus({status:'expired',validityMode:'manual',publishedAt:new Date(now-1000)},now),'Expired');
+  assert.equal(mobileAlertStatus({status:'expired',publishedAt:null},now),null);
+  assert.equal(mobileAlertStatus({status:'expired'},now),null);
   assert.equal(mobileAlertStatus({status:'published',expiresAt:new Date(now)},now),'Expired');
   assert.equal(mobileAlertStatus({status:'deactivated'},now),null);
   assert.equal(mobileAlertStatus({status:'published',deactivatedAt:new Date(now)},now),null);

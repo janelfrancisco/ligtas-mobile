@@ -1,4 +1,4 @@
-import { addDoc, collection, doc, getDoc, serverTimestamp, updateDoc } from 'firebase/firestore';
+import { doc, getDoc } from 'firebase/firestore';
 
 import { auth, db } from '@/services/firebase';
 import { normalizeUserRole } from '@/services/validation';
@@ -60,81 +60,48 @@ function uniqueBarangayIds(ids: string[]) {
   return Array.from(new Set(ids.filter((id) => barangayNames[id])));
 }
 
-function defaultRecommendations(category: OfficialAlertCategory) {
-  if (category === 'Evacuation Notice') {
-    return [
-      'Proceed to the assigned evacuation center when instructed.',
-      'Bring IDs, medicines, water, food, and important documents.',
-      'Assist children, senior citizens, PWDs, and pregnant household members.',
-    ];
+async function alertOperation(path: string, method: 'POST' | 'PATCH', body?: object) {
+  const profile = await requireOfficialProfile();
+  const user = auth.currentUser;
+  if (!user || user.uid !== profile.id) throw new Error('Please sign in again.');
+  const baseUrl = (process.env.EXPO_PUBLIC_API_URL || 'https://ligtas-backend-1gvt.onrender.com').trim().replace(/\/+$/, '');
+  if (!baseUrl.startsWith('https://') && !(__DEV__ && baseUrl.startsWith('http://'))) {
+    throw new Error('Alert services are temporarily unavailable. Please try again.');
   }
-
-  if (category === 'Road Advisory') {
-    return [
-      'Avoid roads marked limited or not passable.',
-      'Use verified alternate routes and wait for LGU updates before travelling.',
-      'Report updated road conditions with location and photo evidence when safe.',
-    ];
-  }
-
-  if (category === 'Weather Advisory') {
-    return [
-      'Monitor official LGU/MDRRMO announcements.',
-      'Prepare emergency supplies and keep mobile devices charged.',
-      'Stay alert for flood warnings or evacuation notices.',
-    ];
-  }
-
-  return [
-    'Stay updated through LigTAS official alerts.',
-    'Prepare household emergency supplies and documents.',
-    'Follow barangay and LGU/MDRRMO instructions.',
-  ];
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 30_000);
+  try {
+    const token = await user.getIdToken();
+    if (auth.currentUser?.uid !== user.uid) throw new Error('Please sign in again.');
+    const response = await fetch(baseUrl + '/alerts' + path, {
+      method, signal: controller.signal,
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+    const payload = await response.json().catch(() => null);
+    if (auth.currentUser?.uid !== user.uid) throw new Error('Please sign in again.');
+    if (!response.ok || typeof payload?.data?.id !== 'string' || !payload.data.id) {
+      throw new Error(typeof payload?.error === 'string' ? payload.error : 'Unable to save this alert.');
+    }
+    return payload.data as { id: string };
+  } catch (error) {
+    if (controller.signal.aborted || error instanceof TypeError) throw new Error('Unable to connect. Check your connection and try again.');
+    throw error;
+  } finally { clearTimeout(timer); }
 }
 
 export async function createOfficialAlert(input: OfficialAlertWriteInput, publish: boolean) {
-  const profile = await requireOfficialProfile();
-  const barangayIds = uniqueBarangayIds(input.barangayIds);
-  const affectedAreas = barangayIds.length
-    ? barangayIds.map((id) => barangayNames[id])
-    : ['All barangays in Balagtas'];
-  const title = cleanText(input.title, input.category);
-  const message = cleanText(input.message, 'Please follow official LGU/MDRRMO instructions.');
-
-  const alertRef = await addDoc(collection(db, 'alerts'), {
-    alertType: input.category,
+  const alert = await alertOperation('', 'POST', {
     category: input.category,
     priority: input.priority,
-    severityLevel: input.priority,
-    title,
-    message,
-    description: message,
-    source: profile.role === 'LGU_ADMIN' ? 'LGU/MDRRMO' : 'Barangay Official',
-    status: publish ? 'active' : 'draft',
-    coverageArea: barangayIds.length ? 'barangay' : 'municipality',
-    barangayId: barangayIds[0] ?? null,
-    affectedAreas,
-    locationScope: {
-      type: barangayIds.length ? 'barangay' : 'municipality',
-      barangayIds,
-    },
-    recommendations: defaultRecommendations(input.category),
-    createdBy: profile.id,
-    createdByName: profile.name,
-    createdByRole: profile.role,
-    publishedAt: publish ? serverTimestamp() : null,
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
+    title: cleanText(input.title, input.category),
+    message: cleanText(input.message, 'Please follow official LGU/MDRRMO instructions.'),
+    barangayIds: uniqueBarangayIds(input.barangayIds),
+    publish,
   });
-
-  return alertRef.id;
+  return alert.id;
 }
 
 export async function publishOfficialAlert(id: string) {
-  await requireOfficialProfile();
-  await updateDoc(doc(db, 'alerts', id), {
-    status: 'active',
-    publishedAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  });
+  await alertOperation('/' + encodeURIComponent(id) + '/publish', 'PATCH');
 }

@@ -32,7 +32,14 @@ import { colors, fontFamily, spacing, typography } from "@/theme";
 
 export default function ReportsTabScreen() {
   const { user } = useAuth();
-  const { tab: requestedTab } = useLocalSearchParams<{ tab?: ReportsTab }>();
+  return <ReportsContent key={user?.id ?? 'guest'} />;
+}
+
+function ReportsContent() {
+  const { user } = useAuth();
+  const { tab: tabParameter } = useLocalSearchParams<{ tab?: ReportsTab }>();
+  const requestedTab = tabParameter === 'submit' || tabParameter === 'feed' || tabParameter === 'my-reports'
+    ? tabParameter : undefined;
   const [tab, setTab] = useState<ReportsTab>(
     requestedTab === "feed" || requestedTab === "my-reports"
       ? requestedTab
@@ -48,20 +55,17 @@ export default function ReportsTabScreen() {
   const [myReports, setMyReports] = useState<MyReport[]>([]);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [previousRequestedTab, setPreviousRequestedTab] = useState(requestedTab);
 
-  useEffect(() => {
-    if (
-      requestedTab === "submit" ||
-      requestedTab === "feed" ||
-      requestedTab === "my-reports"
-    ) {
+  if (previousRequestedTab !== requestedTab) {
+    setPreviousRequestedTab(requestedTab);
+    if (requestedTab) {
       setTab(requestedTab);
       if (requestedTab !== "submit") setType(null);
     }
-  }, [requestedTab]);
+  }
 
   useEffect(() => {
-    setFeed([]); setMyReports([]); setError('');
     if (!user?.id) return;
     const unsubscribeFeed = watchReportFeed(setFeed, () =>
       setError("Unable to load report feed."),
