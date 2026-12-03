@@ -414,7 +414,7 @@ function ReportDetails({
             <DetailRow label="Reporter" value={report.reporter} />
             <DetailRow label="Submitted" value={report.submittedAt} />
             <DetailRow label="Status" value={report.status} />
-            {report.status === 'Pending' && canReview ? <RelatedReportGrouping reportId={report.id} disabled={busy} onBusyChange={setGroupingBusy} onSaved={onClose} /> : null}
+            {report.status === 'Pending' && canReview && !report.submittedByOfficial ? <RelatedReportGrouping reportId={report.id} disabled={busy} onBusyChange={setGroupingBusy} onSaved={onClose} /> : null}
           </ScrollView>
           {report.status === "Pending" && canReview ? (
             <View style={styles.detailActions}>
