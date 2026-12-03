@@ -4,6 +4,21 @@ import { strict as assert } from 'node:assert';
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
 import { doc, collection, collectionGroup, query, where, or, getDoc, getDocs, onSnapshot, setDoc, updateDoc, deleteDoc, writeBatch, serverTimestamp } from 'firebase/firestore';
 
+test('version-3 attendance and per-member center indices are server-owned while legacy checkout remains separately tested', async () => {
+  await env.withSecurityRulesDisabled(async context=>{
+    const store=context.firestore();
+    await setDoc(doc(store,'evacuationRecords/v3'),{householdId:'H-12345',evacuationCenterId:'center',barangayId:'borol_1st',memberIds:['head'],memberNames:['Head'],peopleCount:1,status:'checked_in',recordedBy:'official',attendanceVersion:3});
+    await setDoc(doc(store,'activeEvacuations/H-12345'),{householdId:'H-12345',evacuationCenterId:'center',barangayId:'borol_1st',memberIds:['head'],lastAttendanceId:'v3',attendanceVersion:3,centerIds:['center'],memberStays:{head:{centerId:'center',recordId:'v3'}}});
+    await updateDoc(doc(store,'evacuationCenters/center'),{occupied:1,currentOccupancy:1,occupancyCount:1,lastAttendanceId:'v3'});
+  });
+  const store=db('official'),batch=writeBatch(store);
+  batch.update(doc(store,'evacuationRecords/v3'),{status:'checked_out',checkedOutBy:'official',checkedOutAt:serverTimestamp(),updatedAt:serverTimestamp()});
+  batch.update(doc(store,'activeEvacuations/H-12345'),{memberIds:[],lastAttendanceId:'v3'});
+  batch.update(doc(store,'evacuationCenters/center'),{occupied:0,currentOccupancy:0,occupancyCount:0,lastAttendanceId:'v3'});
+  await assertFails(batch.commit());
+  await assertFails(updateDoc(doc(store,'activeEvacuations/H-12345'),{memberStays:{},centerIds:[],attendanceVersion:2}));
+});
+
 let env;
 const db = (uid) => env.authenticatedContext(uid, { email: `${uid}@example.org` }).firestore();
 const profile = (role = 'RESIDENT', area = 'borol_1st') => ({ name: 'Test', email: 'test@example.org', role, barangayId: area, householdId: null });
@@ -128,7 +143,8 @@ test('residents cannot escalate roles or set arbitrary household membership', as
   await assertFails(updateDoc(doc(db('resident'), 'users/resident'), { householdId: 'H-12345' }));
   await assertSucceeds(updateDoc(doc(db('resident'), 'users/resident'), { name: 'Updated', notificationPreferences: { 'Flood Alerts': false } }));
   await assertFails(setDoc(doc(db('resident'), 'users/new-official'), profile('BARANGAY_OFFICIAL')));
-  await assertSucceeds(setDoc(doc(db('admin'), 'users/new-official'), profile('BARANGAY_OFFICIAL')));
+  // Account creation must use the Super Admin-authorized backend, not direct LGU writes.
+  await assertFails(setDoc(doc(db('admin'), 'users/new-official'), profile('BARANGAY_OFFICIAL')));
 });
 test('reports stay private until verified and reviews are assigned-area only', async () => {
   const resident = db('resident');
@@ -617,7 +633,8 @@ test('residents can read published expired alert history but cannot read deactiv
   });
   await assertSucceeds(getDoc(doc(db('resident'),'alerts/expired')));
   await assertFails(getDoc(doc(db('resident'),'alerts/deactivated')));
-  await assertSucceeds(getDocs(query(collection(db('resident'),'alerts'),where('status','in',['active','published','monitoring','Active','Published','Monitoring','expired','Expired']))));
+  await assertFails(getDocs(query(collection(db('resident'),'alerts'),where('status','in',['active','published','monitoring','Active','Published','Monitoring','expired','Expired']))));
+  await assertSucceeds(getDocs(query(collection(db('resident'),'alerts'),where('status','in',['expired','Expired']),where('publishedAt','!=',null))));
 });
 
 test('resolved report history remains public while rejected and invalid reports stay private', async () => {
@@ -632,6 +649,79 @@ test('resolved report history remains public while rejected and invalid reports 
   const feed=await assertSucceeds(getDocs(query(collection(resident,'reports'),where('verification','in',['Verified','Resolved']))));
   assert.ok(feed.docs.some(item=>item.id==='resolved'));
   assert.ok(!feed.docs.some(item=>['rejected','invalid'].includes(item.id)));
+});
+
+test('LGU Admin cannot promote itself or another account, create privileged accounts, or delete profiles', async () => {
+  const store=db('admin');
+  for(const uid of ['admin','resident']) await assertFails(updateDoc(doc(store,'users/'+uid),{role:'SUPER_ADMIN'}));
+  await assertFails(updateDoc(doc(store,'users/resident'),{role:'BARANGAY_OFFICIAL'}));
+  await assertFails(updateDoc(doc(store,'users/resident'),{disabled:false}));
+  await assertFails(setDoc(doc(store,'users/forged-super'),profile('SUPER_ADMIN')));
+  await assertFails(deleteDoc(doc(store,'users/resident')));
+  await assertSucceeds(updateDoc(doc(store,'users/admin'),{name:'Updated LGU name',language:'Filipino'}));
+  await assertSucceeds(getDocs(collection(store,'users')));
+});
+
+test('deactivated resident with an existing token cannot read private profile data', async () => {
+  await env.withSecurityRulesDisabled(async c=>updateDoc(doc(c.firestore(),'users/resident'),{disabled:true}));
+  await assertFails(getDoc(doc(db('resident'),'users/resident')));
+  await assertFails(getDoc(doc(db('resident'),'reports/pending')));
+});
+
+test('deactivated resident with an existing token cannot modify profile or device data', async () => {
+  await env.withSecurityRulesDisabled(async c=>updateDoc(doc(c.firestore(),'users/resident'),{disabled:true}));
+  await assertFails(updateDoc(doc(db('resident'),'users/resident'),{name:'Should fail'}));
+  await assertFails(updateDoc(doc(db('resident'),'users/resident'),{disabled:false}));
+  await assertFails(setDoc(doc(db('resident'),'users/resident/devices/test'),{token:'test-only-token',enabled:true,platform:'android'}));
+});
+
+test('deactivated household heads and officials cannot keep private access or privileged writes', async () => {
+  await env.withSecurityRulesDisabled(async c=>{
+    const store=c.firestore();
+    for(const uid of ['head','official','admin']) await updateDoc(doc(store,'users/'+uid),{disabled:true});
+  });
+  await assertFails(getDoc(doc(db('head'),'households/H-12345')));
+  await assertFails(updateDoc(doc(db('head'),'households/H-12345'),{name:'Changed'}));
+  for(const uid of ['official','admin']) {
+    await assertFails(getDocs(collection(db(uid),'users')));
+    await assertFails(getDoc(doc(db(uid),'alerts/draft')));
+    await assertFails(getDoc(doc(db(uid),'systemSettings/emergencyMode')));
+    await assertFails(updateDoc(doc(db(uid),'reports/pending'),{status:'Verified',verification:'Verified',reviewedBy:uid}));
+  }
+});
+
+test('new registrations and legacy active profiles remain compatible without a disabled field', async () => {
+  const store=db('registration');
+  assert.equal((await assertSucceeds(getDoc(doc(store,'users/registration')))).exists(),false);
+  await assertSucceeds(setDoc(doc(store,'users/registration'),{...profile(),email:'registration@example.org'}));
+  await assertSucceeds(getDoc(doc(store,'users/registration')));
+  await assertSucceeds(getDoc(doc(db('resident'),'users/resident')));
+  await assertSucceeds(updateDoc(doc(db('resident'),'users/resident'),{preparednessChecklist:{water:true}}));
+  await assertFails(getDoc(doc(db('missing-profile'),'users/resident')));
+});
+
+test('expired history requires publication and never exposes drafts, inactive, or cancelled alerts', async () => {
+  await env.withSecurityRulesDisabled(async c=>{
+    const store=c.firestore();
+    for(const [id,data] of Object.entries({
+      expired:{status:'expired',publishedAt:new Date()},
+      upper:{status:'Expired',publishedAt:new Date()},
+      unpublished:{status:'expired',publishedAt:null},
+      missing:{status:'Expired'},
+      draft:{status:'draft',publishedAt:new Date()},
+      cancelled:{status:'cancelled',publishedAt:new Date()},
+      inactive:{status:'inactive',publishedAt:new Date()},
+      deactivated:{status:'deactivated',publishedAt:new Date()},
+    })) await setDoc(doc(store,'alerts/'+id),data);
+  });
+  const resident=db('resident');
+  for(const id of ['expired','upper']) await assertSucceeds(getDoc(doc(resident,'alerts/'+id)));
+  for(const id of ['unpublished','missing','draft','cancelled','inactive','deactivated']) await assertFails(getDoc(doc(resident,'alerts/'+id)));
+  const result=await assertSucceeds(getDocs(query(collection(resident,'alerts'),where('status','in',['expired','Expired']),where('publishedAt','!=',null))));
+  assert.deepEqual(result.docs.map(d=>d.id).sort(),['expired','upper']);
+  await assertFails(getDocs(query(collection(resident,'alerts'),where('status','in',['expired','Expired']))));
+  await assertFails(getDocs(collection(resident,'alerts')));
+  await assertSucceeds(getDocs(query(collection(db('official'),'reports'),where('barangayId','==','borol_1st'))));
 });
 
 test('incident membership and grouped status changes are backend-only, including admin clients',async()=>{

@@ -3,6 +3,7 @@ import { connectedRoadExtent } from './reportRoadRouting';
 import { ROAD_NETWORK } from './roadNetworkData';
 import { isPointInBalagtas } from './balagtasBoundary';
 import type { Road } from '../components/map/RoadCard';
+import { timestampText } from './firestoreMappers';
 type Point = { latitude: number; longitude: number };
 const valid = (p: any): p is Point => Number.isFinite(p?.latitude) && Number.isFinite(p?.longitude);
 function project(point: Point, path: Point[]) {
@@ -90,7 +91,7 @@ export function approvedRoadIssue(id: string, data: any, lastUpdated: string): R
  const status:Road['status']=flood?'FLOODED':/NOT|CLOSED/.test(raw)?'NOT PASSABLE':/LIMIT/.test(raw)?'LIMITED':/PASSABLE|OPEN/.test(raw)?'PASSABLE':'LIMITED';
  const condition=flood?'Flooding · Water level: '+(data.waterLevel??'Not specified'):'Road status: '+(data.roadStatus??data.status??'Not specified')+' · Flooding: '+(data.floodingLevel??'Not specified');
  const detail=String(data.description??data.details??'');
- return {id,name:String(data.roadName??data.name??data.location??(flood?'Flood report':'Road report')),description:[condition,detail].filter(Boolean).join(' · '),status,
+ return {id,reportId:data.reportDisplayId??data.displayId??id,reporter:data.reporterName??data.submittedByName??'Not recorded',barangay:data.barangayName??data.barangayId??'Not recorded',severity:data.waterLevel??data.priority??'Not recorded',reviewStatus:reportReviewStatus(data),reportedAt:timestampText(data.submittedAt??data.createdAt,'Time not recorded'),photos:[data.photoUrl,data.photoURL,data.imageUrl,...(Array.isArray(data.photos)?data.photos:[])].filter((value:any)=>typeof value==='string'&&/^https:\/\//i.test(value)),name:String(data.roadName??data.name??data.location??(flood?'Flood report':'Road report')),description:[condition,detail].filter(Boolean).join(' · '),status,
  reason:String(data.cause??data.reason??(flood?'Verified flood report':'Verified road update')),lastUpdated,location:String(data.location??data.address??data.roadName??'Location not recorded'),
  affectedEnd:valid(data.affectedEnd)&&isPointInBalagtas(data.affectedEnd)?data.affectedEnd:undefined,latitude:valid(data)?data.latitude:undefined,longitude:valid(data)?data.longitude:undefined,path:incidentRoadPath(data)};
 }

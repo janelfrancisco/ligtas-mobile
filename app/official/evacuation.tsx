@@ -14,7 +14,7 @@ import { checkoutAttendance } from '@/services/attendance';
 import { availableCenterSpace, centerOccupancyPercentage, centerStatusLabel } from '@/services/evacuationCenterMetrics';
 import { SyncStatus } from '@/components/common/SyncStatus';
 import { TextButton } from '@/components/buttons/TextButton';
-import { activeHouseholdsAtCenter, type ActiveHousehold } from '@/services/activeHouseholds';
+import { activeHouseholdsAtCenter, attendanceCheckoutHistory, type ActiveHousehold } from '@/services/activeHouseholds';
 import { colors, fontFamily, radius, spacing, typography } from '@/theme';
 
 export default function OfficialEvacuation() {
@@ -24,16 +24,18 @@ export default function OfficialEvacuation() {
   const [busy, setBusy] = useState<string | null>(null);
   const checkoutBusy = useRef(false);
   const [syncError, setSyncError] = useState('');
+  const [showHistory, setShowHistory] = useState(false);
+  const history = useMemo(() => attendanceCheckoutHistory(checkins), [checkins]);
 
   useEffect(() => watchAttendanceCenters(setCenters, () => setSyncError('Unable to refresh centers. Showing saved information.')), []);
 
-  const checkout = (ids: string[]) => Alert.alert(t('Check out these members?'), t('Their attendance history is kept and the center occupancy is updated.'), [
+  const checkout = (recordId: string, memberId: string) => Alert.alert(t('Check out this member?'), t('Only the selected member will be checked out. Their attendance history is kept.'), [
     { text: t('Cancel'), style: 'cancel' },
     { text: t('Check Out'), onPress: async () => {
       if (checkoutBusy.current) return;
       checkoutBusy.current = true;
-      setBusy(ids[0]);
-      try { for (const id of ids) await checkoutAttendance(id, checkins.find(item => item.id === id)?.evacuationCenterId); }
+      setBusy(recordId);
+      try { await checkoutAttendance(recordId, checkins.find(item => item.id === recordId)?.evacuationCenterId, [memberId]); }
       catch (error) { Alert.alert(t('Unable to check out'), t(error instanceof Error ? error.message : 'Please try again.')); }
       finally { checkoutBusy.current = false; setBusy(null); }
     } },
@@ -75,13 +77,21 @@ export default function OfficialEvacuation() {
                 <Text style={styles.checkinMeta}>{checkin.memberIds.length} member{checkin.memberIds.length === 1 ? '' : 's'} recorded</Text>
                 <Text style={[styles.attendanceStatus, checkin.status === 'checked_out' && styles.attendanceStatusOut]}>{checkin.status === 'checked_out' ? 'Checked out' : 'Currently checked in'}</Text>
               </View>
-              {checkin.status !== 'checked_out' ? <Pressable disabled={!!busy} onPress={() => checkout([checkin.id])} accessibilityLabel="Check out household members" style={{ padding: 10 }}>
-                <Ionicons name="exit-outline" size={24} color={busy === checkin.id ? colors.text.disabled : colors.primary} />
-              </Pressable> : null}
+              {checkin.status !== 'checked_out' ? <View>{checkin.memberIds.map((id,index) => <TextButton key={id} title={'Check out ' + (checkin.memberNames?.[index] ?? id)} disabled={!!busy} onPress={() => checkout(checkin.id,id)} />)}</View> : null}
             </BaseCard>
           ))}
           {!recent.length ? <Empty text="No check-ins in the past 24 hours." /> : null}
         </View>
+        <TextButton title={showHistory ? 'Hide check-out history' : 'Show check-out history'} onPress={() => setShowHistory(value => !value)} />
+        {showHistory ? <View style={styles.list}>
+          {history.map(stay => <BaseCard key={stay.recordId + ':' + stay.memberId}>
+            <Text translate={false}>{stay.name} · {stay.household}</Text><Text translate={false}>{stay.center}</Text>
+            <Text>Checked Out</Text>
+            <Text>Check-in: {stay.checkedInAt === null ? 'Time not recorded' : new Date(stay.checkedInAt).toLocaleString()}</Text>
+            <Text>Check-out: {stay.checkedOutAt === null ? 'Time not recorded' : new Date(stay.checkedOutAt).toLocaleString()}</Text>
+          </BaseCard>)}
+          {!history.length ? <Empty text="No check-out history recorded." /> : null}
+        </View> : null}
       </View>
     </ScreenContainer>
   );
@@ -97,7 +107,7 @@ function Summary({ label, value, icon }: { label: string; value: number | string
   );
 }
 
-function CenterCard({ center, households, busy, onCheckout }: { center: EvacuationCenter; households: ActiveHousehold[]; busy: boolean; onCheckout: (ids: string[]) => void }) {
+function CenterCard({ center, households, busy, onCheckout }: { center: EvacuationCenter; households: ActiveHousehold[]; busy: boolean; onCheckout: (recordId: string, memberId: string) => void }) {
   const [expanded, setExpanded] = useState(false);
   const fill = centerOccupancyPercentage(center.capacity, center.occupied) / 100;
   return (
@@ -125,8 +135,18 @@ function CenterCard({ center, households, busy, onCheckout }: { center: Evacuati
         <Text style={styles.householdsLabel}>Checked-in Households</Text>
         {households.map((household) => <View key={household.id} style={styles.activeHousehold}>
           <View style={styles.householdIcon}><Ionicons name="people-outline" size={17} color={colors.primary} /></View>
-          <Text style={styles.activeHouseholdName} translate={false}>{household.name}</Text>
-          <TextButton title="Check Out" disabled={busy} onPress={() => onCheckout(household.recordIds)} />
+          <View style={{flex:1}}><Text style={styles.activeHouseholdName} translate={false}>{household.name}</Text>
+            <Text>{household.members.length} at this center / {household.roster?.totalMembers ?? 'Unknown'} household members</Text>
+            {household.roster ? <Text>{household.roster.checkedInCount} checked in across all centers · {household.roster.barangayId ?? 'Barangay not recorded'}</Text> : null}
+            {household.members.map(member => <View key={member.id}><Text translate={false}>{member.name}</Text>
+              <Text>Checked In · {member.recordedAt === null ? 'Time not recorded' : new Date(member.recordedAt).toLocaleString()}</Text>
+              <TextButton title={'Check out ' + member.name} disabled={busy} onPress={() => onCheckout(member.recordId,member.id)} />
+            </View>)}
+            {household.roster?.members.filter(member => !household.members.some(current => current.id === member.id)).map(member => <View key={member.id}>
+              <Text translate={false}>{member.name}</Text><Text>{member.status}{member.centerName ? ' · ' + member.centerName : ''}</Text>
+              {member.checkedOutAt !== null ? <Text>Check-out: {new Date(member.checkedOutAt).toLocaleString()}</Text> : null}
+            </View>)}
+          </View>
         </View>)}
         {!households.length ? <Text style={styles.centerAddress}>No households currently checked in.</Text> : null}
       </View> : null}

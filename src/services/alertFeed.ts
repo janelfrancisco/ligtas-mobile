@@ -5,7 +5,7 @@ export type MobileAlertStatus = 'Active' | 'Expired';
 export function mobileAlertStatus(data: Record<string, any>, now = Date.now()): MobileAlertStatus | null {
   const status = String(data.status ?? '').toLowerCase();
   if (['deactivated', 'cancelled', 'inactive'].includes(status) || data.deactivatedAt || data.isActive === false || data.active === false) return null;
-  if (status === 'expired') return 'Expired';
+  if (status === 'expired') return alertTimestampMillis(data.publishedAt) === null ? null : 'Expired';
   if (isPublished(data, now)) return 'Active';
   const expiresAt = alertTimestampMillis(data.expiresAt);
   if (['active', 'published', 'monitoring'].includes(status) && data.validityMode !== 'manual' && expiresAt !== null && expiresAt <= now) return 'Expired';

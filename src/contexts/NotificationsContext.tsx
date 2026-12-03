@@ -246,6 +246,11 @@ function membershipDecisionNotification(id: string, data: any, readIds: string[]
 }
 
 export function NotificationsProvider({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
+  return <AccountNotificationsProvider key={user?.id ?? 'guest'}>{children}</AccountNotificationsProvider>;
+}
+
+function AccountNotificationsProvider({ children }: { children: ReactNode }) {
   const { user, initializing } = useAuth();
   const userId = user?.id;
   const role = user?.role;
@@ -261,8 +266,6 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let active = true;
     let remote = false;
-    setReadIds([]); setPreferences(defaultPreferences);
-    setAlertNotifications([]); setReportNotifications([]);
     const uid = user?.id;
     void Promise.all([AsyncStorage.getItem(readStorageKey(uid)), AsyncStorage.getItem(preferenceStorageKey(uid))])
       .then(([reads, prefs]) => {
@@ -328,8 +331,6 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
         console.error('Notification reports sync failed:', error);
         setReportNotifications([]);
       }));
-    } else {
-      setReportNotifications([]);
     }
 
     return () => unsubscribes.forEach((unsubscribe) => unsubscribe());
@@ -351,15 +352,15 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
 
   const persistReadIds = useCallback((nextIds: string[]) => {
     setReadIds(nextIds);
-    if (user?.id) void updateDoc(doc(db, 'users', user.id), { readNotifications: arrayUnion(...nextIds.slice(-1000)), updatedAt: serverTimestamp() }).catch(() => undefined);
-    AsyncStorage.setItem(readStorageKey(user?.id), JSON.stringify(nextIds)).catch(() => undefined);
-  }, [user?.id]);
+    if (userId) void updateDoc(doc(db, 'users', userId), { readNotifications: arrayUnion(...nextIds.slice(-1000)), updatedAt: serverTimestamp() }).catch(() => undefined);
+    AsyncStorage.setItem(readStorageKey(userId), JSON.stringify(nextIds)).catch(() => undefined);
+  }, [userId]);
 
   const persistPreferences = useCallback((nextPreferences: Record<NotificationPreference, boolean>) => {
     setPreferences(nextPreferences);
-    if (user?.id) void updateDoc(doc(db, 'users', user.id), { notificationPreferences: nextPreferences, updatedAt: serverTimestamp() }).catch(() => undefined);
-    AsyncStorage.setItem(preferenceStorageKey(user?.id), JSON.stringify(nextPreferences)).catch(() => undefined);
-  }, [user?.id]);
+    if (userId) void updateDoc(doc(db, 'users', userId), { notificationPreferences: nextPreferences, updatedAt: serverTimestamp() }).catch(() => undefined);
+    AsyncStorage.setItem(preferenceStorageKey(userId), JSON.stringify(nextPreferences)).catch(() => undefined);
+  }, [userId]);
 
   const value = useMemo(() => ({
     notifications,

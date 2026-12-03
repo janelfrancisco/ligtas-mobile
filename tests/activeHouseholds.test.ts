@@ -3,8 +3,9 @@ import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
-import { activeHouseholdsAtCenter } from '../src/services/activeHouseholds';
+import { activeHouseholdsAtCenter, attendanceCheckoutHistory } from '../src/services/activeHouseholds';
 import { reportBarangayLabel } from '../src/services/reportPresentation';
+import * as centerMetrics from '../src/services/evacuationCenterMetrics';
 import type { EvacuationCheckin } from '../src/contexts/EvacuationCheckinsContext';
 
 test('center households include older active check-ins, group partial arrivals and omit completed or other-center records', () => {
@@ -13,11 +14,12 @@ test('center households include older active check-ins, group partial arrivals a
     { ...record, id: 'completed', householdId: 'H-OTHER', status: 'checked_out' },
     { ...record, id: 'different-center', evacuationCenterId: 'other' },
     { ...record, id: 'unnamed', householdId: 'H-UNNAMED', householdName: '', householdDisplayId: 'HH-00002' }];
-  assert.deepEqual(activeHouseholdsAtCenter(records, 'center'), [
+  assert.deepEqual(activeHouseholdsAtCenter(records, 'center').map(({id,name,recordIds})=>({id,name,recordIds})), [
     { id: 'H-12345', name: 'Dela Cruz', recordIds: ['one', 'two'] },
     { id: 'H-UNNAMED', name: 'HH-00002', recordIds: ['unnamed'] },
   ]);
   assert.deepEqual(activeHouseholdsAtCenter(records, 'missing'), []);
+  assert.deepEqual(activeHouseholdsAtCenter(records,'center')[0].members.map(member=>[member.id,member.recordId]),[['one','one'],['two','two']]);
 });
 
 test('all existing barangay IDs have readable names without changing the ID or language', () => {
@@ -27,6 +29,15 @@ test('all existing barangay IDs have readable names without changing the ID or l
     assert.equal(reportBarangayLabel(name), name);
     assert(id.startsWith('barangay_'));
   }
+});
+
+test('individual checkout history includes partial and fully checked out stays without listing active members as checked out', () => {
+  const first: EvacuationCheckin = {id:'r1',householdId:'h1',evacuationCenter:'Center A',recordedAt:100,status:'checked_in',memberIds:['b'],memberNames:['B'],
+    originalMemberIds:['a','b'],originalMemberNames:['A','B'],memberCheckouts:{a:{checkedOutAt:200}}};
+  const completed: EvacuationCheckin = {id:'r2',householdId:'h1',evacuationCenter:'Center B',recordedAt:50,status:'checked_out',memberIds:['c'],memberNames:['C'],checkedOutAt:150};
+  const records=[first,completed],before=JSON.stringify(records);
+  assert.deepEqual(attendanceCheckoutHistory(records).map(row=>[row.memberId,row.center,row.checkedOutAt]),[['a','Center A',200],['c','Center B',150]]);
+  assert.equal(JSON.stringify(records),before);
 });
 
 test('center expansion lists households and checks them out without toggling the card', () => {
@@ -46,15 +57,15 @@ test('center expansion lists households and checks them out without toggling the
     if (name === '@/components/common/LocalizedText') return { LocalizedText: 'Text' };
     if (name === '@/components/buttons/TextButton') return { TextButton: 'TextButton' };
     if (name === '@/theme') return { colors: theme, typography: theme, spacing: theme, radius: theme, fontFamily: theme };
-    if (name === '@/services/evacuationCenterMetrics') return { centerOccupancyPercentage: () => 20, availableCenterSpace: () => 8 };
+    if (name === '@/services/evacuationCenterMetrics') return centerMetrics;
     return {};
   } });
   const elements = (node: any): any[] => Array.isArray(node) ? node.flatMap(elements)
     : node?.props ? [node, ...elements(node.props.children)] : [];
   const center = { id: 'center', name: 'Fixture center', status: 'OPEN', occupied: 2, capacity: 10,
     address: 'Hidden address', description: 'Hidden description', contactNumber: 'Hidden contact' };
-  const props = { center, households: [{ id: 'household', name: 'HH-00001', recordIds: ['one', 'two'] }],
-    busy: false, onCheckout: (ids: string[]) => { checkedOut = ids; } };
+  const props = { center, households: [{ id: 'household', name: 'HH-00001', recordIds: ['one', 'two'], members:[{id:'member-one',name:'One',recordId:'one',centerId:'center',recordedAt:null},{id:'member-two',name:'Two',recordId:'two',centerId:'center',recordedAt:null}] }],
+    busy: false, onCheckout: (recordId: string, memberId: string) => { checkedOut = [recordId,memberId]; } };
   let nodes = elements(exported.CenterCard(props));
   assert.equal(nodes.some(node => node.props.title === 'Check Out'), false);
   nodes.find(node => node.type === 'Pressable').props.onPress();
@@ -62,11 +73,11 @@ test('center expansion lists households and checks them out without toggling the
   assert(nodes.some(node => node.props.children === 'HH-00001'));
   assert(nodes.some(node => node.props.children === center.name));
   assert(!nodes.some(node => [center.address, center.description, center.contactNumber].includes(node.props.children)));
-  nodes.find(node => node.props.title === 'Check Out').props.onPress();
-  assert.deepEqual(checkedOut, ['one', 'two']);
+  nodes.find(node => node.props.title === 'Check out One').props.onPress();
+  assert.deepEqual(checkedOut, ['one', 'member-one']);
   assert.equal(expanded, true);
   nodes = elements(exported.CenterCard({ ...props, busy: true }));
-  assert.equal(nodes.find(node => node.props.title === 'Check Out').props.disabled, true);
+  assert.equal(nodes.find(node => node.props.title === 'Check out One').props.disabled, true);
   nodes = elements(exported.CenterCard({ ...props, households: [] }));
   assert(nodes.some(node => node.props.children === 'No households currently checked in.'));
 });

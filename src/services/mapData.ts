@@ -71,6 +71,7 @@ export function watchEvacuationCenters(onChange: (centers: EvacuationCenter[]) =
         status,
         deactivationReason: String(data.deactivationReason ?? ''),
         occupied,
+        attendanceRevision: JSON.stringify([data.lastAttendanceId ?? null, data.updatedAt ?? null]),
         capacity,
         availableSpace: availableCenterSpace(capacity, occupied, status === 'CLOSED' || status === 'UNAVAILABLE'),
         barangay: data.barangayName || data.barangay || data.barangayId ? reportBarangayLabel(data.barangayName || data.barangay || data.barangayId) : '',

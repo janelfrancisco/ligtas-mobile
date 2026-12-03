@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import { checkinCenterDirectory, normalizeCenterBarangay } from '../src/services/checkinCenterDirectory';
 
-function harness(outcome: string | Error, status = 'OPEN') {
+function harness(outcome: string | Error, status = 'OPEN', members = [{ id: 'original-member', name: 'Maria', relationship: 'Wife' }]) {
   const states: any[] = [], refs: any[] = [], alerts: any[] = [], calls: any[] = [];
   let cursor = 0, refCursor = 0, mounted = false;
   const center = { id: 'center', name: 'Center', barangay: 'borol_1st', status, capacity: 10, occupied: status === 'FULL' ? 10 : 0 };
@@ -24,7 +24,7 @@ function harness(outcome: string | Error, status = 'OPEN') {
     '@/services/evacuationCenterMetrics': { centerStatusLabel: (value: string) => value },
     '@/services/operationalCache': { watchAttendanceCenters: (next: any) => { next([center]); return () => {}; } },
     '@/services/validation': { parseHouseholdQr: (value: string) => value },
-    '@/services/attendance': { getAttendanceHousehold: async () => ({ id: 'H-ABCDE', name: 'Household', barangay: 'borol_2nd', members: [{ id: 'original-member', name: 'Maria', relationship: 'Wife' }] }) },
+    '@/services/attendance': { getAttendanceHousehold: async () => ({ id: 'H-ABCDE', name: 'Household', barangay: 'borol_2nd', members }) },
     '@/hooks/useAndroidBack': { useAndroidBack() {} },
     'expo-camera': { CameraView: 'Camera', useCameraPermissions: () => [{ granted: false }, () => {}] },
     'expo-crypto': {}, 'expo-router': { useFocusEffect() {} }, '@expo/vector-icons': { Ionicons: 'Icon' },
@@ -47,9 +47,19 @@ async function submit(h: ReturnType<typeof harness>) {
   const center = h.render().find(node => node.props.accessibilityLabel?.startsWith('Center,')); assert.equal(center.props.disabled, false); center.props.onPress();
   h.render().find(node => node.props.placeholder === 'e.g. H-10293').props.onChangeText('HH-00001');
   await h.render().find(node => node.props.title === 'Find Household').props.onPress();
+  const member=h.render().find(node=>node.props.accessibilityRole==='checkbox');assert.equal(member.props.accessibilityState.checked,false);member.props.onPress();
   const button = h.render().find(node => node.props.title === 'Check In Household'); assert.equal(button.props.disabled, false); button.props.onPress();
   await h.alerts.at(-1)[2].find((button: any) => button.text === 'Confirm').onPress();
 }
+test('scanning a four-member household selects nobody automatically and submits only explicitly present members',async()=>{
+ const h=harness('checked_in','OPEN',['one','two','three','four'].map(id=>({id,name:id,relationship:'Member'})));
+ h.render().find(node=>node.props.accessibilityLabel?.startsWith('Center,')).props.onPress();
+ h.render().find(node=>node.props.placeholder==='e.g. H-10293').props.onChangeText('HH-00001');await h.render().find(node=>node.props.title==='Find Household').props.onPress();
+ let boxes=h.render().filter(node=>node.props.accessibilityRole==='checkbox');assert.equal(boxes.length,4);assert.ok(boxes.every(node=>node.props.accessibilityState.checked===false));
+ boxes[0].props.onPress();h.render().filter(node=>node.props.accessibilityRole==='checkbox')[2].props.onPress();
+ h.render().find(node=>node.props.title==='Check In Household').props.onPress();await h.alerts.at(-1)[2].find((button:any)=>button.text==='Confirm').onPress();
+ assert.deepEqual(h.calls[0].memberIds,['one','three']);
+});
 test('QR confirmation distinguishes new, duplicate, queued and failed check-ins without changing member IDs', async () => {
   for (const [status, title] of [['checked_in', 'Attendance saved.'], ['already_checked_in', 'Already checked in'], ['already_processed', 'Attendance already processed'], ['queued', 'Pending upload']]) {
     const h = harness(status); await submit(h);

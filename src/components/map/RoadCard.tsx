@@ -18,6 +18,7 @@ export type Road = {
   longitude?: number;
   affectedEnd?: { latitude: number; longitude: number };
   path?: { latitude: number; longitude: number }[];
+  reportId?: string; reporter?: string; barangay?: string; severity?: string; reviewStatus?: string; reportedAt?: string; photos?: string[];
 };
 type RoadCardProps = Road & { onPress?: (road: Road) => void };
 
@@ -28,7 +29,7 @@ const statusColors: Record<RoadStatus, { background: string; text: string }> = {
   'NOT PASSABLE': { background: '#FDEEEE', text: roadStatusColors['NOT PASSABLE'] },
 };
 
-export function RoadCard({ id, name, description, status, reason, lastUpdated, location, latitude, longitude, path, onPress }: RoadCardProps) {
+export function RoadCard({ id, name, description, status, reason, lastUpdated, location, latitude, longitude, path, onPress, ...metadata }: RoadCardProps) {
   const statusColor = statusColors[status];
   const content = (
     <>
@@ -43,7 +44,7 @@ export function RoadCard({ id, name, description, status, reason, lastUpdated, l
       </View>
     </>
   );
-  return onPress ? <Pressable accessibilityRole="button" accessibilityLabel={`${name}, ${status}`} style={({ pressed }) => [styles.card, pressed && { opacity: 0.65 }]} onPress={() => onPress({ id, name, description, status, reason, lastUpdated, location, latitude, longitude, path })}>{content}</Pressable> : <View style={styles.card}>{content}</View>;
+  return onPress ? <Pressable accessibilityRole="button" accessibilityLabel={`${name}, ${status}`} style={({ pressed }) => [styles.card, pressed && { opacity: 0.65 }]} onPress={() => onPress({ ...metadata,id, name, description, status, reason, lastUpdated, location, latitude, longitude, path })}>{content}</Pressable> : <View style={styles.card}>{content}</View>;
 }
 
 const styles = StyleSheet.create({

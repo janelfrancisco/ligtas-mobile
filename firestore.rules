@@ -9,7 +9,11 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function signedIn() { return request.auth != null; }
+    // Disabled profiles must lose private access even while an issued ID token is valid.
+    function authenticated() { return request.auth != null; }
+    function signedIn() { return authenticated()
+      && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+      && profile().get('disabled', false) != true; }
     function owner(id) { return signedIn() && request.auth.uid == id; }
     function profile() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
     function admin() { return signedIn() && profile().role in ['LGU_ADMIN', 'lgu_mdrrmo', 'lguAdmin', 'mdrrmo']; }
@@ -19,7 +23,12 @@ service cloud.firestore {
     function reportReviewer(data) { return signedIn() && profile().role in ['BARANGAY_OFFICIAL', 'barangay_official', 'barangayOfficial'] && profile().barangayId != null && data.barangayId == profile().barangayId; }
     function head(id) { return signedIn() && get(/databases/$(database)/documents/households/$(id)).data.createdBy == request.auth.uid; }
     function member(id, data) { return signedIn() && (data.get('createdBy', '') == request.auth.uid || request.auth.uid in data.get('memberUids', []) || profile().get('householdId', null) == id); }
-    function published(data) { return data.get('status', '') in ['active', 'published', 'monitoring', 'Active', 'Published', 'Monitoring', 'expired', 'Expired']; }
+    function published(data) {
+      // Lifecycle writes are backend-only. Legacy active statuses remain compatible.
+      // Expiration is not evidence of publication: expired drafts must stay private.
+      return data.get('status', '') in ['active', 'published', 'monitoring', 'Active', 'Published', 'Monitoring']
+        || (data.get('status', '') in ['expired', 'Expired'] && data.get('publishedAt', null) != null);
+    }
     function ownProfileChange() {
       let fields = request.resource.data.diff(resource.data).affectedKeys();
       return fields.hasOnly(['name', 'displayName', 'phone', 'address', 'barangayId',
@@ -28,9 +37,9 @@ service cloud.firestore {
           || (resident() && exists(/databases/$(database)/documents/barangays/$(request.resource.data.barangayId))));
     }
     match /users/{id} {
-      allow get: if owner(id) || admin() || (official() && inArea(resource.data));
+      allow get: if (resource == null && authenticated() && request.auth.uid == id) || owner(id) || admin() || (official() && inArea(resource.data));
       allow list: if admin() || (official() && inArea(resource.data));
-      allow create: if (owner(id) && request.resource.data.role == 'RESIDENT'
+      allow create: if (authenticated() && request.auth.uid == id && request.resource.data.role == 'RESIDENT'
         && request.resource.data.get('householdId', null) == null
         && request.resource.data.get('householdMemberId', null) == null
         && request.resource.data.get('pendingHouseholdId', null) == null
@@ -39,9 +48,11 @@ service cloud.firestore {
               && request.resource.data.email == request.auth.token.get('email', null))
           || (request.resource.data.email == '' && request.auth.token.get('phone_number', null) is string
               && request.resource.data.phone == request.auth.token.phone_number))
-        && exists(/databases/$(database)/documents/barangays/$(request.resource.data.barangayId))) || admin();
-      allow update: if admin() || (owner(id) && ownProfileChange());
-      allow delete: if admin();
+        && exists(/databases/$(database)/documents/barangays/$(request.resource.data.barangayId)));
+      // Account roles/status and administrative account management use the backend,
+      // including its Super Admin authorization and last-active-admin safeguards.
+      allow update: if owner(id) && ownProfileChange();
+      allow delete: if false;
       match /devices/{deviceId} {
         // Optional channel capability; legacy registrations remain valid.
         function validDeviceRegistration() {
@@ -189,6 +200,9 @@ service cloud.firestore {
       );
       allow list: if inArea(resource.data);
       allow create, update: if inArea(request.resource.data) && request.resource.data.householdId == id
+        && (resource == null || resource.data.get('attendanceVersion', 2) < 3)
+        && request.resource.data.get('attendanceVersion', 2) < 3
+        && !request.resource.data.keys().hasAny(['memberStays', 'centerIds'])
         && request.resource.data.memberIds is list && request.resource.data.memberIds.size() <= 100
         && validActiveChange(id);
     }
@@ -211,6 +225,7 @@ service cloud.firestore {
       allow get: if signedIn() && resource == null;
       allow read: if inArea(resource.data);
       allow create: if inArea(request.resource.data) && request.resource.data.recordedBy == request.auth.uid
+        && request.resource.data.get('attendanceVersion', 2) < 3
         && !('memberCheckouts' in request.resource.data) // Individual checkout metadata is server-owned.
         && validAttendanceSource(request.resource.data)
         && request.resource.data.status == 'checked_in' && request.resource.data.peopleCount > 0
@@ -220,6 +235,7 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/activeEvacuations/$(request.resource.data.householdId)).data.lastAttendanceId == id
         && getAfter(/databases/$(database)/documents/evacuationCenters/$(request.resource.data.evacuationCenterId)).data.lastAttendanceId == id;
       allow update: if inArea(resource.data) && resource.data.status == 'checked_in'
+        && resource.data.get('attendanceVersion', 2) < 3
         && resource.data.get('memberCheckouts', {}).size() == 0 // Partial attendance uses the backend transaction.
         && request.resource.data.status == 'checked_out' && request.resource.data.checkedOutBy == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'checkedOutAt', 'checkedOutBy', 'updatedAt'])

@@ -19,6 +19,9 @@ function EvidencePhoto({ uri, onPress }: { uri: string; onPress: () => void }) {
     : <Pressable accessibilityRole="button" accessibilityLabel="Enlarge supporting evidence" onPress={onPress}><Image source={{ uri }} style={styles.photo} resizeMode="cover" onError={() => setFailed(true)} /></Pressable>;
 }
 export function RelatedReportGrouping({ reportId, disabled, onSaved, onBusyChange }: { reportId: string; disabled: boolean; onSaved: () => void; onBusyChange: (busy: boolean) => void }) {
+  return <ReportGroupingState key={reportId} reportId={reportId} disabled={disabled} onSaved={onSaved} onBusyChange={onBusyChange} />;
+}
+function ReportGroupingState({ reportId, disabled, onSaved, onBusyChange }: Parameters<typeof RelatedReportGrouping>[0]) {
   const [reports, setReports] = useState<RelatedReport[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
@@ -28,13 +31,16 @@ export function RelatedReportGrouping({ reportId, disabled, onSaved, onBusyChang
   const [photo, setPhoto] = useState<string | null>(null);
   useEffect(() => {
     let active = true;
-    setLoading(true); setError(''); setSelected([]);
     backendOperation<RelatedReport[]>('reports/' + encodeURIComponent(reportId) + '/related', undefined, 'GET')
       .then(items => { if (active) setReports(items); })
       .catch(reason => { if (active) { setReports([]); setError(reason.message || 'Related reports could not be loaded.'); } })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [reportId, attempt]);
+  const retry = () => {
+    setLoading(true); setError(''); setSelected([]);
+    setAttempt(value => value + 1);
+  };
   const group = () => Alert.alert('Verify & Group Reports?', 'The selected reports will be verified as one incident. Original reports and evidence will be retained.', [
     { text: 'Cancel', style: 'cancel' }, { text: 'Verify & Group', onPress: async () => {
       setSaving(true); onBusyChange(true);
@@ -49,7 +55,7 @@ export function RelatedReportGrouping({ reportId, disabled, onSaved, onBusyChang
     <Text style={styles.heading}>Potentially Related Reports</Text>
     <Text style={styles.secondary}>Same report type, within 250 m and 6 hours. Review evidence before grouping.</Text>
     {loading ? <Text style={styles.secondary}>Loading related reports...</Text> : null}
-    {error ? <View accessibilityRole="alert"><Text style={styles.error}>{error}</Text><Pressable accessibilityRole="button" onPress={() => setAttempt(value => value + 1)}><Text style={styles.link}>Retry</Text></Pressable></View> : null}
+    {error ? <View accessibilityRole="alert"><Text style={styles.error}>{error}</Text><Pressable accessibilityRole="button" onPress={retry}><Text style={styles.link}>Retry</Text></Pressable></View> : null}
     {!loading && !error && !reports.length ? <Text style={styles.secondary}>No potentially related reports found.</Text> : null}
     {reports.map(report => <View key={report.id} style={styles.row}>
       <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: selected.includes(report.id), disabled: disabled || saving }} disabled={disabled || saving}

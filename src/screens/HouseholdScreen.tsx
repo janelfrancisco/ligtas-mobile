@@ -14,6 +14,7 @@ import { BaseCard } from '@/components/cards/BaseCard';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { ScreenContainer } from '@/components/layout/ScreenContainer';
 import { useScreenBottomSafeArea } from '@/components/layout/useScreenBottomSafeArea';
+import { HouseholdAttendancePanel } from '@/components/household/HouseholdAttendancePanel';
 import QRCode from 'react-native-qrcode-svg';
 import Svg, { G, Rect, Text as SvgText } from 'react-native-svg';
 import { createHousehold, watchHousehold, previewHouseholdMembership, requestHouseholdMembership, watchHouseholdRequests, decideHouseholdRequest, saveHouseholdWithMembers, type HouseholdPreview, type HouseholdMember, type HouseholdRequest, type HouseholdRecord } from '@/services/households';
@@ -378,6 +379,7 @@ function HouseholdDashboard({ household }: { household: Household }) {
     </BaseCard>
     {isHead ? <MembershipRequests householdId={household.id} compact /> : null}
     <Text style={styles.dashboardSectionTitle}>Household Members</Text>
+    <HouseholdAttendancePanel key={(user?.id ?? '') + ':' + household.id + ':' + JSON.stringify(household.members)} householdId={household.id} />
     <BaseCard style={styles.compactMembersCard}>
       {household.members.map(member => <View key={member.id} style={styles.dashboardMemberItem}>
         <MemberRow member={member} createdBy={household.createdBy} memberUids={household.memberUids} compact

@@ -32,11 +32,12 @@ async function saveAttendance(job: OutboxJob) {
     || !Number.isSafeInteger(result.addedCount) || result.addedCount < 0) throw new Error('The server did not confirm attendance. Your saved item can be retried.');
   return result;
 }
-export async function checkoutAttendance(id: string, centerId?: string) {
+export async function checkoutAttendance(id: string, centerId?: string, memberIds?: string[]) {
   if (centerId) {
-    await backendOperation('evacuation-centers/' + encodeURIComponent(centerId) + '/attendance/' + encodeURIComponent(id) + '/checkout');
+    await backendOperation('evacuation-centers/' + encodeURIComponent(centerId) + '/attendance/' + encodeURIComponent(id) + '/checkout', memberIds ? { memberIds } : undefined);
     return;
   }
+  if (memberIds) throw new Error('Refresh this attendance record to confirm its evacuation center.');
   const official = await officialProfile();
   const ref = doc(db, 'evacuationRecords', id);
   await runTransaction(db, async (transaction) => {
