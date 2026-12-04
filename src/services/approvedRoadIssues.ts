@@ -1,9 +1,10 @@
 import { reportSubmissionMillis, reportSubmissionLabel } from './reportOrder';
-import { reportReviewStatus } from './reportPresentation';
+import { reportedWaterLevel, reportReviewStatus } from './reportPresentation';
 import { connectedRoadExtent } from './reportRoadRouting';
 import { ROAD_NETWORK } from './roadNetworkData';
 import { isPointInBalagtas } from './balagtasBoundary';
 import type { Road } from '../components/map/RoadCard';
+import { floodCoordinate, inactiveFloodReport, savedFloodPaths } from './floodCoverage';
 type Point = { latitude: number; longitude: number };
 const valid = (p: any): p is Point => Number.isFinite(p?.latitude) && Number.isFinite(p?.longitude);
 function project(point: Point, path: Point[]) {
@@ -87,11 +88,19 @@ export function approvedRoadIssue(id: string, data: any, lastUpdated: string): R
  const kind=String(data.type??data.reportType??'').toLowerCase();
  if(kind&&!kind.includes('flood')&&!kind.includes('road'))return null;
  const flood=kind.includes('flood');
+ if (flood && inactiveFloodReport(data)) return null;
+ const floodPaths = flood ? savedFloodPaths(data, isPointInBalagtas) : undefined;
+ const floodPath = floodPaths?.[0]?.map(([latitude, longitude]) => ({ latitude, longitude }));
+ const position = flood ? floodCoordinate(data) : null;
  const raw=String(data.roadStatus??data.condition??data.status??'').toUpperCase();
  const status:Road['status']=flood?'FLOODED':/NOT|CLOSED/.test(raw)?'NOT PASSABLE':/LIMIT/.test(raw)?'LIMITED':/PASSABLE|OPEN/.test(raw)?'PASSABLE':'LIMITED';
- const condition=flood?'Flooding · Water level: '+(data.waterLevel??'Not specified'):'Road status: '+(data.roadStatus??data.status??'Not specified')+' · Flooding: '+(data.floodingLevel??'Not specified');
+ const waterLevel = flood ? reportedWaterLevel(data) : undefined;
+ const condition=flood?'Flooding · Water level: '+(waterLevel??'Not specified'):'Road status: '+(data.roadStatus??data.status??'Not specified')+' · Flooding: '+(data.floodingLevel??'Not specified');
  const detail=String(data.description??data.details??'');
- return {id,createdAt:reportSubmissionMillis(data),reportId:data.reportDisplayId??data.displayId??id,reporter:data.reporterName??data.submittedByName??'Not recorded',barangay:data.barangayName??data.barangayId??'Not recorded',severity:data.waterLevel??data.priority??'Not recorded',reviewStatus:reportReviewStatus(data),reportedAt:reportSubmissionLabel(data),photos:[data.photoUrl,data.photoURL,data.imageUrl,...(Array.isArray(data.photos)?data.photos:[])].filter((value:any)=>typeof value==='string'&&/^https:\/\//i.test(value)),name:String(data.roadName??data.name??data.location??(flood?'Flood report':'Road report')),description:[condition,detail].filter(Boolean).join(' · '),status,
+ return {id,createdAt:reportSubmissionMillis(data),reportId:data.displayId??data.reportDisplayId??id,reporter:data.reporterName??data.submittedByName??'Not recorded',barangay:data.barangayName??data.barangayId??'Not recorded',severity:waterLevel??data.waterLevel??data.priority??'Not recorded',reviewStatus:reportReviewStatus(data),reportedAt:reportSubmissionLabel(data),photos:[data.photoUrl,data.photoURL,data.imageUrl,...(Array.isArray(data.photos)?data.photos:[])].filter((value:any)=>typeof value==='string'&&/^https:\/\//i.test(value)),name:String((flood ? data.name??data.roadName : data.roadName??data.name)??data.location??data.address??(flood?'Flood report':'Road report')),description:[condition,detail].filter(Boolean).join(' · '),status,
  reason:String(data.cause??data.reason??(flood?'Verified flood report':'Verified road update')),lastUpdated,location:String(data.location??data.address??data.roadName??'Location not recorded'),
- affectedEnd:valid(data.affectedEnd)&&isPointInBalagtas(data.affectedEnd)?data.affectedEnd:undefined,latitude:valid(data)?data.latitude:undefined,longitude:valid(data)?data.longitude:undefined,path:incidentRoadPath(data)};
+ affectedEnd:valid(data.affectedEnd)&&isPointInBalagtas(data.affectedEnd)?data.affectedEnd:undefined,
+ latitude: position?.[0] ?? (valid(data) ? data.latitude : undefined), longitude: position?.[1] ?? (valid(data) ? data.longitude : undefined),
+ ...(flood ? { floodPaths, roadId: data.matchedRoadId ?? data.selectedRoadId } : {}),
+ path: flood ? floodPath : incidentRoadPath(data)};
 }

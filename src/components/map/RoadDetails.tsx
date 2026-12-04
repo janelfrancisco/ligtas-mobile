@@ -21,6 +21,7 @@ export function RoadDetails({ road }: RoadDetailsProps) {
       {road.barangay ? <Detail label="Barangay" value={road.barangay} /> : null}
       {road.severity ? <Detail label="Flood severity" value={road.severity} /> : null}
       {road.reviewStatus ? <Detail label="Report status" value={road.reviewStatus} /> : null}
+      {road.status === 'FLOODED' && road.reportedAt ? <Detail label="Submitted" value={road.reportedAt} /> : null}
       {road.photos?.map(uri => <Image key={uri} source={{uri}} accessibilityLabel="Report evidence" style={{width:'100%',height:180}} resizeMode="contain" />)}
       {road.reason ? <Detail label="Reason" value={road.reason} /> : null}
       <Detail label="Last updated" value={road.lastUpdated} />

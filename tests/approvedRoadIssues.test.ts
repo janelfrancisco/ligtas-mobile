@@ -21,9 +21,9 @@ test('pending, rejected and resolved reports never draw active road issues',()=>
  assert.equal(approvedRoadIssue('r',{...saved,status:'Resolved'},'Now'),null);
  assert.equal(approvedRoadIssue('r',{...saved,type:'evacuation'},'Now'),null);
 });
-test('verified flood reports draw blue flood issues without inventing a road closure',()=>{
+test('verified point-only flood reports keep their exact pin without inventing a road extent',()=>{
  const item=approvedRoadIssue('f',{...saved,type:'flood',waterLevel:'Waist Deep',roadStatus:undefined},'Now');
- assert.equal(item?.status,'FLOODED');assert.ok(item?.path);assert.ok(item?.description.includes('Waist Deep'));
+ assert.equal(item?.status,'FLOODED');assert.equal(item?.path,undefined);assert.deepEqual(item?.floodPaths,[]);assert.ok(item?.description.includes('Waist Deep'));
 });
 test('missing or incorrect stored paths are rebuilt from the saved incident pin',()=>{
  const far=[{latitude:14.8,longitude:120.89},{latitude:14.8001,longitude:120.89}];

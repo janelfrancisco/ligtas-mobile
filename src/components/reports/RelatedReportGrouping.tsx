@@ -5,7 +5,7 @@ import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import { backendOperation } from '@/services/backendOperation';
 import { colors, fontFamily } from '@/theme';
 
-type RelatedReport = { id: string; location?: string; barangayName?: string; priority?: string; severityLevel?: string; createdAt?: any; submittedAt?: any; description?: string; photoUrl?: string; attachments?: any[]; photos?: any[]; evidence?: any[]; distanceMetres?: number };
+type RelatedReport = { id: string; location?: string; barangayName?: string; priority?: string; severityLevel?: string; createdAt?: any; submittedAt?: any; description?: string; photoUrl?: string; attachments?: any[]; photos?: any[]; evidence?: any[]; distanceMetres?: number; canGroup?: boolean };
 function submissionTime(value: any) {
   const date = new Date(value?.seconds != null || value?._seconds != null ? (value.seconds ?? value._seconds) * 1000 : value);
   return Number.isFinite(date.getTime()) ? date.toLocaleString('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'Time not recorded';
@@ -54,16 +54,16 @@ function ReportGroupingState({ reportId, disabled, onSaved, onBusyChange }: Para
   ]);
   return <View style={styles.section}>
     <Text style={styles.heading}>Potentially Related Reports</Text>
-    <Text style={styles.secondary}>Same report type, within 250 m and 6 hours. Review evidence before grouping.</Text>
+    <Text style={styles.secondary}>Flood suggestions use saved coverage or matching point locations. Review evidence before grouping.</Text>
     {loading ? <Text style={styles.secondary}>Loading related reports...</Text> : null}
     {error ? <View accessibilityRole="alert"><Text style={styles.error}>{error}</Text><Pressable accessibilityRole="button" onPress={retry}><Text style={styles.link}>Retry</Text></Pressable></View> : null}
     {!loading && !error && !reports.length ? <Text style={styles.secondary}>No potentially related reports found.</Text> : null}
     {reports.map(report => <View key={report.id} style={styles.row}>
-      <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: selected.includes(report.id), disabled: disabled || saving }} disabled={disabled || saving}
+      <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: selected.includes(report.id), disabled: disabled || saving || report.canGroup === false }} disabled={disabled || saving || report.canGroup === false}
         onPress={() => setSelected(ids => ids.includes(report.id) ? ids.filter(id => id !== report.id) : [...ids, report.id])} style={styles.selection}>
         <View style={[styles.checkbox, selected.includes(report.id) && styles.checked]}><Text style={styles.checkText}>{selected.includes(report.id) ? '\u2713' : ''}</Text></View>
         <View style={styles.body}><Text style={styles.name}>{report.location || report.barangayName || 'Location not recorded'}</Text>
-          <Text style={styles.secondary}>{report.priority || report.severityLevel || 'Severity not recorded'} · {report.distanceMetres} m</Text>
+          <Text style={styles.secondary}>{report.priority || report.severityLevel || 'Severity not recorded'}{report.distanceMetres != null ? ` · ${report.distanceMetres} m` : ''}{report.canGroup === false ? ' · View only' : ''}</Text>
           <Text style={styles.secondary}>{submissionTime(report.createdAt)} (Manila)</Text>
         </View>
       </Pressable>
@@ -71,7 +71,7 @@ function ReportGroupingState({ reportId, disabled, onSaved, onBusyChange }: Para
       <ScrollView horizontal showsHorizontalScrollIndicator={false}>{evidenceUrls(report).map(uri => <EvidencePhoto key={uri} uri={uri} onPress={() => setPhoto(uri)} />)}</ScrollView>
       {!evidenceUrls(report).length ? <Text style={styles.secondary}>No photo attached</Text> : null}
     </View>)}
-    {reports.length ? <Pressable accessibilityRole="button" disabled={!selected.length || disabled || saving} style={[styles.button, (!selected.length || disabled || saving) && { opacity: .45 }]} onPress={group}>
+    {reports.some(report => report.canGroup !== false) ? <Pressable accessibilityRole="button" disabled={!selected.length || disabled || saving} style={[styles.button, (!selected.length || disabled || saving) && { opacity: .45 }]} onPress={group}>
       <Text style={styles.buttonText}>{saving ? 'Saving...' : 'Verify & Group Reports'}{selected.length && !saving ? ` (${selected.length + 1})` : ''}</Text>
     </Pressable> : null}
     <Modal visible={Boolean(photo)} transparent animationType="fade" onRequestClose={() => setPhoto(null)}><View style={styles.viewer}><Pressable accessibilityRole="button" onPress={() => setPhoto(null)} style={styles.close}><Text style={styles.buttonText}>Close photo</Text></Pressable>{photo ? <Image source={{ uri: photo }} style={styles.fullPhoto} resizeMode="contain" /> : null}</View></Modal>

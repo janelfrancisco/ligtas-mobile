@@ -1,12 +1,25 @@
 import { newestReportFirst } from './reportOrder';
+import { consolidateFloodCoverage, floodCoordinate, inactiveFloodReport } from './floodCoverage';
+import { isPointInBalagtas } from './balagtasBoundary';
 import type { StreetMapData } from './mobileMapDocument';
+
 export function withFloodGroups(data: StreetMapData) {
-  const roads=[...data.roads].sort(newestReportFirst).filter(road=>!['resolved','rejected','denied','invalid','cancelled','deactivated','expired'].includes(String(road.reviewStatus??'').trim().toLowerCase()));
-  const groups: StreetMapData['roads'][] = [];
-  const distance=(a:StreetMapData['roads'][number],b:StreetMapData['roads'][number])=>Math.hypot((a.latitude!-b.latitude!)*111320,(a.longitude!-b.longitude!)*111320*Math.cos((a.latitude!+b.latitude!)*Math.PI/360));
-  for (const road of roads.filter(road=>road.status==='FLOODED'&&Number.isFinite(road.latitude)&&Number.isFinite(road.longitude))) {
-    const group=groups.find(group=>group.every(other=>distance(road,other)<=5));
-    if(group)group.push(road);else groups.push([road]);
-  }
-  return {...data,roads,floodGroups:groups.filter(group=>group.length>1)};
+  const roads = data.roads.filter(road => !inactiveFloodReport({ status: road.reviewStatus })).sort(newestReportFirst);
+  const flood = roads.filter(road => road.status === 'FLOODED').map(road => {
+    const pin = floodCoordinate(road);
+    const paths = road.floodPaths ?? [];
+    const position = pin && isPointInBalagtas({ latitude: pin[0], longitude: pin[1] }) ? pin : !pin ? paths[0]?.[0] ?? null : null;
+    return { ...road, paths, position, waterLevel: road.severity };
+  }).filter(road => road.position);
+  const floodGroups = consolidateFloodCoverage(flood).map(({ members, paths, highestWaterLevel }) => ({
+    reports: members, paths, highestWaterLevel, position: members[0].position!,
+  }));
+  const displayed = new Map(flood.map(report => [report.id, report]));
+  return { ...data, roads: roads.flatMap(road => {
+    if (road.status !== 'FLOODED') return [road];
+    const report = displayed.get(road.id);
+    if (!report?.position) return [];
+    const [latitude, longitude] = report.position;
+    return [{ ...road, latitude, longitude, segments: report.paths.map(path => path.map(([latitude, longitude]) => ({ latitude, longitude }))) }];
+  }), floodGroups: floodGroups.filter(group => group.reports.length > 1) };
 }

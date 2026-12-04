@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors, fontFamily, radius, spacing, typography } from '@/theme';
 import { roadStatusColors, type RoadStatus } from './mapStatusColors';
+import type { Coordinate } from '@/services/floodCoverage';
 
 export type { RoadStatus } from './mapStatusColors';
 
@@ -18,6 +19,8 @@ export type Road = {
   longitude?: number;
   affectedEnd?: { latitude: number; longitude: number };
   path?: { latitude: number; longitude: number }[];
+  floodPaths?: Coordinate[][];
+  roadId?: string;
   createdAt?: number;
   reportId?: string; reporter?: string; barangay?: string; severity?: string; reviewStatus?: string; reportedAt?: string; photos?: string[];
 };
