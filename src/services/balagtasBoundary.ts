@@ -889,9 +889,21 @@ export function trimPathToBalagtasPolygon(path: LatLng[]): LatLng[] {
 
 // Kinukuha ang mga segment ng isang road na nasa loob ng Balagtas,
 // hiwa-hiwalay na segments kung may naputol na parte sa gitna.
-export function getBalagtasRoadSegmentsPolygon(path: LatLng[]): LatLng[][] {
-  const trimmed = trimPathToBalagtasPolygon(path);
-  return splitPathIntoSegments(trimmed, 0.4);
+export function getBalagtasRoadSegmentsPolygon(path: LatLng[], preserveExtentEdges = false): LatLng[][] {
+  // Explicit A/B extent vertices already define an edge, even when sparse.
+  // Keep the legacy jump guard for paths without a declared report extent.
+  // Break only at excluded points; filtering them first would bridge a real gap.
+  const segments: LatLng[][] = [];
+  let current: LatLng[] = [];
+  for (const point of path) {
+    if (isPointInBalagtas(point)) current.push(point);
+    else {
+      segments.push(...splitPathIntoSegments(current, preserveExtentEdges ? Infinity : 0.4));
+      current = [];
+    }
+  }
+  segments.push(...splitPathIntoSegments(current, preserveExtentEdges ? Infinity : 0.4));
+  return segments;
 }
 
 // Malaking parisukat na sumasakop sa buong Gitnang Bulacan — gagamitin

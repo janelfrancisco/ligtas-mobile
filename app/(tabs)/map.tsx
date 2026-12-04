@@ -31,7 +31,7 @@ import { colors, fontFamily, spacing, typography } from "@/theme";
 
 function roadSegments(road: Road): LatLng[][] {
   if (!road.path?.length) return [];
-  return getBalagtasRoadSegmentsPolygon(road.path);
+  return getBalagtasRoadSegmentsPolygon(road.path, Boolean(road.affectedEnd));
 }
 
 export default function MapTabScreen() {

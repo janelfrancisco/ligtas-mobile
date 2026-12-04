@@ -6,7 +6,7 @@ Report verification uses the incident pin, not the reporter's home barangay. Res
 
 - Mobile outbox jobs keep their existing IDs and photo uploads and retry through authenticated POST /reports/submit. The backend validates the report owner and coordinates, derives the target barangay, and atomically creates a report and its road-condition mirror. Replaying the same job does not create another report.
 - The existing official POST /reports form also derives the barangay from coordinates. A missing or outside-town pin is rejected. Body-supplied barangay, reporter and verification fields cannot redirect a resident's report or approve it.
-- A BO submitting outside their assigned incident barangay creates a pending report for the responsible BO; it is not automatically verified. Existing authorized LGU direct-submission behavior is preserved.
+- An authenticated BO submission is automatically Verified, including incidents outside the BO's assigned barangay. The server derives the role from the active profile and records the submitter, verifier and submission audit atomically. Resident submissions remain Pending; only a BO assigned to the incident barangay can review them. Existing authorized LGU direct-submission behavior is preserved.
 - Verification lists and review permissions continue to use reports.barangayId, which now contains the incident barangay. Residents retain access to their own reports. Client-side report and road-mirror creation is denied by Firestore rules; review updates cannot change routing coordinates, area, or forge reviewer identity/timestamps.
 - For a road extent, the primary incident pin (the first endpoint) determines the verification barangay. The extent is retained for map display.
 

@@ -17,14 +17,22 @@ test('the generated map script parses and retains independent report buttons wit
 test('mobile consolidated popup exposes every active report and opens its original individual record',()=>{
  const html=buildMobileMapDocument([{latitude:14.8,longitude:120.9},{latitude:14.9,longitude:120.9},{latitude:14.8,longitude:121}]);
  const update=html.slice(html.indexOf('const records=L.layerGroup()'),html.indexOf('window.clearSelection='));
- const nodes:any[]=[],pins:any[]=[],circles:any[]=[],messages:any[]=[];
+ const nodes:any[]=[],pins:any[]=[],circles:any[]=[],messages:any[]=[],lines:any[]=[];
  const window:any={};
- const layer=(target:any[]=[])=>{const item:any={addTo:()=>item,bindTooltip:()=>item,on:()=>item,bindPopup:(popup:any)=>{item.popup=popup;return item;}};target.push(item);return item;};
- vm.runInNewContext(update,{window,map:{},send:(value:any)=>messages.push(value),document:{createElement:(tag:string)=>{const node:any={tag,children:[],style:{},appendChild:(child:any)=>node.children.push(child)};nodes.push(node);return node;}},L:{layerGroup:()=>({addTo(){return this;},clearLayers(){}}),divIcon:(value:any)=>value,marker:()=>layer(pins),circleMarker:()=>layer(circles),latLngBounds:(value:any)=>value}});
+ const layer=(target:any[]=[])=>{const item:any={addTo:()=>item,bindTooltip:()=>item,on:()=>item,setStyle:()=>item,bringToFront:()=>item,bindPopup:(popup:any)=>{item.popup=popup;return item;}};target.push(item);return item;};
+ vm.runInNewContext(update,{window,map:{},send:(value:any)=>messages.push(value),document:{createElement:(tag:string)=>{const node:any={tag,children:[],style:{},appendChild:(child:any)=>node.children.push(child)};nodes.push(node);return node;}},L:{layerGroup:()=>({addTo(){return this;},clearLayers(){}}),divIcon:(value:any)=>value,marker:(position:any)=>Object.assign(layer(pins),{position}),polyline:(path:any,options:any)=>Object.assign(layer(lines),{path,options}),circleMarker:()=>layer(circles),latLngBounds:(value:any)=>value}});
  const base={name:'Flood report',status:'FLOODED',segments:[],latitude:14.8187,longitude:120.9054,barangay:'Wawa',severity:'Knee',reviewStatus:'Verified',reportedAt:'Dec 1, 2026'};
- const data=withFloodGroups({roads:[{...base,id:'one',reportId:'RP-00001',reporter:'First Reporter',photos:['https://example.com/photo.jpg']},{...base,id:'two',reportId:'RP-00002',reporter:'Second Reporter'},{...base,id:'resolved',reviewStatus:'Resolved'}],centers:[],tab:'roads',currentLocation:null});
+ const shared={latitude:14.8232,longitude:120.9054};
+ const first={...base,id:'one',reportId:'RP-00001',reporter:'First Reporter',photos:['https://example.com/photo.jpg'],segments:[[{latitude:base.latitude,longitude:base.longitude},shared]]};
+ const second={...base,id:'two',latitude:14.818701,reportId:'RP-00002',reporter:'Second Reporter',segments:[[{latitude:14.818701,longitude:base.longitude},shared]]};
+ const data=withFloodGroups({roads:[first,second,{...base,id:'resolved',reviewStatus:'Resolved'}],centers:[],tab:'roads',currentLocation:null});
  window.updateMap(data);
  assert.equal(pins.length,1);assert.equal(circles.length,0);
+ assert.deepEqual(Array.from(pins[0].position),[base.latitude,base.longitude]);
+ assert.equal(lines.length,2);assert.deepEqual(Array.from(lines[0].path.at(-1)),[shared.latitude,shared.longitude]);
+ assert.deepEqual(Array.from(lines[1].path.at(-1)),[shared.latitude,shared.longitude]);
+ assert(lines.every(line=>line.options.color==='#0284c7'));
+ assert.equal(second.latitude,14.818701);assert.equal(data.floodGroups[0].length,2);
  assert.equal(nodes.filter(node=>node.tag==='img').length,1);
  assert(nodes.some(node=>node.tag==='p'&&node.textContent.includes('RP-00001')&&node.textContent.includes('First Reporter')));
  const buttons=nodes.filter(node=>node.tag==='button');assert.equal(buttons.length,2);buttons.forEach(button=>button.onclick());
