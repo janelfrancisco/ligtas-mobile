@@ -101,6 +101,6 @@ export function approvedRoadIssue(id: string, data: any, lastUpdated: string): R
  reason:String(data.cause??data.reason??(flood?'Verified flood report':'Verified road update')),lastUpdated,location:String(data.location??data.address??data.roadName??'Location not recorded'),
  affectedEnd:valid(data.affectedEnd)&&isPointInBalagtas(data.affectedEnd)?data.affectedEnd:undefined,
  latitude: position?.[0] ?? (valid(data) ? data.latitude : undefined), longitude: position?.[1] ?? (valid(data) ? data.longitude : undefined),
- ...(flood ? { floodPaths, roadId: data.matchedRoadId ?? data.selectedRoadId } : {}),
+ ...(flood ? { floodPaths, roadId: data.matchedRoadId ?? data.selectedRoadId, roadName: data.roadName, waterLevel } : {}),
  path: flood ? floodPath : incidentRoadPath(data)};
 }

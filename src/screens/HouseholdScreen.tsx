@@ -364,7 +364,7 @@ function HouseholdDashboard({ household }: { household: Household }) {
     <BaseCard style={styles.overviewCard}>
       <View style={styles.overviewMain}>
         <View style={styles.overviewIcon}><Ionicons name="home-outline" size={24} color={colors.primary} /></View>
-        <View style={styles.summaryCopy}>
+        <View style={styles.overviewCopy}>
           <Text style={styles.householdName}>{household.name}</Text>
           <Text style={styles.householdId}>Household ID: {household.displayId ?? household.id}</Text>
           <Text style={styles.memberCount}>{household.members.length} household member{household.members.length === 1 ? '' : 's'}</Text>
@@ -378,8 +378,8 @@ function HouseholdDashboard({ household }: { household: Household }) {
       </View>
     </BaseCard>
     {isHead ? <MembershipRequests householdId={household.id} compact /> : null}
-    <Text style={styles.dashboardSectionTitle}>Household Members</Text>
     <HouseholdAttendancePanel key={(user?.id ?? '') + ':' + household.id + ':' + JSON.stringify(household.members)} householdId={household.id} />
+    <Text style={styles.dashboardSectionTitle}>Household Members</Text>
     <BaseCard style={styles.compactMembersCard}>
       {household.members.map(member => <View key={member.id} style={styles.dashboardMemberItem}>
         <MemberRow member={member} createdBy={household.createdBy} memberUids={household.memberUids} compact
@@ -594,15 +594,18 @@ const styles = StyleSheet.create({
   joinHeading: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16 },
   joinTitle: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 22, lineHeight: 30, color: colors.text.primary },
   joinSummary: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: radius.md, backgroundColor: '#EFF6FF', marginBottom: 4 },
-  overviewCard: { padding: 14 }, overviewMain: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  overviewCard: { padding: spacing.md, borderWidth: 1, borderColor: colors.border.default, borderRadius: radius.lg },
+  overviewMain: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  overviewCopy: { flex: 1, minWidth: 0, gap: 2 },
   overviewIcon: { width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: '#EAF3FF' },
   overviewEdit: { width: 36, height: 44, alignItems: 'center', justifyContent: 'center' },
-  overviewQrShortcut: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', minHeight: 36, marginTop: 2 },
+  overviewQrShortcut: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', minHeight: 44,
+    paddingHorizontal: 10, marginTop: spacing.xs, borderRadius: radius.md, backgroundColor: '#EFF6FF' },
   overviewQrText: { fontFamily: fontFamily.medium, fontSize: 12, lineHeight: 18, color: colors.primary },
   dashboardSectionTitle: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 16, lineHeight: 22, color: colors.text.primary, marginTop: 18, marginBottom: 10 },
   requestShortcut: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, marginTop: 12, marginBottom: 4, borderRadius: radius.md, backgroundColor: '#EAF3FF' },
   requestShortcutText: { fontFamily: fontFamily.medium, fontSize: 13, lineHeight: 20, color: colors.primary, flex: 1 },
-  compactMembersCard: { paddingHorizontal: 12, paddingVertical: 2 },
+  compactMembersCard: { paddingHorizontal: 12, paddingVertical: 2, borderWidth: 1, borderColor: colors.border.default, borderRadius: radius.lg },
   dashboardMemberItem: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border.default },
   compactAccountStatus: { fontFamily: fontFamily.medium, fontSize: 10, lineHeight: 14, color: colors.primary, marginTop: 2 },
   compactMemberRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8, minHeight: 64 },

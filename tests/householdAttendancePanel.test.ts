@@ -4,6 +4,8 @@ import test from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
 import { isForegroundTransition } from '../src/services/accountActivity';
+import { reportBarangayLabel } from '../src/services/reportPresentation';
+import * as theme from '../src/theme';
 
 function panel(load: () => Promise<unknown>, saved: string | null = null) {
   const state: any[] = [], cleanups: (() => void)[] = [];
@@ -14,8 +16,8 @@ function panel(load: () => Promise<unknown>, saved: string | null = null) {
   const source = ts.transpileModule(readFileSync(new URL('../src/components/household/HouseholdAttendancePanel.tsx', import.meta.url), 'utf8'), {compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;
   const imports: Record<string, any> = {
     react: {useState:(value:any)=>{const i=cursor++;if(!(i in state))state[i]=value;return [state[i],(next:any)=>{state[i]=typeof next==='function'?next(state[i]):next;}];},useEffect:(fn:()=>()=>void)=>{if(!mounted)cleanups.push(fn());}},
-    'react/jsx-runtime':{jsx,jsxs:jsx},
-    'react-native':{Pressable:'Pressable',View:'View',AppState:{currentState:'active',addEventListener:(_:string,next:typeof app)=>{app=next;return {remove(){}};}}},
+    'react/jsx-runtime':{jsx,jsxs:jsx,Fragment:'Fragment'},
+    'react-native':{Pressable:'Pressable',View:'View',StyleSheet:{create:(value:unknown)=>value},AppState:{currentState:'active',addEventListener:(_:string,next:typeof app)=>{app=next;return {remove(){}};}}},
     'expo-network':{addNetworkStateListener:(next:typeof network)=>{network=next;return {remove(){}};}},
     '@react-native-async-storage/async-storage':{__esModule:true,default:{getItem:async()=>saved,setItem:async()=>{},removeItem:async()=>{removed++;}}},
     './MemberAttendanceRow':{MemberAttendanceRow:'MemberAttendanceRow'},
@@ -24,6 +26,8 @@ function panel(load: () => Promise<unknown>, saved: string | null = null) {
     '@/services/backendOperation':{backendOperation:()=>{calls++;return load();}},
     '@/services/operationalCache':{watchAttendanceCenters:(next:typeof centers)=>{centers=next;return ()=>{};}},
     '@/services/accountActivity':{isForegroundTransition},
+    '@/services/reportPresentation':{reportBarangayLabel},
+    '@/theme':theme,
   };
   vm.runInNewContext(source,{exports:exported,require:(name:string)=>{assert(name in imports,name);return imports[name];}});
   const flatten=(node:any):any[]=>Array.isArray(node)?node.flatMap(flatten):node?.props?[node,...flatten(node.props.children)]:[];
@@ -32,12 +36,14 @@ function panel(load: () => Promise<unknown>, saved: string | null = null) {
   return {render,network:(value:any)=>network(value),app:(value:string)=>app(value),centers:(value:any[])=>centers(value),calls:()=>calls,removed:()=>removed,dispose:()=>cleanups.forEach(fn=>fn?.())};
 }
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
-const roster={id:'h1',checkedInCount:1,totalMembers:3,members:[{id:'one',name:'Member One',status:'Checked In',centerName:'Center A',checkedInAt:100,checkedOutAt:null,history:[]},{id:'two',name:'Member Two',status:'Checked Out',centerName:'Center B',checkedInAt:50,checkedOutAt:90,history:[]},{id:'three',name:'Member Three',status:'Not Checked In',centerName:null,checkedInAt:null,checkedOutAt:null,history:[]}]};
+const roster={id:'h1',displayId:'HH-00001',name:'Sample household',head:'Member One',barangayId:'barangay_borol_1st',checkedInCount:1,totalMembers:3,members:[{id:'one',name:'Member One',status:'Checked In',centerName:'Center A',checkedInAt:100,checkedOutAt:null,history:[]},{id:'two',name:'Member Two',status:'Checked Out',centerName:'Center B',checkedInAt:50,checkedOutAt:90,history:[]},{id:'three',name:'Member Three',status:'Not Checked In',centerName:null,checkedInAt:null,checkedOutAt:null,history:[]}]};
 
 test('household attendance renders independent member states and refreshes only on real reconnect, foreground or occupancy changes',async()=>{
   const view=panel(async()=>roster);await flush();
   const text=JSON.stringify(view.render());
-  for(const expected of ['Member One','Member Two','Not Checked In','Center A','Center B'])assert(text.includes(expected));
+  for(const expected of ['Member One','Member Two','Not Checked In','Center A','Center B','HH-00001','Borol 1st'])assert(text.includes(expected));
+  assert(!text.includes('barangay_borol_1st'));
+  assert(view.render().filter(node=>node.type==='MemberAttendanceRow').every(node=>!node.props.onCheckout));
   view.network({isConnected:true});await flush();const connected=view.calls();
   view.network({isConnected:true});view.app('active');view.centers([{id:'a',occupied:1}]);view.centers([{id:'a',occupied:1}]);await flush();assert.equal(view.calls(),connected);
   view.network({isConnected:false});view.network({isConnected:true});await flush();assert.equal(view.calls(),connected+1);

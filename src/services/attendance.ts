@@ -69,6 +69,37 @@ export async function checkoutAttendance(id: string, centerId?: string, memberId
     throw error;
   });
 }
+
+export type HouseholdCheckoutPreview = {
+  householdId: string;
+  confirmation: string;
+  members: { memberId: string; name: string; centerId: string; centerName: string }[];
+};
+
+function householdCheckoutPath(centerId: string, householdId: string) {
+  return 'evacuation-centers/' + encodeURIComponent(centerId) + '/attendance/households/' + encodeURIComponent(householdId) + '/checkout';
+}
+
+export async function previewHouseholdCheckout(centerId: string, householdId: string) {
+  const preview = await backendOperation<HouseholdCheckoutPreview>(householdCheckoutPath(centerId, householdId), undefined, 'GET');
+  if (preview?.householdId !== householdId || typeof preview.confirmation !== 'string' || !preview.confirmation
+    || !Array.isArray(preview.members) || preview.members.some(member => !member?.memberId || !member.name || !member.centerId || !member.centerName)) {
+    throw new Error('The server could not confirm the household attendance. Please refresh and try again.');
+  }
+  return preview;
+}
+
+export async function checkoutHousehold(centerId: string, householdId: string, confirmation: string) {
+  const result = await backendOperation<{ status: 'checked_out' | 'already_processed'; checkedOutCount: number }>(
+    householdCheckoutPath(centerId, householdId), { confirmation },
+  );
+  if (!result || (result.status !== 'checked_out' && result.status !== 'already_processed')
+    || !Number.isSafeInteger(result.checkedOutCount) || result.checkedOutCount < 0) {
+    throw new Error('The server did not confirm the checkout. Please try again.');
+  }
+  return result;
+}
+
 export async function getAttendanceHousehold(value: string, centerId: string): Promise<HouseholdRecord | null> {
   const uid = auth.currentUser?.uid;
   if (!uid) throw new Error('Please log in first.');

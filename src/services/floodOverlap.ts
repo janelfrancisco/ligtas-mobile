@@ -1,5 +1,5 @@
 import { newestReportFirst } from './reportOrder';
-import { consolidateFloodCoverage, floodCoordinate, inactiveFloodReport } from './floodCoverage';
+import { consolidateFloodCoverage, floodCoordinate, floodRoadName, inactiveFloodReport } from './floodCoverage';
 import { isPointInBalagtas } from './balagtasBoundary';
 import type { StreetMapData } from './mobileMapDocument';
 
@@ -9,10 +9,12 @@ export function withFloodGroups(data: StreetMapData) {
     const pin = floodCoordinate(road);
     const paths = road.floodPaths ?? [];
     const position = pin && isPointInBalagtas({ latitude: pin[0], longitude: pin[1] }) ? pin : !pin ? paths[0]?.[0] ?? null : null;
-    return { ...road, paths, position, waterLevel: road.severity };
+    const roadName = floodRoadName({ roadName: road.roadName, location: road.location ?? road.name });
+    return { ...road, paths, position, roadName };
   }).filter(road => road.position);
-  const floodGroups = consolidateFloodCoverage(flood).map(({ members, paths, highestWaterLevel }) => ({
-    reports: members, paths, highestWaterLevel, position: members[0].position!,
+  const floodGroups = consolidateFloodCoverage(flood).map(({ members, paths, highestWaterLevel, position }) => ({
+    reports: members, paths, highestWaterLevel, position: position && isPointInBalagtas({ latitude: position[0], longitude: position[1] })
+      ? position : members[0].position!,
   }));
   const displayed = new Map(flood.map(report => [report.id, report]));
   return { ...data, roads: roads.flatMap(road => {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { consolidateFloodCoverage, savedFloodPaths, type Coordinate } from '../src/services/floodCoverage';
+import { consolidateFloodCoverage, floodRoadName, savedFloodPaths, type Coordinate } from '../src/services/floodCoverage';
 
 const a: Coordinate = [14.8187, 120.9054];
 const b: Coordinate = [14.8188, 120.9054];
@@ -51,10 +51,41 @@ test('an unreported gap, same street label elsewhere, or an interior crossing do
   assert.equal(consolidateFloodCoverage([street('a', [a, c]), street('b', [[b[0], b[1] - .0001], [b[0], b[1] + .0001]])]).length, 2);
 });
 
-test('point-only reports use the existing point radius and never produce or join a line', () => {
-  const groups = consolidateFloodCoverage([record('a', []), record('b', []), record('line', [a, b])]);
-  assert.deepEqual(groups.map(group => group.members.map(item => item.id)), [['a', 'b'], ['line']]);
-  assert.deepEqual(groups[0].paths, []);
+test('near-coincident pins on the same recorded street support an extent without adding coverage', () => {
+  const roadName = floodRoadName({ location: 'Near Tennessee Street, Balagtas, Bulacan (14.818700, 120.905400)' });
+  assert.equal(roadName, 'Tennessee Street');
+  const line = { ...record('RP-00042', [a, b]), roadName };
+  const pin = { ...record('RP-00059', [], 1, 'Chest Deep'), position: [a[0] + .00002, a[1] + .000004] as Coordinate, roadName };
+  const recent = { ...pin, id: 'RP-00060', createdAt: 2 };
+  const groups = consolidateFloodCoverage([line, pin, recent]);
+  assert.deepEqual(groups.map(group => group.members.map(item => item.id)), [['RP-00060', 'RP-00059', 'RP-00042']]);
+  assert.deepEqual(groups[0].paths, [[a, b]]);
+  assert.equal(groups[0].position?.[1], a[1]);
+  assert.equal(groups[0].highestWaterLevel, 'Chest Deep');
+  assert.deepEqual(consolidateFloodCoverage([pin, recent])[0].paths, []);
   assert.deepEqual(savedFloodPaths({ latitude: a[0], longitude: a[1], roadName: 'Tennessee Street' }, () => true), []);
   assert.deepEqual(savedFloodPaths({ path: [a, b, null, c, d] }, () => true), [[a, b], [c, d]]);
+});
+
+test('a pin at an ambiguous crossing cannot join separate lines or a known different road', () => {
+  const crossing = [[b[0], b[1] - .0001], [b[0], b[1] + .0001]] as Coordinate[];
+  const first = { ...record('first', [a, c]), roadName: 'Tennessee Street' };
+  const second = { ...record('second', crossing), roadName: 'Texas Street' };
+  const pin = { ...record('pin', []), position: b };
+  assert.equal(consolidateFloodCoverage([first, second, pin]).length, 3);
+  assert.equal(consolidateFloodCoverage([first, { ...pin, roadName: second.roadName }]).length, 2);
+  assert.equal(consolidateFloodCoverage([{ ...pin, roadName: first.roadName }, { ...pin, id: 'other', roadName: second.roadName }]).length, 2);
+});
+
+test('a same-road offset overlap joins its remaining length to the retained extent', () => {
+  const shifted = [b, d].map(([lat, lng]): Coordinate => [lat, lng + .000004]);
+  const [group] = consolidateFloodCoverage([record('main', [a, c], 1, '', 'osm-a'), record('extension', shifted, 0, '', 'osm-a')]);
+  assert.equal(group.paths.length, 1);
+  assert.deepEqual(group.paths[0], [a, c, shifted[1]]);
+});
+
+test('known different roads meeting at a vertex remain independent', () => {
+  const first = record('a', [a, b], 0, '', 'osm-a');
+  const second = record('b', [b, [b[0], b[1] + .00013]], 0, '', 'osm-b');
+  assert.equal(consolidateFloodCoverage([first, second]).length, 2);
 });

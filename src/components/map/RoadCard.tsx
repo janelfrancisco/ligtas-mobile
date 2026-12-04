@@ -21,6 +21,8 @@ export type Road = {
   path?: { latitude: number; longitude: number }[];
   floodPaths?: Coordinate[][];
   roadId?: string;
+  roadName?: string;
+  waterLevel?: string;
   createdAt?: number;
   reportId?: string; reporter?: string; barangay?: string; severity?: string; reviewStatus?: string; reportedAt?: string; photos?: string[];
 };

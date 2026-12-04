@@ -1,6 +1,6 @@
 import { MemberAttendanceRow } from './MemberAttendanceRow';
 import { useEffect, useState } from 'react';
-import { AppState, Pressable, View } from 'react-native';
+import { AppState, Pressable, StyleSheet, View } from 'react-native';
 import * as Network from 'expo-network';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LocalizedText as Text } from '@/components/common/LocalizedText';
@@ -10,6 +10,8 @@ import { watchAttendanceCenters } from '@/services/operationalCache';
 import { useAuth } from '@/contexts/AuthContext';
 import type { HouseholdAttendance } from '@/services/householdAttendance';
 import { isForegroundTransition } from '@/services/accountActivity';
+import { reportBarangayLabel } from '@/services/reportPresentation';
+import { colors, fontFamily, radius, spacing } from '@/theme';
 
 export function HouseholdAttendancePanel({ householdId }: { householdId: string }) {
   const { user } = useAuth();
@@ -41,12 +43,40 @@ export function HouseholdAttendancePanel({ householdId }: { householdId: string 
     const app = AppState.addEventListener('change', state => { if (isForegroundTransition(previousState,state)) refresh(); previousState = state; });
     return () => { active = false; stop(); network.remove(); app.remove(); };
   }, [user?.id, householdId, attempt]);
-  return <BaseCard>
-    <Text style={{fontWeight:'600'}}>Evacuation Status</Text>
-    {data ? <Text>{data.checkedInCount} / {data.totalMembers} members checked in</Text> : <Text>Attendance has not been verified.</Text>}
-    {error ? <Text accessibilityRole="alert">{error}</Text> : null}
-    {data ? <View style={{marginTop:8}}><Text translate={false}>{data.name}{data.head ? ' · Head: ' + data.head : ''}</Text><Text translate={false}>{data.displayId || data.id} · {data.barangayId || 'Barangay not recorded'}</Text><Text>{data.checkedInCount} checked in across all centers · {data.totalMembers} total members</Text></View> : null}
-    {data?.members.map(member => <MemberAttendanceRow key={member.id} member={member} />)}
-    <Pressable accessibilityRole="button" onPress={() => setAttempt(value => value + 1)}><Text>Refresh attendance</Text></Pressable>
+  return <BaseCard style={styles.card}>
+    <View style={styles.heading}>
+      <Text accessibilityRole="header" style={styles.title}>Evacuation Status</Text>
+      {data ? <Text style={styles.count}>{data.checkedInCount} / {data.totalMembers} checked in</Text> : null}
+    </View>
+    {error ? <Text accessibilityRole="alert" style={styles.message}>{error}</Text>
+      : !data ? <Text style={styles.meta}>Attendance has not been verified.</Text> : null}
+    {data ? <>
+      <View style={styles.summary}>
+        <Text translate={false} style={styles.householdName}>{data.name}</Text>
+        <Text style={styles.meta}>{data.displayId || data.id} · {data.barangayId ? reportBarangayLabel(data.barangayId) : 'Barangay not recorded'}</Text>
+        {data.head ? <Text style={styles.meta}>Household head: {data.head}</Text> : null}
+      </View>
+      {data.members.map(member => <MemberAttendanceRow key={member.id} member={member} />)}
+    </> : null}
+    <Pressable accessibilityRole="button" onPress={() => setAttempt(value => value + 1)}
+      style={({ pressed }) => [styles.refresh, pressed && styles.pressed]}>
+      <Text style={styles.refreshText}>Refresh attendance</Text>
+    </Pressable>
   </BaseCard>;
 }
+
+const styles = StyleSheet.create({
+  card: { marginTop: spacing.md, padding: spacing.md, borderWidth: 1, borderColor: colors.border.default, borderRadius: radius.lg },
+  heading: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+  title: { fontFamily: fontFamily.semibold, fontSize: 16, lineHeight: 22, color: colors.text.primary },
+  count: { fontFamily: fontFamily.medium, fontSize: 12, lineHeight: 18, color: colors.primary, backgroundColor: '#EFF6FF',
+    borderRadius: radius.full, paddingHorizontal: 9, paddingVertical: 4 },
+  summary: { gap: spacing.xs, paddingVertical: spacing.sm },
+  householdName: { fontFamily: fontFamily.semibold, fontSize: 14, lineHeight: 20, color: colors.text.primary },
+  meta: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 19, color: colors.text.secondary },
+  message: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 19, color: '#92400E', marginTop: spacing.sm },
+  refresh: { minHeight: 44, alignSelf: 'flex-start', justifyContent: 'center', paddingHorizontal: 12,
+    borderRadius: radius.md, borderWidth: 1, borderColor: '#BFDBFE', backgroundColor: '#EFF6FF' },
+  refreshText: { fontFamily: fontFamily.medium, fontSize: 13, lineHeight: 19, color: colors.primary },
+  pressed: { opacity: 0.8 },
+});

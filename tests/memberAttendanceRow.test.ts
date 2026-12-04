@@ -13,7 +13,7 @@ test('each stable member owns its history expansion and checkout callback withou
       if(name==='react/jsx-runtime')return {jsx,jsxs:jsx};
       if(name==='react-native')return {View:'View',Pressable:'Pressable',StyleSheet:{create:(x:any)=>x}};
       if(name.includes('LocalizedText'))return {LocalizedText:'Text'};
-      if(name==='@/theme')return {colors:{text:{},border:{}},fontFamily:{}};
+      if(name==='@/theme')return {colors:{text:{},border:{},neutral:{}},fontFamily:{},radius:{},spacing:{}};
       return {};
     },
   });
