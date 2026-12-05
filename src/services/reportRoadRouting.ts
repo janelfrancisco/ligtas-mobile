@@ -5,7 +5,7 @@ type MappedRoad = { coordinates: Point[] };
 const metres = (a: Point, b: Point) => Math.hypot((b.longitude-a.longitude)*111320*Math.cos(a.latitude*Math.PI/180),(b.latitude-a.latitude)*111320);
 // Join actual shared road vertices, retaining every bend instead of drawing a chord
 // when the selected stretch spans multiple map records.
-export function connectedRoadExtent(start: Point, end: Point, roads: MappedRoad[] = ROAD_NETWORK): Point[] | null {
+export function connectedRoadExtent(start: Point, end: Point, roads: MappedRoad[] = ROAD_NETWORK, includeIncidentPins = true): Point[] | null {
  const nodes: Point[]=[];const keys=new Map<string,number>();const edges=new Map<number,Map<number,number>>();
  const node=(point:Point)=>{const key=point.latitude.toFixed(7)+','+point.longitude.toFixed(7);let id=keys.get(key);if(id===undefined){id=nodes.length;nodes.push(point);keys.set(key,id);edges.set(id,new Map());}return id;};
  const connect=(a:number,b:number)=>{const length=metres(nodes[a],nodes[b]);if(length>0){edges.get(a)!.set(b,length);edges.get(b)!.set(a,length);}};
@@ -33,5 +33,5 @@ export function connectedRoadExtent(start: Point, end: Point, roads: MappedRoad[
  }
  if(!distance.has(ids[1]))return null;
  const path:Point[]=[];let current=ids[1];for(let count=0;count<=nodes.length;count++){path.push(nodes[current]);if(current===ids[0])break;const parent=previous.get(current);if(parent===undefined)return null;current=parent;}
- path.reverse();return [start,...path,end].filter((point,index,array)=>index===0||metres(array[index-1],point)>0.01);
+ path.reverse();return (includeIncidentPins ? [start,...path,end] : path).filter((point,index,array)=>index===0||metres(array[index-1],point)>0.01);
 }

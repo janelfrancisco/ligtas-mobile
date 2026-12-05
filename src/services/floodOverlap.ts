@@ -8,7 +8,7 @@ export function withFloodGroups(data: StreetMapData) {
   const flood = roads.filter(road => road.status === 'FLOODED').map(road => {
     const pin = floodCoordinate(road);
     const paths = road.floodPaths ?? [];
-    const position = pin && isPointInBalagtas({ latitude: pin[0], longitude: pin[1] }) ? pin : !pin ? paths[0]?.[0] ?? null : null;
+    const position = pin && isPointInBalagtas({ latitude: pin[0], longitude: pin[1] }) ? pin : paths[0]?.[0] ?? null;
     const roadName = floodRoadName({ roadName: road.roadName, location: road.location ?? road.name });
     return { ...road, paths, position, roadName };
   }).filter(road => road.position);

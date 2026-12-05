@@ -74,7 +74,7 @@ function roadPair(store, id, uid = 'resident') {
   return { batch, source, mirror };
 }
 
-test('resolution requires an authorized, paired transition and preserves verification timestamps', async () => {
+test('report and road resolution are backend-only, including paired administrator writes', async () => {
   const createdAt=new Date('2026-10-01T00:00:00Z'),verifiedAt=new Date('2026-10-01T01:00:00Z');
   await env.withSecurityRulesDisabled(async context=>{
     const store=context.firestore();
@@ -95,10 +95,10 @@ test('resolution requires an authorized, paired transition and preserves verific
   await assertFails(resolve(official));
   await assertFails(resolve(db('admin'),{resolvedAt:createdAt}));
   await assertFails(resolve(db('admin'),{verifiedAt:serverTimestamp()}));
-  await assertSucceeds(resolve(db('admin')));
+  await assertFails(resolve(db('admin')));
   const saved=(await getDoc(doc(official,'reports/resolve-pair'))).data();
   assert.equal(saved.verifiedAt.toMillis(),verifiedAt.getTime());
-  assert.ok(saved.resolvedAt.toMillis()>verifiedAt.getTime());
+  assert.equal(saved.resolvedAt, undefined);
   const pending=writeBatch(official);
   pending.update(doc(official,'reports/resolve-pair'),{status:'Pending',verification:'Pending',reviewedBy:'official',resolvedAt:null});
   pending.update(doc(official,'roadConditions/resolve-pair'),{reportStatus:'Pending',verification:'Pending',reviewedBy:'official',resolvedAt:null});
@@ -131,11 +131,10 @@ test('road submission and review keep the report and its mirror consistent', asy
   };
   await assertFails(updateDoc(doc(official, 'roadConditions/paired'), { verification: 'Verified', reportStatus: 'Verified', reviewedBy: 'official' }));
   await assertFails(updateDoc(doc(official, 'reports/paired'), { verification: 'Verified', status: 'Verified', reviewedBy: 'official' }));
-  await assertSucceeds(review('Verified'));
-  await assertSucceeds(getDoc(doc(db('other'), 'roadConditions/paired')));
-  await assertSucceeds(review('Rejected'));
+  await assertFails(review('Verified'));
+  await assertFails(review('Rejected'));
   await assertFails(getDoc(doc(db('other'), 'roadConditions/paired')));
-  assert.equal((await getDoc(doc(resident, 'roadConditions/paired'))).data().verification, 'Rejected');
+  assert.equal((await getDoc(doc(resident, 'roadConditions/paired'))).data().verification, 'Pending');
 });
 
 test('residents cannot escalate roles or set arbitrary household membership', async () => {
@@ -161,7 +160,7 @@ test('reports stay private until verified and reviews are assigned-area only', a
   await assertFails(updateDoc(doc(db('admin'), 'reports/pending'), { ...review, reviewedBy: 'admin', verifiedBy: 'admin' }));
   await assertFails(updateDoc(doc(resident, 'reports/pending'), { ...review, reviewedBy: 'resident' }));
   await assertFails(updateDoc(doc(db('outsider'), 'reports/pending'), { ...review, reviewedBy: 'outsider' }));
-  await assertSucceeds(updateDoc(doc(db('official'), 'reports/pending'), review));
+  await assertFails(updateDoc(doc(db('official'), 'reports/pending'), review));
 });
 test('only LGU publishes advisories; public queries exclude drafts', async () => {
   await assertFails(getDoc(doc(db('resident'), 'alerts/draft')));

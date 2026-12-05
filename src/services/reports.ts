@@ -78,6 +78,9 @@ export type SyncedReport = {
   photoUrl?: string;
   submittedByOfficial?: boolean;
   priority?: string;
+  incidentBarangayName?: string | null;
+  canReview?: boolean;
+  reviewBlockReason?: string | null;
 };
 
 export function formatRelativeTime(value: any) {
@@ -298,6 +301,57 @@ export function watchMyReports(
   );
 }
 
+function syncedReportFromDoc(id: string, data: any): SyncedReport {
+  const type = reportType(data);
+  const status = reportReviewStatus(data) as SyncedReport["status"];
+  const condition =
+    type === "Road Update"
+      ? `Road Status: ${data.roadStatus ?? data.condition ?? data.cause ?? "Not specified"} • Flooding: ${data.floodingLevel ?? "Not specified"}`
+      : `Water Level: ${data.waterLevel ?? data.condition ?? "Not specified"}`;
+
+  return {
+    id,
+    displayId: reportDisplayId(data.displayId),
+    reporterId: String(data.reporterId ?? ''),
+    priority: data.priority ?? reportPriority(data.waterLevel ?? data.floodingLevel, data.roadStatus),
+    type: type === "Road Update" ? "Road Obstruction" : "Flooding",
+    location: String(
+      data.location ?? data.address ?? "No location provided.",
+    ),
+    barangay: reportBarangayLabel(data.barangayName ?? data.barangay ?? data.barangayId),
+    barangayId: typeof data.barangayId === "string" ? data.barangayId : null,
+    description: String(
+      data.description ?? data.details ?? "No description provided.",
+    ),
+    reporter: String(
+      data.reporterName ??
+        data.reporter ??
+        data.createdByName ??
+        "Resident",
+    ),
+    createdAt: data.createdAt,
+    submittedAt: data.submittedAt,
+    updatedAt: data.updatedAt,
+    verifiedAt: data.verifiedAt,
+    resolvedAt: data.resolvedAt,
+    status,
+    condition,
+    roadStatus: typeof data.roadStatus === 'string' ? data.roadStatus : undefined,
+    floodingLevel: typeof data.floodingLevel === 'string' ? data.floodingLevel : undefined,
+    waterLevel: reportedWaterLevel(data),
+    photoUrl: reportPhoto(data),
+    submittedByOfficial: Boolean(data.submittedByOfficial),
+    incidentBarangayName: data.incidentBarangayName,
+    canReview: data.canReview === true,
+    reviewBlockReason: data.reviewBlockReason,
+  };
+}
+
+export async function getPendingReportQueue(): Promise<SyncedReport[]> {
+  const reports = await backendOperation<(Record<string, any> & { id: string })[]>('reports/pending-queue', undefined, 'GET');
+  return reports.map(report => syncedReportFromDoc(report.id, report));
+}
+
 export function watchReports(
   onChange: (reports: SyncedReport[]) => void,
   onError?: () => void,
@@ -311,49 +365,7 @@ export function watchReports(
     reportsQuery,
     (snapshot) =>
       onChange(
-        snapshot.docs.sort((a, b) => newestReportFirst({ ...a.data(), id: a.id }, { ...b.data(), id: b.id })).map((item) => {
-          const data = item.data();
-          const type = reportType(data);
-          const status = reportReviewStatus(data) as SyncedReport["status"];
-          const condition =
-            type === "Road Update"
-              ? `Road Status: ${data.roadStatus ?? data.condition ?? data.cause ?? "Not specified"} • Flooding: ${data.floodingLevel ?? "Not specified"}`
-              : `Water Level: ${data.waterLevel ?? data.condition ?? "Not specified"}`;
-
-          return {
-            id: item.id,
-            displayId: reportDisplayId(data.displayId),
-            reporterId: String(data.reporterId ?? ''),
-            priority: data.priority ?? reportPriority(data.waterLevel ?? data.floodingLevel, data.roadStatus),
-            type: type === "Road Update" ? "Road Obstruction" : "Flooding",
-            location: String(
-              data.location ?? data.address ?? "No location provided.",
-            ),
-            barangay: reportBarangayLabel(data.barangayName ?? data.barangay ?? data.barangayId),
-            barangayId: typeof data.barangayId === "string" ? data.barangayId : null,
-            description: String(
-              data.description ?? data.details ?? "No description provided.",
-            ),
-            reporter: String(
-              data.reporterName ??
-                data.reporter ??
-                data.createdByName ??
-                "Resident",
-            ),
-            createdAt: data.createdAt,
-            submittedAt: data.submittedAt,
-            updatedAt: data.updatedAt,
-            verifiedAt: data.verifiedAt,
-            resolvedAt: data.resolvedAt,
-            status,
-            condition,
-            roadStatus: typeof data.roadStatus === 'string' ? data.roadStatus : undefined,
-            floodingLevel: typeof data.floodingLevel === 'string' ? data.floodingLevel : undefined,
-            waterLevel: reportedWaterLevel(data),
-            photoUrl: reportPhoto(data),
-            submittedByOfficial: Boolean(data.submittedByOfficial),
-          };
-        }),
+        snapshot.docs.sort((a, b) => newestReportFirst({ ...a.data(), id: a.id }, { ...b.data(), id: b.id })).map(item => syncedReportFromDoc(item.id, item.data())),
       ),
     () => onError?.(),
   );

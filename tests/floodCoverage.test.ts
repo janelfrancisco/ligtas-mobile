@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { ROAD_NETWORK } from '../src/services/roadNetworkData';
+import { approvedRoadIssue } from '../src/services/approvedRoadIssues';
+import { withFloodGroups } from '../src/services/floodOverlap';
 import { consolidateFloodCoverage, floodRoadName, savedFloodPaths, type Coordinate } from '../src/services/floodCoverage';
 
 const a: Coordinate = [14.8187, 120.9054];
@@ -88,4 +91,29 @@ test('known different roads meeting at a vertex remain independent', () => {
   const first = record('a', [a, b], 0, '', 'osm-a');
   const second = record('b', [b, [b[0], b[1] + .00013]], 0, '', 'osm-b');
   assert.equal(consolidateFloodCoverage([first, second]).length, 2);
+});
+
+test('renderer restores the same bent road for saved paths and endpoint-only flood extents of different ages', () => {
+  const road = ROAD_NETWORK.find(item => item.id === 'way/47677450')!;
+  const points = road.coordinates;
+  const base = { type: 'flood', verification: 'Verified', affectedStart: points[0], ...points[0], selectedRoadId: road.id };
+  const fixtures = [
+    { id: 'old', createdAt: 1000, path: points.slice(0, 4), affectedEnd: points[3] },
+    { id: 'middle', createdAt: 2000, affectedStart: points[2], ...points[2], affectedEnd: points[6] },
+    { id: 'new', createdAt: 3000, affectedStart: points[5], ...points[5], affectedEnd: points[8], waterLevel: 'Chest Deep' },
+  ];
+  const roads = fixtures.map(fixture => ({
+    ...approvedRoadIssue(fixture.id, { ...base, ...fixture }, 'Now')!,
+    segments: [],
+  }));
+  const { floodGroups } = withFloodGroups({ roads, centers: [], tab: 'roads', currentLocation: null });
+  assert.equal(floodGroups.length, 1);
+  assert.deepEqual(floodGroups[0].paths, [points.slice(0, 9).reverse().map(p => [p.latitude, p.longitude])]);
+  assert.deepEqual(floodGroups[0].reports.map(report => report.id), ['new', 'middle', 'old']);
+  assert.equal(floodGroups[0].highestWaterLevel, 'Chest Deep');
+
+  const point = approvedRoadIssue('point', { ...base, affectedStart: undefined }, 'Now');
+  assert.deepEqual(point?.floodPaths, []);
+  const split = approvedRoadIssue('split', { ...base, path: [points[0], points[1], null, points[6], points[7]] }, 'Now');
+  assert.deepEqual(split?.floodPaths, [[points[0], points[1]], [points[6], points[7]]].map(path => path.map(p => [p.latitude, p.longitude])));
 });

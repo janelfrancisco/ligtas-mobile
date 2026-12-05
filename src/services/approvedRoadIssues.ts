@@ -4,7 +4,8 @@ import { connectedRoadExtent } from './reportRoadRouting';
 import { ROAD_NETWORK } from './roadNetworkData';
 import { isPointInBalagtas } from './balagtasBoundary';
 import type { Road } from '../components/map/RoadCard';
-import { floodCoordinate, inactiveFloodReport, savedFloodPaths } from './floodCoverage';
+import { floodCoordinate, inactiveFloodReport } from './floodCoverage';
+import { floodReportGeometry } from './floodReportPaths';
 type Point = { latitude: number; longitude: number };
 const valid = (p: any): p is Point => Number.isFinite(p?.latitude) && Number.isFinite(p?.longitude);
 function project(point: Point, path: Point[]) {
@@ -89,7 +90,8 @@ export function approvedRoadIssue(id: string, data: any, lastUpdated: string): R
  if(kind&&!kind.includes('flood')&&!kind.includes('road'))return null;
  const flood=kind.includes('flood');
  if (flood && inactiveFloodReport(data)) return null;
- const floodPaths = flood ? savedFloodPaths(data, isPointInBalagtas) : undefined;
+ const floodGeometry = flood ? floodReportGeometry(data) : undefined;
+ const floodPaths = floodGeometry?.paths;
  const floodPath = floodPaths?.[0]?.map(([latitude, longitude]) => ({ latitude, longitude }));
  const position = flood ? floodCoordinate(data) : null;
  const raw=String(data.roadStatus??data.condition??data.status??'').toUpperCase();
@@ -101,6 +103,6 @@ export function approvedRoadIssue(id: string, data: any, lastUpdated: string): R
  reason:String(data.cause??data.reason??(flood?'Verified flood report':'Verified road update')),lastUpdated,location:String(data.location??data.address??data.roadName??'Location not recorded'),
  affectedEnd:valid(data.affectedEnd)&&isPointInBalagtas(data.affectedEnd)?data.affectedEnd:undefined,
  latitude: position?.[0] ?? (valid(data) ? data.latitude : undefined), longitude: position?.[1] ?? (valid(data) ? data.longitude : undefined),
- ...(flood ? { floodPaths, roadId: data.matchedRoadId ?? data.selectedRoadId, roadName: data.roadName, waterLevel } : {}),
+ ...(floodGeometry ? { floodPaths, roadId: floodGeometry.roadId, roadName: floodGeometry.roadName, waterLevel } : {}),
  path: flood ? floodPath : incidentRoadPath(data)};
 }

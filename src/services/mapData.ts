@@ -100,7 +100,7 @@ export function watchRoads(onChange: (roads: Road[]) => void, onError?: () => vo
     for (const change of snapshot.docChanges()) canonicalIds.add(String(change.doc.data().roadConditionId ?? change.doc.id));
     for (const item of snapshot.docs) {
       const data = item.data(); const id = String(data.roadConditionId ?? item.id); canonicalIds.add(id);
-      const road = read(data, id); if (road) reports.set(id, road.status === 'FLOODED' ? { ...road, id: item.id } : road);
+      const road = read(data, id); if (road) reports.set(road.status === 'FLOODED' ? 'flood:' + item.id : id, road.status === 'FLOODED' ? { ...road, id: item.id } : road);
     }
     publish();
   }, () => { reports.clear(); publish(); onError?.(); });

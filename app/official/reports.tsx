@@ -3,8 +3,8 @@ import { RoadConditions } from '@/components/reports/RoadConditions';
 import { OfficialReportBadge } from '@/components/reports/OfficialReportBadge';
 import { FeedCard } from '@/components/reports/FeedCard';
 import { Ionicons } from "@expo/vector-icons";
-import { useState } from "react";
-import { router } from 'expo-router';
+import { useCallback, useState } from "react";
+import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Alert,
@@ -32,16 +32,19 @@ type FeedFilter = "All" | "Flooding" | "Road Obstruction";
 
 export default function OfficialReports() {
   const { t } = useLanguage();
-  const { reports, feedReports, ownReports, loading, error, retry, verifyReport, rejectReport } = useOfficialReports();
+  const { reports, pendingReports, pendingLoading, pendingError, refreshPending, feedReports, ownReports, retry, verifyReport, rejectReport } = useOfficialReports();
+  useFocusEffect(useCallback(() => {
+    refreshPending();
+    const timer = setInterval(refreshPending, 45_000);
+    return () => clearInterval(timer);
+  }, [refreshPending]));
   const [tab, setTab] = useState<Tab>("verify");
   const [filter, setFilter] = useState<FeedFilter>("All");
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const selected = [...reports, ...feedReports, ...ownReports].find(report => report.id === selectedId) ?? null;
+  const selected = [...pendingReports, ...reports, ...feedReports, ...ownReports].find(report => report.id === selectedId) ?? null;
   const setSelected = (report: OfficialReport | null) => setSelectedId(report?.id ?? null);
   const [actionId, setActionId] = useState<string | null>(null);
-  const pending = reports.filter(
-    (report) => report.status === "Pending",
-  );
+  const pending = pendingReports;
   const feed = feedReports.filter(
     (report) =>
       report.status === "Verified" &&
@@ -115,13 +118,13 @@ export default function OfficialReports() {
             </Pressable>
           ))}
         </View>
-        {loading || error ? (
+        {tab === "verify" && (pendingLoading || pendingError) ? (
           <View accessibilityLiveRegion="polite" style={styles.empty}>
-            <Text style={styles.emptyText}>{loading ? 'Loading reports…' : 'Unable to sync reports. Check your connection and account access.'}</Text>
-            {error ? <Pressable accessibilityRole="button" onPress={retry}><Text style={styles.barangay}>Try again</Text></Pressable> : null}
+            <Text style={styles.emptyText}>{pendingLoading ? 'Loading reports…' : 'Unable to sync reports. Check your connection and account access.'}</Text>
+            {pendingError ? <Pressable accessibilityRole="button" onPress={retry}><Text style={styles.barangay}>Try again</Text></Pressable> : null}
           </View>
         ) : null}
-        {tab === "verify" && !loading && !error ? (
+        {tab === "verify" && !pendingLoading && !pendingError ? (
           <>
             <View style={styles.sectionRow}>
               <Text style={styles.sectionTitle}>Verification Queue</Text>
@@ -199,7 +202,8 @@ export default function OfficialReports() {
       <ReportDetails
         key={selectedId ?? 'closed'}
         report={selected}
-        canReview={!!selected && reports.some(report => report.id === selected.id)}
+        canReview={selected?.canReview === true}
+        onGroupingSaved={() => { refreshPending(); setSelected(null); }}
         onClose={() => setSelected(null)}
         onVerify={() => selected && confirm(selected, "verify")}
         onReject={() => selected && confirm(selected, "reject")}
@@ -237,12 +241,14 @@ function VerificationCard({
       <Pressable accessibilityRole="button" onPress={onOpen}>
         <ReportHeader report={report} />
         <Text style={styles.cardLocation}>{report.location}</Text>
+        <Text style={styles.barangay}>Incident barangay: {report.incidentBarangayName ?? 'Unassigned'}</Text>
+        {report.reviewBlockReason ? <Text style={styles.cardMeta}>{report.reviewBlockReason}</Text> : null}
         <Text style={styles.cardDescription}>{report.description}</Text>
         <Text style={styles.cardMeta}>
           {report.reporter} • {report.submittedAt}
         </Text>
       </Pressable>
-      <View style={styles.actionRow}>
+      {report.canReview ? <View style={styles.actionRow}>
         <Pressable
           accessibilityRole="button"
           disabled={busy}
@@ -261,7 +267,7 @@ function VerificationCard({
           <Ionicons name="close" size={17} color={colors.danger} />
           <Text style={styles.rejectText}>Reject</Text>
         </Pressable>
-      </View>
+      </View> : null}
     </BaseCard>
   );
 }
@@ -360,6 +366,7 @@ function ReportDetails({
   onReject,
   busy,
   canReview,
+  onGroupingSaved,
 }: {
   report: OfficialReport | null;
   onClose: () => void;
@@ -367,6 +374,7 @@ function ReportDetails({
   onReject: () => void;
   busy: boolean;
   canReview: boolean;
+  onGroupingSaved: () => void;
 }) {
   const [groupingBusy, setGroupingBusy] = useState(false);
   const [photoOpen, setPhotoOpen] = useState(false);
@@ -408,13 +416,15 @@ function ReportDetails({
             </Pressable>
             <ReportHeader report={report} />
             <Text style={styles.detailLocation}>{report.location}</Text>
-            <Text style={styles.detailBarangay}>{report.barangay}</Text>
+            <Text style={styles.detailBarangay}>{report.status === 'Pending'
+              ? 'Incident barangay: ' + (report.incidentBarangayName ?? 'Unassigned') : report.barangay}</Text>
+            {report.status === 'Pending' && report.reviewBlockReason ? <Text style={styles.cardMeta}>{report.reviewBlockReason}</Text> : null}
             <DetailRow label="Description" value={report.description} />
             {report.type === 'Road Obstruction' ? <RoadConditions roadStatus={report.roadStatus} floodingLevel={report.floodingLevel} condition={report.condition} /> : <DetailRow label="Water Level" value={report.condition.replace(/^Water Level: /, '')} />}
             <DetailRow label="Reporter" value={report.reporter} />
             <DetailRow label="Submitted" value={report.submittedAt} />
             <DetailRow label="Status" value={report.status} />
-            {report.status === 'Pending' && canReview && !report.submittedByOfficial ? <RelatedReportGrouping reportId={report.id} disabled={busy} onBusyChange={setGroupingBusy} onSaved={onClose} /> : null}
+            {report.status === 'Pending' && canReview && !report.submittedByOfficial ? <RelatedReportGrouping reportId={report.id} disabled={busy} onBusyChange={setGroupingBusy} onSaved={onGroupingSaved} /> : null}
           </ScrollView>
           {report.status === "Pending" && canReview ? (
             <View style={styles.detailActions}>

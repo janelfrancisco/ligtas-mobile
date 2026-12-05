@@ -20,7 +20,6 @@ service cloud.firestore {
     function official() { return admin() || (signedIn() && profile().role in ['BARANGAY_OFFICIAL', 'barangay_official', 'barangayOfficial']); }
     function resident() { return signedIn() && profile().role in ['RESIDENT', 'resident']; }
     function inArea(data) { return admin() || (official() && profile().barangayId != null && data.barangayId == profile().barangayId); }
-    function reportReviewer(data) { return signedIn() && profile().role in ['BARANGAY_OFFICIAL', 'barangay_official', 'barangayOfficial'] && profile().barangayId != null && data.barangayId == profile().barangayId; }
     function head(id) { return signedIn() && get(/databases/$(database)/documents/households/$(id)).data.createdBy == request.auth.uid; }
     function member(id, data) { return signedIn() && (data.get('createdBy', '') == request.auth.uid || request.auth.uid in data.get('memberUids', []) || profile().get('householdId', null) == id); }
     function published(data) {
@@ -94,54 +93,18 @@ service cloud.firestore {
       allow create, delete: if false;
       allow update: if attendanceOccupancyChange(id);
     }
-    function validResolutionTransition(before, after, previousStatus, nextStatus) {
-      return nextStatus == 'Resolved'
-        ? previousStatus == 'Verified' && after.resolvedAt == request.time
-          && after.get('verifiedAt', null) == before.get('verifiedAt', null)
-          && after.get('reviewedAt', null) == before.get('reviewedAt', null)
-        : after.get('resolvedAt', null) == null;
-    }
-    function validReviewMetadata(before, after, statusField) {
-      return after.reviewedBy == request.auth.uid
-        && (after.get('verifiedBy', null) == before.get('verifiedBy', null)
-          || (after[statusField] == 'Verified' && after.verifiedBy == request.auth.uid))
-        && (after.get('verifiedAt', null) == before.get('verifiedAt', null)
-          || (after[statusField] == 'Verified' && after.verifiedAt == request.time))
-        && (after.get('reviewedAt', null) == before.get('reviewedAt', null) || after.reviewedAt == request.time);
-    }
-    function adminResolution(before, after, statusField) {
-      return admin() && before[statusField] == 'Verified' && before.verification == 'Verified'
-        && after[statusField] == 'Resolved' && after.verification == 'Resolved'
-        && after.resolvedBy == request.auth.uid && after.resolvedAt == request.time && after.updatedAt == request.time
-        && after.diff(before).affectedKeys().hasOnly([statusField, 'verification', 'resolvedAt', 'resolvedBy', 'resolvedByName', 'updatedAt']);
-    }
     match /reports/{id} {
       allow get: if resource == null && signedIn();
       allow read: if resource.data.verification in ['Verified', 'Resolved'] || (signedIn() && resource.data.reporterId == request.auth.uid) || inArea(resource.data);
       // Only the authenticated backend can assign incident coordinates to a barangay.
       allow create: if false;
-      // Group membership and grouped lifecycle transitions are server-owned.
-      allow update: if resource.data.get('incidentId', null) == null && pairedRoadReport(id) && (adminResolution(resource.data, request.resource.data, 'status') || (reportReviewer(resource.data)
-        && resource.data.status != 'Resolved'
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'verification', 'reviewedBy', 'reviewedByName',
-          'reviewedAt', 'verifiedAt', 'verifiedBy', 'verifiedByName', 'resolvedAt', 'updatedAt'])
-        && validResolutionTransition(resource.data, request.resource.data, resource.data.status, request.resource.data.status)
-        && request.resource.data.status in ['Pending', 'Verified', 'Rejected']
-        && request.resource.data.status == request.resource.data.verification
-        && validReviewMetadata(resource.data, request.resource.data, 'status')));
+      // Report review must use the backend's incident-polygon check.
+      allow update: if false;
       allow delete: if admin() && resource.data.get('incidentId', null) == null;
     }
     // incidents: server-managed reportIds, barangayIds, status and audit metadata.
     // Access is through authenticated report endpoints; no direct client writes.
     match /incidents/{id} { allow read, write: if false; }
-    function pairedRoadReport(id) {
-      let report = request.resource.data;
-      let roadId = report.get('roadConditionId', null);
-      return (roadId == null && report.get('type', 'flood') != 'road')
-        || (roadId == id
-          && getAfter(/databases/$(database)/documents/roadConditions/$(id)).data.verification == report.verification
-          && getAfter(/databases/$(database)/documents/roadConditions/$(id)).data.reportStatus == report.status);
-    }
     match /roadConditions/{id} {
       // A road mirror has the same privacy boundary as its source report.
       // Filtering after download does not protect pending report data.
@@ -149,25 +112,8 @@ service cloud.firestore {
         || (signedIn() && resource.data.get('reporterId', '') == request.auth.uid)
         || inArea(resource.data);
       allow create: if false; // The backend creates report mirrors atomically.
-      allow update: if resource.data.get('incidentId', null) == null && validRoadMirror(id) && (adminResolution(resource.data, request.resource.data, 'reportStatus') || (reportReviewer(resource.data)
-        && resource.data.get('reportStatus', '') != 'Resolved' && request.resource.data.reportStatus != 'Resolved'
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['verification', 'reportStatus', 'reviewedBy',
-          'reviewedByName', 'reviewedAt', 'verifiedAt', 'verifiedBy', 'verifiedByName', 'resolvedAt', 'updatedAt'])
-        && validResolutionTransition(resource.data, request.resource.data, resource.data.get('reportStatus', 'Pending'), request.resource.data.reportStatus)
-        && validReviewMetadata(resource.data, request.resource.data, 'reportStatus')));
+      allow update: if false; // Review is atomic with the canonical report in the backend.
       allow delete: if admin() && resource.data.get('incidentId', null) == null;
-    }
-    function validRoadMirror(id) {
-      let mirror = request.resource.data;
-      let report = getAfter(/databases/$(database)/documents/reports/$(id)).data;
-      return mirror.roadConditionId == id && report.roadConditionId == id
-        && report.type == 'road' && mirror.reporterId == report.reporterId
-        && mirror.barangayId == report.barangayId
-        && mirror.verification == report.verification && mirror.reportStatus == report.status
-        && mirror.get('resolvedAt', null) == report.get('resolvedAt', null)
-        && mirror.location == report.location && mirror.description == report.description
-        && mirror.get('photoUrl', null) == report.get('photoUrl', null)
-        && mirror.status == report.roadStatus;
     }
     function validHouseholdDetails() {
       let next = request.resource.data;
