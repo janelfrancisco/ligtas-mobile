@@ -35,6 +35,10 @@ export type EvacuationCheckin = {
 };
 
 type Value = {
+  loading: boolean;
+  error: string;
+  stale: boolean;
+  retry: () => void;
   checkins: EvacuationCheckin[];
   recent: EvacuationCheckin[];
   checkinsToday: number;
@@ -49,6 +53,8 @@ export function EvacuationCheckinsProvider({ children }: { children: ReactNode }
   const { initializing, user } = useAuth();
   const scope = user?.role === 'LGU_ADMIN' ? user.id
     : user?.role === 'BARANGAY_OFFICIAL' ? `${user.id}:${user.barangayId ?? ''}` : null;
+  const [attempt, setAttempt] = useState(0);
+  const [sync, setSync] = useState<{ scope: string | null; attempt: number; error: string; stale: boolean }>({ scope: null, attempt: -1, error: '', stale: false });
   const [snapshot, setSnapshot] = useState(() => ({ scope: null as string | null, records: EMPTY_CHECKINS, now: Date.now() }));
   const checkins = scope === snapshot.scope ? snapshot.records : EMPTY_CHECKINS;
   const { entries: recent, nextChangeAt } = useMemo(() => recentCheckins(checkins, snapshot.now), [checkins, snapshot.now]);
@@ -58,18 +64,24 @@ export function EvacuationCheckinsProvider({ children }: { children: ReactNode }
     let active = true, live = false, fetching = false, queued = false, catalog = '';
     const key = 'ligtas:attendance-records:' + scope;
     void AsyncStorage.getItem(key).then(cached => {
-      if (active && !live && cached) setSnapshot({ scope, records: JSON.parse(cached), now: Date.now() });
+      if (active && !live && cached) {
+        setSnapshot({ scope, records: JSON.parse(cached), now: Date.now() });
+        setSync(current => ({ scope, attempt, error: current.scope === scope ? current.error : '', stale: true }));
+      }
     }).catch(() => undefined);
     const refresh = () => {
       if (!active) return;
       if (fetching) { queued = true; return; }
       fetching = true; queued = false;
       void backendOperation<EvacuationCheckin[]>('evacuation-centers/attendance', undefined, 'GET').then(records => {
-        if (!active || !Array.isArray(records)) return;
+        if (!active) return;
+        if (!Array.isArray(records)) throw new Error('Attendance response unavailable.');
         live = true;
+        setSync({ scope, attempt, error: '', stale: false });
         setSnapshot({ scope, records, now: Date.now() });
         void AsyncStorage.setItem(key, JSON.stringify(records)).catch(() => undefined);
       }).catch(error => {
+        if (active) setSync({ scope, attempt, error: 'Unable to refresh attendance. Check your connection and try again.', stale: true });
         if (active && [401, 403].includes(error?.status)) {
           live = true;
           setSnapshot({ scope, records: EMPTY_CHECKINS, now: Date.now() });
@@ -96,7 +108,7 @@ export function EvacuationCheckinsProvider({ children }: { children: ReactNode }
       previousState = next;
     });
     return () => { active = false; stopCenters(); stopOutbox(); subscription.remove(); network.remove(); };
-  }, [initializing, scope, user?.id]);
+  }, [initializing, scope, user?.id, attempt]);
 
   useEffect(() => {
     if (nextChangeAt === null) return;
@@ -113,13 +125,18 @@ export function EvacuationCheckinsProvider({ children }: { children: ReactNode }
     return 'outcome' in result && result.outcome ? result.outcome : { status: 'queued' as const };
   };
 
+  const loading = !!scope && (sync.scope !== scope || sync.attempt !== attempt);
+  const error = sync.scope === scope ? sync.error : '';
+  const stale = sync.scope === scope && sync.stale;
+  const retry = useCallback(() => setAttempt(value => value + 1), []);
   const value = useMemo(() => ({
+    loading, error, stale, retry,
     checkins,
     recent,
     checkinsToday: checkins.filter((item) => isToday(item.recordedAt, snapshot.now)).length,
     hasCheckin,
     recordCheckin,
-  }), [checkins, hasCheckin, recent, snapshot.now]);
+  }), [checkins, hasCheckin, recent, snapshot.now, loading, error, stale, retry]);
 
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

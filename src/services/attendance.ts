@@ -121,3 +121,26 @@ export async function getAttendanceHousehold(value: string, centerId: string): P
   }
 }
 registerOutboxHandler('checkin', saveAttendance);
+
+export type CenterClearPreview = {
+  centerId: string; centerName: string; householdCount: number; memberCount: number; confirmation: string;
+};
+export async function previewClearEvacuationCenter(centerId: string) {
+  const preview = await backendOperation<CenterClearPreview>('evacuation-centers/' + encodeURIComponent(centerId) + '/attendance/clear', undefined, 'GET');
+  if (preview?.centerId !== centerId || typeof preview.centerName !== 'string'
+    || !Number.isSafeInteger(preview.householdCount) || preview.householdCount < 0
+    || !Number.isSafeInteger(preview.memberCount) || preview.memberCount < 0
+    || typeof preview.confirmation !== 'string' || !/^[0-9a-f]{64}$/.test(preview.confirmation)) {
+    throw new Error('The server could not confirm center attendance. Please refresh and try again.');
+  }
+  return preview;
+}
+export async function clearEvacuationCenter(preview: CenterClearPreview) {
+  const result = await backendOperation<{ status: string; checkedOutCount: number; householdCount: number }>(
+    'evacuation-centers/' + encodeURIComponent(preview.centerId) + '/attendance/clear', { confirmation: preview.confirmation });
+  if (!result || !['checked_out', 'already_processed'].includes(result.status)
+    || !Number.isSafeInteger(result.checkedOutCount) || result.checkedOutCount < 0) {
+    throw new Error('The server did not confirm the center checkout. Please retry.');
+  }
+  return result;
+}

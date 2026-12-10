@@ -138,3 +138,19 @@ test('duplicate notices render Already checked in and Dismiss, while real failur
   expanded = true; tree = component.QueuedItem({ job }); assert.ok(texts(tree).includes('Dismiss')); assert.ok(!texts(tree).includes('Retry'));
   tree = component.QueuedItem({ job: { ...job, resolved: undefined, failed: true } }); assert.ok(texts(tree).includes('Retry'));
 });
+
+test('clear-center client previews server counts, sends only confirmation, and rejects unconfirmed responses', async () => {
+  const h = harness();
+  const preview = { centerId: 'center', centerName: 'Center', householdCount: 2, memberCount: 3, confirmation: 'b'.repeat(64) };
+  h.respond(() => preview);
+  assert.equal((await h.previewClearEvacuationCenter('center')).memberCount, 3);
+  assert.equal(h.calls[0].path, 'evacuation-centers/center/attendance/clear');
+  assert.equal(h.calls[0].body, undefined);
+  h.respond(() => ({ status: 'checked_out', checkedOutCount: 3, householdCount: 2 }));
+  assert.equal((await h.clearEvacuationCenter(preview)).checkedOutCount, 3);
+  assert.deepEqual(JSON.parse(JSON.stringify(h.calls[1].body)), { confirmation: preview.confirmation });
+  h.respond(() => ({ ...preview, centerId: 'other' }));
+  await assert.rejects(h.previewClearEvacuationCenter('center'), /could not confirm/);
+  h.respond(() => ({}));
+  await assert.rejects(h.clearEvacuationCenter(preview), /did not confirm/);
+});
