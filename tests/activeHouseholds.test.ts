@@ -69,16 +69,18 @@ function monitoringHarness() {
   const alerts: string[] = [];
   const dialogs: any[][] = [];
   const calls: unknown[][] = [];
-  let resolveClear: (result: unknown) => void = () => {};
-  let rejectClear: (error: Error) => void = () => {};
-  const clearRequest = new Promise((resolve, reject) => { resolveClear = resolve; rejectClear = reject; });
+  let refreshCount = 0;
   let resolveCheckout: (result: unknown) => void = () => {};
-  const checkoutRequest = new Promise(resolve => { resolveCheckout = resolve; });
+  let rejectCheckout: (error: Error) => void = () => {};
+  const checkoutRequest = () => new Promise((resolve, reject) => {
+    resolveCheckout = resolve;
+    rejectCheckout = reject;
+  });
   const element = (type: unknown, props: any, key?: string) => ({ type, props, key });
   const theme: any = new Proxy({}, { get: () => theme });
   const exported: any = {};
   const source = readFileSync(new URL('../app/official/evacuation.tsx', import.meta.url), 'utf8');
-  const code = ts.transpileModule(source + '\nexport { EvacuationMonitoring, CenterCard, HouseholdCard, HouseholdCheckoutDialog, ClearCenterDialog };', { compilerOptions: {
+  const code = ts.transpileModule(source + '\nexport { EvacuationMonitoring, CenterCard, HouseholdCard, HouseholdCheckoutDialog };', { compilerOptions: {
     module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX,
   } }).outputText;
   const imports: Record<string, unknown> = {
@@ -112,13 +114,12 @@ function monitoringHarness() {
     '@/services/checkinCenterDirectory': { normalizeCenterBarangay: (value: string) => value },
     '@/contexts/AuthContext': { useAuth: () => ({ user: { id: 'bo', role: 'BARANGAY_OFFICIAL', barangayId: center.barangay } }) },
     '@/contexts/LanguageContext': { useLanguage: () => ({ t: (value: string) => value }) },
-    '@/contexts/EvacuationCheckinsContext': { useEvacuationCheckins: () => ({ checkins: [record], recent: [], checkinsToday: 1, retry() {} }) },
+    '@/contexts/EvacuationCheckinsContext': { useEvacuationCheckins: () => ({ checkins: [record], recent: [], checkinsToday: 1, retry() { refreshCount += 1; } }) },
     '@/services/operationalCache': { watchAttendanceCenters: (next: (value: unknown[]) => void) => { next([center]); return () => {}; } },
     '@/services/attendance': {
-      previewClearEvacuationCenter: async (centerId: string) => { calls.push(['CLEAR GET', centerId]); return { centerId, centerName: 'Center A', householdCount: 2, memberCount: 3, confirmation: 'a'.repeat(64) }; },
-      clearEvacuationCenter: (preview: unknown) => { calls.push(['CLEAR POST', preview]); return clearRequest; },
       previewHouseholdCheckout: async (...args: unknown[]) => { calls.push(['GET', ...args]); return preview; },
-      checkoutAttendance: (...args: unknown[]) => { calls.push(['POST', ...args]); return checkoutRequest; },
+      checkoutHousehold: (...args: unknown[]) => { calls.push(['HOUSEHOLD POST', ...args]); return checkoutRequest(); },
+      checkoutAttendance: (...args: unknown[]) => { calls.push(['POST', ...args]); return checkoutRequest(); },
     },
   };
   vm.runInNewContext(code, { exports: exported, require: (name: string) => imports[name] ?? {} });
@@ -132,7 +133,8 @@ function monitoringHarness() {
     mounted.add(renderKey);
     return nodes;
   };
-  return { render, exported, calls, resolveCheckout, alerts, dialogs, resolveClear, rejectClear };
+  return { render, exported, calls, alerts, dialogs, get refreshCount() { return refreshCount; },
+    resolveCheckout: (result: unknown) => resolveCheckout(result), rejectCheckout: (error: Error) => rejectCheckout(error) };
 }
 
 test('center rosters use independently expandable household cards with scoped individual checkout', () => {
@@ -168,7 +170,7 @@ test('center rosters use independently expandable household cards with scoped in
   assert(h.render('CenterCard', { ...props, households: [] }).some(node => node.props.children === 'No households currently checked in.'));
 });
 
-test('household checkout confirms only eligible current-center members and submits once', async () => {
+test('household checkout confirms eligible members at both centers and submits one transaction', async () => {
   const h = monitoringHarness();
   h.render('EvacuationMonitoring');
   const screen = () => h.render('EvacuationMonitoring');
@@ -178,8 +180,7 @@ test('household checkout confirms only eligible current-center members and submi
   assert.deepEqual(h.calls, [['GET', center.id, record.householdId]]);
   let dialog = screen().find(node => node.type === h.exported.HouseholdCheckoutDialog);
   const content = JSON.stringify(h.render('HouseholdCheckoutDialog', dialog.props));
-  for (const name of ['Ana Reyes', 'Center A']) assert(content.includes(name));
-  for (const name of ['Luis Reyes', 'Center B']) assert(!content.includes(name));
+  for (const name of ['Ana Reyes', 'Center A', 'Luis Reyes', 'Center B']) assert(content.includes(name));
   assert(!content.includes('Tala Reyes'));
   dialog.props.onCancel();
   assert(!screen().some(node => node.type === h.exported.HouseholdCheckoutDialog));
@@ -189,15 +190,46 @@ test('household checkout confirms only eligible current-center members and submi
   await dialog.props.onConfirm();
   assert.deepEqual(JSON.parse(JSON.stringify(h.calls)), [
     ['GET', center.id, record.householdId], ['GET', center.id, record.householdId],
-    ['POST', 'stay-one', center.id, ['member-one']],
+    ['HOUSEHOLD POST', center.id, record.householdId, preview.confirmation],
   ]);
   h.resolveCheckout({ status: 'checked_out', checkedOutCount: 2 });
   await done;
   assert(!screen().some(node => node.type === h.exported.HouseholdCheckoutDialog));
-  assert.deepEqual(h.alerts, ['Checkout complete']);
+  assert.deepEqual(h.alerts, ['Household checked out']);
+  assert.equal(h.refreshCount, 1);
 });
 
-test('household selection stays center scoped, supports mixed state, and survives failed checkout', async () => {
+test('household checkout retries a lost response with the same token and closes a stale or forbidden confirmation', async () => {
+  const h = monitoringHarness();
+  const screen = () => h.render('EvacuationMonitoring');
+  screen();
+  const open = async () => {
+    const card = screen().find(node => node.type === h.exported.CenterCard);
+    await card.props.onHouseholdCheckout(card.props.households[0]);
+  };
+  const getDialog = () => screen().find(node => node.type === h.exported.HouseholdCheckoutDialog);
+  await open();
+  let done = getDialog().props.onConfirm();
+  h.rejectCheckout(new Error('Network unavailable'));
+  await done;
+  done = getDialog().props.onConfirm();
+  h.resolveCheckout({ status: 'already_processed', checkedOutCount: 2 });
+  await done;
+  assert.equal(getDialog(), undefined);
+  assert(h.alerts.includes('Household checkout already processed'));
+  assert.deepEqual(h.calls.slice(1), Array.from({ length: 2 }, () => ['HOUSEHOLD POST', center.id, record.householdId, preview.confirmation]));
+  for (const status of [409, 403]) {
+    await open();
+    done = getDialog().props.onConfirm();
+    h.rejectCheckout(Object.assign(new Error('Checkout rejected'), { status }));
+    await done;
+    assert.equal(getDialog(), undefined);
+  }
+  assert.equal(h.refreshCount, 2);
+  assert(!h.calls.some(([method]) => method === 'POST'));
+});
+
+test('selected checkout blocks mixed check-ins and retains selection if single-check-in checkout fails', async () => {
   const h = monitoringHarness();
   const household = activeHouseholdsAtCenter([record, { ...record, id: 'stay-four', memberIds: ['member-four'], memberNames: ['Fourth'] }], center.id)[0];
   const requests: any[] = [];
@@ -217,15 +249,22 @@ test('household selection stays center scoped, supports mixed state, and survive
   view = render();
   assert.equal(view.find(node => node.props.accessibilityRole === 'checkbox').props.accessibilityState.checked, true);
   assert.equal(view.filter(node => node.type === 'MemberAttendanceRow' && node.props.selected).length, 2);
+  const blocked = view.find(node => node.props.title === 'Check Out Selected');
+  assert.equal(blocked.props.disabled, true);
+  blocked.props.onPress();
+  assert.equal(h.dialogs.length, 0);
+  assert.equal(requests.length, 0);
+  view.find(node => node.type === 'MemberAttendanceRow' && node.props.member.id === 'member-four').props.onToggle();
+  view = render();
   view.find(node => node.props.title === 'Check Out Selected').props.onPress();
   const dialog = h.dialogs.at(-1)!;
-  assert(dialog[1].includes('2 members'));
+  assert(dialog[1].includes('1 member'));
   assert(dialog[1].includes('Ana Reyes'));
   assert(!dialog[1].includes('Luis Reyes'));
   await dialog[2][1].onPress();
-  assert.equal(render().filter(node => node.type === 'MemberAttendanceRow' && node.props.selected).length, 2);
+  assert.equal(render().filter(node => node.type === 'MemberAttendanceRow' && node.props.selected).length, 1);
   assert.equal(requests[0][0], 'center-a');
-  assert.deepEqual(Array.from(requests[0][1], (member: any) => member.id), ['member-one', 'member-four']);
+  assert.deepEqual(Array.from(requests[0][1], (member: any) => member.id), ['member-one']);
   succeeds = true;
   await dialog[2][1].onPress();
   assert.equal(render().filter(node => node.type === 'MemberAttendanceRow' && node.props.selected).length, 0);
@@ -324,7 +363,7 @@ test('attendance summary exists only while unique active members are at other ce
   assert.equal(householdAttendanceGroups(props.household, center.id).totalEvacuated, 0);
 });
 
-test('collapsed household cards offer center-scoped household checkout while member controls stay expanded', () => {
+test('collapsed household cards offer household checkout while member controls stay expanded', () => {
   const h = monitoringHarness();
   const household = activeHouseholdsAtCenter([record], center.id)[0];
   const checkedOut: string[] = [];
@@ -333,7 +372,7 @@ test('collapsed household cards offer center-scoped household checkout while mem
   let view = render();
   assert(view.some(node => node.props.children === household.name));
   assert(view.some(node => node.props.children?.includes?.('HH-00001')));
-  const checkout = view.find(node => node.props.title === 'Check Out Household at This Center');
+  const checkout = view.find(node => node.props.title === 'Check Out Household');
   assert(checkout);
   checkout.props.onPress();
   assert.deepEqual(checkedOut, [household.id]);
@@ -345,11 +384,11 @@ test('collapsed household cards offer center-scoped household checkout while mem
   assert(view.some(node => node.props.accessibilityLabel === 'View members of ' + household.name));
   view.find(node => node.type === 'Pressable').props.onPress();
   view = render();
-  assert(view.some(node => node.props.title === 'Check Out Household at This Center'));
+  assert(view.some(node => node.props.title === 'Check Out Household'));
   assert(view.some(node => node.props.children === 'HOUSEHOLD ATTENDANCE'));
   assert(view.some(node => node.props.accessibilityRole === 'checkbox'));
   view.find(node => node.type === 'Pressable').props.onPress();
-  assert(render().some(node => node.props.title === 'Check Out Household at This Center'));
+  assert(render().some(node => node.props.title === 'Check Out Household'));
   assert(!render().some(node => node.props.title === 'Check Out Selected'));
 });
 
@@ -367,47 +406,14 @@ test('long same-center rosters remain collapsed by default and expose all member
   assert(!render().some(node => node.props.children === 'HOUSEHOLD ATTENDANCE'));
 });
 
-test('clear-center action appears only on expansion and confirmation uses authoritative counts', async () => {
+test('neither collapsed nor expanded center cards expose unsupported center-wide checkout', () => {
   const h = monitoringHarness();
-  const household = activeHouseholdsAtCenter([record], center.id)[0];
-  const props = { center, households: [household], busy: false, onCheckout() {}, onClearCenter() {} };
+  h.render('EvacuationMonitoring');
+  const props = h.render('EvacuationMonitoring').find(node => node.type === h.exported.CenterCard).props;
+  assert.equal(props.onClearCenter, undefined);
   let view = h.render('CenterCard', props);
   assert(!view.some(node => node.props.title === 'Clear Evacuation Center'));
   view.find(node => node.type === 'Pressable').props.onPress();
   view = h.render('CenterCard', props);
-  assert(view.some(node => node.props.title === 'Clear Evacuation Center'));
-  assert(!h.render('CenterCard', { ...props, onClearCenter: undefined }).some(node => node.props.title === 'Clear Evacuation Center'));
-  h.render('EvacuationMonitoring');
-  const screen = () => h.render('EvacuationMonitoring');
-  await screen().find(node => node.type === h.exported.CenterCard).props.onClearCenter();
-  assert.deepEqual(h.calls, [['CLEAR GET', center.id]]);
-  const dialog = screen().find(node => node.type === h.exported.ClearCenterDialog);
-  const content = JSON.stringify(h.render('ClearCenterDialog', dialog.props));
-  assert(content.includes('Center A'));
-  assert.equal(dialog.props.preview.householdCount, 2);
-  assert.equal(dialog.props.preview.memberCount, 3);
-  dialog.props.onCancel();
-  assert(!screen().some(node => node.type === h.exported.ClearCenterDialog));
-  await screen().find(node => node.type === h.exported.CenterCard).props.onClearCenter();
-  const confirming = screen().find(node => node.type === h.exported.ClearCenterDialog);
-  const done = confirming.props.onConfirm();
-  await confirming.props.onConfirm();
-  assert.equal(h.calls.filter(call => call[0] === 'CLEAR POST').length, 1);
-  h.resolveClear({ status: 'checked_out', checkedOutCount: 3, householdCount: 2 });
-  await done;
-  assert(!screen().some(node => node.type === h.exported.ClearCenterDialog));
-  assert(h.alerts.includes('Evacuation center cleared'));
-});
-
-test('failed clear-center request retains confirmation for retry and reports the error', async () => {
-  const h = monitoringHarness();
-  h.render('EvacuationMonitoring');
-  const screen = () => h.render('EvacuationMonitoring');
-  await screen().find(node => node.type === h.exported.CenterCard).props.onClearCenter();
-  const dialog = screen().find(node => node.type === h.exported.ClearCenterDialog);
-  const done = dialog.props.onConfirm();
-  h.rejectClear(new Error('Network unavailable'));
-  await done;
-  assert(screen().some(node => node.type === h.exported.ClearCenterDialog));
-  assert(h.alerts.includes('Unable to check out'));
+  assert(!view.some(node => node.props.title === 'Clear Evacuation Center'));
 });

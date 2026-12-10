@@ -12,7 +12,7 @@ import { useEvacuationCheckins } from '@/contexts/EvacuationCheckinsContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { watchAttendanceCenters } from '@/services/operationalCache';
-import { checkoutAttendance, previewHouseholdCheckout, previewClearEvacuationCenter, clearEvacuationCenter, type CenterClearPreview } from '@/services/attendance';
+import { checkoutAttendance, checkoutHousehold, previewHouseholdCheckout, type HouseholdCheckoutPreview } from '@/services/attendance';
 import { displayedCenterOccupancy, centerOccupancyPercentage, centerStatusLabel } from '@/services/evacuationCenterMetrics';
 import { SyncStatus } from '@/components/common/SyncStatus';
 import { TextButton } from '@/components/buttons/TextButton';
@@ -24,9 +24,8 @@ import { colors, fontFamily, radius, spacing, typography } from '@/theme';
 
 type CheckoutConfirmation = {
   centerId: string;
-  centerName: string;
   householdName: string;
-  members: ActiveHousehold['members'];
+  preview: HouseholdCheckoutPreview;
 };
 
 function eligibleMembersAtCenter(household: ActiveHousehold, centerId: string) {
@@ -49,7 +48,6 @@ function EvacuationMonitoring() {
   const [centersReady, setCentersReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const checkoutBusy = useRef(false);
-  const [clearPreview, setClearPreview] = useState<CenterClearPreview | null>(null);
   const [confirmation, setConfirmation] = useState<CheckoutConfirmation | null>(null);
   const [syncError, setSyncError] = useState('');
   const [showHistory, setShowHistory] = useState(false);
@@ -68,19 +66,20 @@ function EvacuationMonitoring() {
 
   const checkoutSelected = async (centerId: string, members: ActiveHousehold['members']) => {
     if (checkoutBusy.current) return false;
+    const [first] = members;
+    if (!first || members.some(member => member.centerId !== centerId || member.recordId !== first.recordId)) {
+      Alert.alert(t('Select members from one check-in'), t('Use Check Out Household to check out the household together.'));
+      return false;
+    }
     checkoutBusy.current = true;
     setBusy(true);
     try {
-      const groups = new Map<string, string[]>();
-      for (const member of members) {
-        if (member.centerId !== centerId) throw new Error('Refresh attendance before checking out these members.');
-        groups.set(member.recordId, [...(groups.get(member.recordId) ?? []), member.id]);
-      }
-      for (const [recordId, memberIds] of groups) await checkoutAttendance(recordId, centerId, memberIds);
+      await checkoutAttendance(first.recordId, centerId, members.map(member => member.id));
+      retryAttendance();
       Alert.alert(t('Checkout complete'), t('Selected members have been checked out.'));
       return true;
     } catch (error) {
-      Alert.alert(t('Unable to complete checkout'), t(error instanceof Error ? error.message : 'Refresh attendance and retry the remaining selected members.'));
+      Alert.alert(t('Unable to complete checkout'), t(error instanceof Error ? error.message : 'Refresh attendance and try again.'));
       return false;
     } finally { checkoutBusy.current = false; setBusy(false); }
   };
@@ -93,32 +92,23 @@ function EvacuationMonitoring() {
 
   const reviewHouseholdCheckout = (centerId: string, household: ActiveHousehold) => runCheckout(async () => {
     const preview = await previewHouseholdCheckout(centerId, household.id);
-    const members = eligibleMembersAtCenter(household, centerId).filter(member =>
-      preview.members.some(current => current.memberId === member.id && current.centerId === centerId));
-    if (!members.length) {
+    if (!preview.members.length) {
       Alert.alert(t('No members are currently checked in.'));
       return;
     }
-    setConfirmation({ centerId, centerName: centers.find(center => center.id === centerId)?.name ?? 'this center', householdName: household.name, members });
+    setConfirmation({ centerId, householdName: household.name, preview });
   });
 
-  const confirmHouseholdCheckout = async (selection: CheckoutConfirmation) => {
-    if (await checkoutSelected(selection.centerId, selection.members)) setConfirmation(null);
-  };
-
-  const reviewClearCenter = (centerId: string) => runCheckout(async () => {
-    const preview = await previewClearEvacuationCenter(centerId);
-    setClearPreview(preview);
-  });
-  const confirmClearCenter = () => runCheckout(async () => {
-    if (!clearPreview) return;
+  const confirmHouseholdCheckout = ({ centerId, preview }: CheckoutConfirmation) => runCheckout(async () => {
     try {
-      const result = await clearEvacuationCenter(clearPreview);
-      setClearPreview(null);
+      const result = await checkoutHousehold(centerId, preview.householdId, preview.confirmation);
+      setConfirmation(null);
       retryAttendance();
-      Alert.alert(t('Evacuation center cleared'), t(result.checkedOutCount + ' members checked out.'));
+      Alert.alert(t(result.status === 'checked_out' ? 'Household checked out' : 'Household checkout already processed'));
     } catch (error) {
-      if ([401, 403, 409].includes((error as { status?: number }).status ?? 0)) setClearPreview(null);
+      const status = (error as { status?: number })?.status;
+      if (status === 401 || status === 403 || status === 409) setConfirmation(null);
+      if (status === 409) retryAttendance();
       throw error;
     }
   });
@@ -153,7 +143,7 @@ function EvacuationMonitoring() {
             const checkoutAllowed = user?.role === 'LGU_ADMIN' || (user?.role === 'BARANGAY_OFFICIAL' && !!assignedBarangay
               && assignedBarangay === normalizeCenterBarangay(center.barangay));
             return <CenterCard key={center.id} center={center} households={activeHouseholdsAtCenter(checkins, center.id)} busy={busy} attendancePending={attendanceLoading || (!!attendanceError && !checkins.length)}
-              onClearCenter={checkoutAllowed ? () => reviewClearCenter(center.id) : undefined} onCheckout={checkout} onSelectedCheckout={checkoutAllowed ? checkoutSelected : undefined} onHouseholdCheckout={checkoutAllowed ? household => reviewHouseholdCheckout(center.id, household) : undefined} />;
+              onCheckout={checkout} onSelectedCheckout={checkoutAllowed ? checkoutSelected : undefined} onHouseholdCheckout={checkoutAllowed ? household => reviewHouseholdCheckout(center.id, household) : undefined} />;
           })}
           {!centers.length ? <Empty text={!centersReady ? 'Loading evacuation centers...' : syncError ? 'Evacuation centers are unavailable. Please reconnect and retry.' : 'No evacuation centers found.'} /> : null}
         </View>
@@ -185,7 +175,6 @@ function EvacuationMonitoring() {
           {!history.length ? <Empty text={attendanceLoading ? 'Loading attendance history...' : attendanceError ? 'Attendance history is unavailable. Refresh attendance to retry.' : 'No check-out history recorded.'} /> : null}
         </View> : null}
       </View>
-      {clearPreview ? <ClearCenterDialog preview={clearPreview} busy={busy} onCancel={() => setClearPreview(null)} onConfirm={confirmClearCenter} /> : null}
       {confirmation ? <HouseholdCheckoutDialog confirmation={confirmation} busy={busy} onCancel={() => setConfirmation(null)}
         onConfirm={() => confirmHouseholdCheckout(confirmation)} /> : null}
     </ScreenContainer>
@@ -205,13 +194,12 @@ function Summary({ label, value, icon }: { label: string; value: number | string
 type HouseholdActions = {
   busy: boolean;
   attendancePending?: boolean;
-  onClearCenter?: () => void;
   onCheckout: (recordId: string, memberId: string) => void;
   onSelectedCheckout?: (centerId: string, members: ActiveHousehold['members']) => Promise<boolean>;
   onHouseholdCheckout?: (household: ActiveHousehold) => void;
 };
 
-function CenterCard({ center, households, attendancePending = false, onClearCenter, ...actions }: HouseholdActions & { center: EvacuationCenter; households: ActiveHousehold[] }) {
+function CenterCard({ center, households, attendancePending = false, ...actions }: HouseholdActions & { center: EvacuationCenter; households: ActiveHousehold[] }) {
   const [expanded, setExpanded] = useState(false);
   const occupancy = displayedCenterOccupancy(center);
   const fill = centerOccupancyPercentage(center.capacity, occupancy.occupied) / 100;
@@ -242,8 +230,6 @@ function CenterCard({ center, households, attendancePending = false, onClearCent
         {!attendancePending && households.length ? <View style={styles.householdList}>
           {households.map(household => <HouseholdCard key={household.id} center={center} household={household} {...actions} />)}
         </View> : <Text style={styles.centerAddress}>{attendancePending ? 'Loading or refreshing household attendance. Please wait or retry.' : 'No households currently checked in.'}</Text>}
-        {onClearCenter ? <TextButton title="Clear Evacuation Center" disabled={actions.busy} onPress={onClearCenter}
-          style={styles.clearCenterButton} textStyle={styles.clearCenterText} /> : null}
       </View> : null}
     </View>
   );
@@ -258,6 +244,8 @@ function HouseholdCard({ center, household, busy, onSelectedCheckout, onHousehol
   const [selected, setSelected] = useState<string[]>([]);
   const eligible = eligibleMembersAtCenter(household, center.id);
   const selectedMembers = eligible.filter(member => selected.includes(member.recordId + ':' + member.id));
+  const [firstSelected] = selectedMembers;
+  const selectionSpansCheckIns = selectedMembers.some(member => member.recordId !== firstSelected?.recordId);
   const eligibilityKey = eligible.map(member => member.recordId + ':' + member.id).join('|');
   const [previousEligibility, setPreviousEligibility] = useState(eligibilityKey);
   if (previousEligibility !== eligibilityKey) {
@@ -269,13 +257,16 @@ function HouseholdCard({ center, household, busy, onSelectedCheckout, onHousehol
     const key = recordId + ':' + memberId;
     setSelected(current => current.includes(key) ? current.filter(value => value !== key) : [...current, key]);
   };
-  const confirmSelected = () => Alert.alert('Confirm Checkout',
-    selectedMembers.length + ' member' + (selectedMembers.length === 1 ? '' : 's') + ' will be checked out of ' + center.name + '.\n\n' + selectedMembers.map(member => member.name).join('\n'), [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Confirm Checkout', onPress: async () => {
-        if (await onSelectedCheckout?.(center.id, selectedMembers)) setSelected([]);
-      } },
-    ]);
+  const confirmSelected = () => {
+    if (selectionSpansCheckIns || !selectedMembers.length) return;
+    Alert.alert('Confirm Checkout',
+      selectedMembers.length + ' member' + (selectedMembers.length === 1 ? '' : 's') + ' will be checked out of ' + center.name + '.\n\n' + selectedMembers.map(member => member.name).join('\n'), [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Confirm Checkout', onPress: async () => {
+          if (await onSelectedCheckout?.(center.id, selectedMembers)) setSelected([]);
+        } },
+      ]);
+  };
   return <View style={styles.activeHousehold}>
     <Pressable accessibilityRole="button" accessibilityLabel={(expanded ? 'Hide members of ' : 'View members of ') + household.name} accessibilityState={{ expanded }} onPress={() => setExpanded(current => !current)}
       style={({ pressed }) => [styles.householdHeading, pressed && styles.pressed]}>
@@ -295,7 +286,7 @@ function HouseholdCard({ center, household, busy, onSelectedCheckout, onHousehol
       </View>
       <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={18} color={colors.primary} />
     </Pressable>
-    {onHouseholdCheckout ? <TextButton title="Check Out Household at This Center" accessibilityLabel={'Check out all eligible members of ' + household.name + ' at this center'}
+    {onHouseholdCheckout ? <TextButton title="Check Out Household" accessibilityLabel={'Check out household ' + household.name}
       disabled={busy || !eligible.length} onPress={() => onHouseholdCheckout(household)} style={styles.householdCheckoutButton} textStyle={styles.householdCheckoutText} /> : null}
     {expanded ? <View style={styles.memberList}>
     {groups.other.length > 0 ? <View style={styles.attendanceSummary}>
@@ -321,8 +312,9 @@ function HouseholdCard({ center, household, busy, onSelectedCheckout, onHousehol
       })}
       {onSelectedCheckout && selectedMembers.length ? <View style={styles.selectionActions}>
         <Text style={styles.selectionText}>{selectedMembers.length} member{selectedMembers.length === 1 ? '' : 's'} selected</Text>
+        {selectionSpansCheckIns ? <Text style={styles.checkinMeta}>Select members from one check-in, or use Check Out Household.</Text> : null}
         <View style={styles.selectionButtons}><TextButton title="Cancel" disabled={busy} onPress={() => setSelected([])} />
-          <PrimaryButton title="Check Out Selected" isLoading={busy} onPress={confirmSelected} style={styles.selectedCheckout} />
+          <PrimaryButton title="Check Out Selected" disabled={selectionSpansCheckIns} isLoading={busy} onPress={confirmSelected} style={styles.selectedCheckout} />
         </View>
       </View> : null}
       <Text style={styles.memberSection}>At Other Evacuation Centers</Text>
@@ -336,37 +328,19 @@ function HouseholdCard({ center, household, busy, onSelectedCheckout, onHousehol
   </View>;
 }
 
-function ClearCenterDialog({ preview, busy, onCancel, onConfirm }: {
-  preview: CenterClearPreview; busy: boolean; onCancel: () => void; onConfirm: () => void;
-}) {
-  return <Modal visible transparent animationType="fade" onRequestClose={() => { if (!busy) onCancel(); }}>
-    <View style={styles.dialogOverlay}><BaseCard style={styles.dialogCard}>
-      <Text accessibilityRole="header" style={styles.dialogTitle}>Clear Evacuation Center</Text>
-      <Text translate={false} style={styles.activeHouseholdName}>{preview.centerName}</Text>
-      <Text style={styles.checkinMeta}>{preview.householdCount} households affected</Text>
-      <Text style={styles.checkinMeta}>{preview.memberCount} members will be checked out of this center.</Text>
-      <Text style={styles.checkinMeta}>Attendance history will be kept.</Text>
-      <View style={styles.dialogActions}>
-        <TextButton title="Cancel" disabled={busy} onPress={onCancel} />
-        <PrimaryButton title="Confirm Checkout" disabled={!preview.memberCount} isLoading={busy} onPress={onConfirm} style={styles.dialogConfirm} />
-      </View>
-    </BaseCard></View>
-  </Modal>;
-}
-
 function HouseholdCheckoutDialog({ confirmation, busy, onCancel, onConfirm }: {
   confirmation: CheckoutConfirmation; busy: boolean; onCancel: () => void; onConfirm: () => void;
 }) {
   return <Modal visible transparent onRequestClose={() => { if (!busy) onCancel(); }}>
     <View style={styles.dialogOverlay}>
       <BaseCard style={styles.dialogCard}>
-        <Text accessibilityRole="header" style={styles.dialogTitle}>Check Out Household at This Center</Text>
+        <Text accessibilityRole="header" style={styles.dialogTitle}>Check Out Household</Text>
         <Text style={styles.activeHouseholdName} translate={false}>{confirmation.householdName}</Text>
-        <Text style={styles.checkinMeta}>{confirmation.members.length} members will be checked out of {confirmation.centerName}.</Text>
+        <Text style={styles.checkinMeta}>Review the members and centers included in this checkout. Attendance history will be kept.</Text>
         <ScrollView style={styles.dialogList}>
-          {confirmation.members.map(member => <View key={member.recordId + ':' + member.id} style={styles.dialogMember}>
+          {confirmation.preview.members.map(member => <View key={member.memberId} style={styles.dialogMember}>
             <Text style={styles.checkinName} translate={false}>{member.name}</Text>
-            <Text style={styles.checkinMeta} translate={false}>{confirmation.centerName}</Text>
+            <Text style={styles.checkinMeta} translate={false}>{member.centerName}</Text>
           </View>)}
         </ScrollView>
         <View style={styles.dialogActions}>
@@ -383,8 +357,6 @@ function Empty({ text }: { text: string }) {
 }
 
 const styles = StyleSheet.create({
-  clearCenterButton: { alignSelf: 'stretch', marginTop: 12, borderWidth: 1, borderColor: colors.border.default, backgroundColor: colors.background.default },
-  clearCenterText: { color: colors.danger, fontSize: 13 },
   householdHead: { fontFamily: fontFamily.regular, fontSize: 11, lineHeight: 16, color: colors.text.secondary, marginTop: 2 },
   compactAttendance: { marginTop: 6, gap: 2 },
   compactAttendanceText: { fontFamily: fontFamily.medium, fontSize: 12, lineHeight: 18, color: colors.text.secondary },

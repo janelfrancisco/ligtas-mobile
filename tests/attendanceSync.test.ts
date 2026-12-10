@@ -35,7 +35,10 @@ function harness() {
     'firebase/firestore': {}, '@/services/firebase': { auth, db: {} }, '@/services/outbox': outbox,
     '@/services/readTimeout': {}, '@/services/validation': { parseHouseholdQr, normalizeUserRole },
     '@react-native-async-storage/async-storage': { __esModule: true, default: asyncStorage },
-    '@/services/backendOperation': { backendOperation: async (path: string, body?: any) => { calls.push({ path, body }); return respond(path, body); } },
+    '@/services/backendOperation': { backendOperation: async (path: string, body?: any, method?: string) => {
+      calls.push({ path, body, ...(method ? { method } : {}) });
+      return respond(path, body);
+    } },
   });
   const payload = { householdId: 'H-ABCDE', evacuationCenterId: 'center', evacuationCenter: 'Center', memberIds: ['member'] };
   return { ...outbox, ...service, storage, auth, calls, payload, online: (value: boolean) => { online = value; }, respond: (fn: typeof respond) => { respond = fn; } };
@@ -139,18 +142,21 @@ test('duplicate notices render Already checked in and Dismiss, while real failur
   tree = component.QueuedItem({ job: { ...job, resolved: undefined, failed: true } }); assert.ok(texts(tree).includes('Retry'));
 });
 
-test('clear-center client previews server counts, sends only confirmation, and rejects unconfirmed responses', async () => {
+test('household checkout previews both centers and sends only the server confirmation to the transaction endpoint', async () => {
   const h = harness();
-  const preview = { centerId: 'center', centerName: 'Center', householdCount: 2, memberCount: 3, confirmation: 'b'.repeat(64) };
+  const preview = { householdId: 'home', confirmation: 'b'.repeat(64), members: [
+    { memberId: 'a', name: 'Ana', centerId: 'center', centerName: 'Center A' },
+    { memberId: 'b', name: 'Luis', centerId: 'other', centerName: 'Center B' },
+  ] };
+  const path = 'evacuation-centers/center/attendance/households/home/checkout';
   h.respond(() => preview);
-  assert.equal((await h.previewClearEvacuationCenter('center')).memberCount, 3);
-  assert.equal(h.calls[0].path, 'evacuation-centers/center/attendance/clear');
-  assert.equal(h.calls[0].body, undefined);
-  h.respond(() => ({ status: 'checked_out', checkedOutCount: 3, householdCount: 2 }));
-  assert.equal((await h.clearEvacuationCenter(preview)).checkedOutCount, 3);
-  assert.deepEqual(JSON.parse(JSON.stringify(h.calls[1].body)), { confirmation: preview.confirmation });
-  h.respond(() => ({ ...preview, centerId: 'other' }));
-  await assert.rejects(h.previewClearEvacuationCenter('center'), /could not confirm/);
+  assert.deepEqual(await h.previewHouseholdCheckout('center', 'home'), preview);
+  assert.deepEqual(h.calls, [{ path, body: undefined, method: 'GET' }]);
+  h.respond(() => ({ status: 'already_processed', checkedOutCount: 2 }));
+  assert.equal((await h.checkoutHousehold('center', 'home', preview.confirmation)).status, 'already_processed');
+  assert.deepEqual(h.calls[1], { path, body: { confirmation: preview.confirmation } });
+  h.respond(() => ({ ...preview, householdId: 'different-home' }));
+  await assert.rejects(h.previewHouseholdCheckout('center', 'home'), /could not confirm/);
   h.respond(() => ({}));
-  await assert.rejects(h.clearEvacuationCenter(preview), /did not confirm/);
+  await assert.rejects(h.checkoutHousehold('center', 'home', preview.confirmation), /did not confirm/);
 });
