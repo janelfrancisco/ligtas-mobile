@@ -19,6 +19,7 @@ export function directDistanceMeters(start: NavigationPoint, end: NavigationPoin
 }
 
 export function isAvailableEvacuationCenter(center: EvacuationCenter) {
+ if (center.occupancySummary && center.occupancySummary.state !== 'matched') return false;
  const destination={latitude:center.latitude,longitude:center.longitude};
  const capacity=Number(center.capacity);
  const occupied=Number(center.occupied);

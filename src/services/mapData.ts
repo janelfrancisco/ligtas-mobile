@@ -7,7 +7,8 @@ import type { Road } from '@/components/map/RoadCard';
 import { resolveBalagtasCoordinate } from '@/services/balagtasLocations';
 import { db } from '@/services/firebase';
 import { timestampText } from '@/services/firestoreMappers';
-import { availableCenterSpace, evacuationCenterStatus, centerAvailabilityRank } from '@/services/evacuationCenterMetrics';
+import { availableCenterSpace, evacuationCenterStatus, centerAvailabilityRank, type OccupancySummary } from '@/services/evacuationCenterMetrics';
+import { backendOperation } from './backendOperation';
 import { reportBarangayLabel, reportReviewStatus } from '@/services/reportPresentation';
 
 export type MapReport = {
@@ -52,12 +53,42 @@ function resolvedCoordinates(data: any) {
 }
 
 export function watchEvacuationCenters(onChange: (centers: EvacuationCenter[]) => void, onError?: () => void, onSyncState?: (state: 'cached' | 'verified') => void): Unsubscribe {
-  return onSnapshot(
+  let live = true, online = false, loading = false, queued = false;
+  let centers: EvacuationCenter[] = [];
+  let revision = '', occupancy = new Map<string, OccupancySummary>();
+  const unverified: OccupancySummary = { confirmed: null, available: null, state: 'unknown' };
+  const publish = () => onChange(centers.map(center => {
+    const summary = occupancy.get(center.id) ?? unverified;
+    const label = summary.state === 'matched' ? `${summary.confirmed}/${center.capacity}`
+      : summary.confirmed === null ? 'Needs review' : `${summary.confirmed}/${center.capacity} confirmed`;
+    return { ...center, occupancy: label, occupancySummary: summary };
+  }).sort(centerAvailabilitySort));
+  const refresh = () => {
+    if (!online || !centers.length) return;
+    if (loading) { queued = true; return; }
+    loading = true;
+    const requestedRevision = revision;
+    void backendOperation<(OccupancySummary & { id: string })[]>('evacuation-centers/occupancy', undefined, 'GET')
+      .then(result => {
+        if (!live || !online || revision !== requestedRevision) return;
+        occupancy = new Map(result.map(({ id, ...summary }) => [id, summary]));
+        publish();
+      })
+      .catch(() => {
+        if (!live || !online || revision !== requestedRevision) return;
+        occupancy.clear();
+        publish();
+      })
+      .finally(() => { loading = false; if (live && queued) { queued = false; refresh(); } });
+  };
+  const unsubscribe = onSnapshot(
     collection(db, 'evacuationCenters'),
     { includeMetadataChanges: true },
     (snapshot) => {
-      onSyncState?.(snapshot.metadata.fromCache ? 'cached' : 'verified');
-      onChange(snapshot.docs.map((item) => {
+      const wasOnline = online;
+      online = !snapshot.metadata.fromCache;
+      onSyncState?.(online ? 'verified' : 'cached');
+      centers = snapshot.docs.map((item) => {
       const data = item.data();
       const occupied = Number(data.occupied ?? data.currentOccupancy ?? data.occupancyCount ?? 0);
       const capacity = Number(data.capacity ?? data.maxCapacity ?? 0);
@@ -84,10 +115,18 @@ export function watchEvacuationCenters(onChange: (centers: EvacuationCenter[]) =
         latitude: mapPoint?.latitude,
         longitude: mapPoint?.longitude,
       };
-      }).sort(centerAvailabilitySort));
+      });
+      const nextRevision = JSON.stringify(centers.map(center => [center.id, center.attendanceRevision, center.occupied, center.capacity, center.status]));
+      const changed = revision !== nextRevision;
+      revision = nextRevision;
+      if (changed || !online) occupancy.clear();
+      publish();
+      if (changed || !wasOnline) refresh();
     },
     () => onError?.(),
   );
+  const timer = setInterval(refresh, 30_000);
+  return () => { live = false; clearInterval(timer); unsubscribe(); };
 }
 
 export function watchRoads(onChange: (roads: Road[]) => void, onError?: () => void): Unsubscribe {

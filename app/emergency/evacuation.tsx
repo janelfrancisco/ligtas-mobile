@@ -128,9 +128,11 @@ export default function EvacuationScreen() {
             </View>
             <Text style={styles.meta}>Record ID: {selectedCenter.displayId || selectedCenter.id}</Text>
             <Text style={styles.meta}>Occupancy</Text>
-            <Text style={styles.value}>{selectedCenter.occupancy} people · {selectedCenter.availableSpace ?? 0} spaces available</Text>
+            <Text style={styles.value}>{selectedCenter.occupancy} · {selectedCenter.occupancySummary?.state === 'matched' || !selectedCenter.occupancySummary
+              ? `${selectedCenter.occupancySummary?.available ?? selectedCenter.availableSpace ?? 'Unknown'} spaces available`
+              : 'Availability needs review'}</Text>
             <View style={styles.progress}>
-              <View style={[styles.progressFill, { width: `${Math.round((selectedCenter.occupied / Math.max(selectedCenter.capacity, 1)) * 100)}%` }]} />
+              <View style={[styles.progressFill, { width: `${Math.min(100, Math.round(((selectedCenter.occupancySummary ? selectedCenter.occupancySummary.confirmed ?? 0 : selectedCenter.occupied) / Math.max(selectedCenter.capacity, 1)) * 100))}%` }]} />
             </View>
             <Text style={styles.meta}>Location</Text>
             <Text style={styles.value}>{selectedCenter.address}</Text>

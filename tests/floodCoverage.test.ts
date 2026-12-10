@@ -93,6 +93,23 @@ test('known different roads meeting at a vertex remain independent', () => {
   assert.equal(consolidateFloodCoverage([first, second]).length, 2);
 });
 
+test('a rounded terminal snaps onto the same mapped extent while a real short gap remains open', () => {
+  const join: Coordinate = [b[0], b[1] + .000003];
+  const branch: Coordinate = [b[0], b[1] + .0001];
+  const way = (id: string, path: Coordinate[]) => record(id, path, 0, '', 'mapped-way');
+  const [group, ...rest] = consolidateFloodCoverage([way('trunk', [a, c]), way('branch', [branch, join])]);
+  assert.equal(rest.length, 0);
+  assert.equal(group.paths.length, 3);
+  assert.equal(group.paths.flat().filter(point => point[0] === b[0] && point[1] === b[1]).length, 3);
+  const shortGap: Coordinate = [c[0] + .000003, c[1]];
+  assert.equal(consolidateFloodCoverage([way('trunk', [a, c]), way('gap', [shortGap, d])]).length, 2);
+  const crossing = [[b[0], b[1] - .0001], b, branch] as Coordinate[];
+  assert.equal(consolidateFloodCoverage([
+    { ...record('trunk', [a, b, c], 0, '', 'ground'), roadName: 'Same name' },
+    { ...record('crossing', crossing, 0, '', 'elevated'), roadName: 'Same name' },
+  ]).length, 2);
+});
+
 test('renderer restores the same bent road for saved paths and endpoint-only flood extents of different ages', () => {
   const road = ROAD_NETWORK.find(item => item.id === 'way/47677450')!;
   const points = road.coordinates;

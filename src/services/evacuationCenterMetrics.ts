@@ -40,3 +40,18 @@ export function centerAvailabilityRank(center: { status: EvacuationCenterStatus 
   if (center.status === 'CLOSED' || center.status === 'UNAVAILABLE') return 2;
   return center.status === 'FULL' ? 1 : 0;
 }
+export type OccupancySummary = {
+  confirmed: number | null;
+  available: number | null;
+  state: 'matched' | 'unknown' | 'review_required' | 'legacy_or_unlinked';
+};
+
+export function displayedCenterOccupancy(center: { occupied: number; capacity: number; availableSpace?: number; status: string; occupancySummary?: OccupancySummary }) {
+  const closed = center.status === 'CLOSED' || center.status === 'UNAVAILABLE';
+  const summary = center.occupancySummary;
+  return {
+    occupied: summary ? summary.confirmed : center.occupied,
+    available: closed ? 0 : summary ? summary.available : center.availableSpace ?? availableCenterSpace(center.capacity, center.occupied),
+    needsReview: Boolean(summary && summary.state !== 'matched'),
+  };
+}

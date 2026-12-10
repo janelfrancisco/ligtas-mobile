@@ -13,7 +13,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { watchAttendanceCenters } from '@/services/operationalCache';
 import { checkoutAttendance, checkoutHousehold, previewHouseholdCheckout, type HouseholdCheckoutPreview } from '@/services/attendance';
-import { availableCenterSpace, centerOccupancyPercentage, centerStatusLabel } from '@/services/evacuationCenterMetrics';
+import { displayedCenterOccupancy, centerOccupancyPercentage, centerStatusLabel } from '@/services/evacuationCenterMetrics';
 import { SyncStatus } from '@/components/common/SyncStatus';
 import { TextButton } from '@/components/buttons/TextButton';
 import { PrimaryButton } from '@/components/buttons/PrimaryButton';
@@ -82,8 +82,10 @@ function EvacuationMonitoring() {
   const assignedBarangay = normalizeCenterBarangay(user?.barangayId);
   const totals = useMemo(() => {
     const capacity = centers.reduce((sum, center) => sum + (center.capacity ?? 0), 0);
-    const occupied = centers.reduce((sum, center) => sum + (center.occupied ?? 0), 0);
-    return { capacity, occupied };
+    const readings = centers.map(displayedCenterOccupancy);
+    const occupied = readings.reduce((sum, center) => sum + (center.occupied ?? 0), 0);
+    const uncertain = readings.some(center => center.needsReview);
+    return { capacity, occupied, uncertain };
   }, [centers]);
 
   return (
@@ -95,7 +97,7 @@ function EvacuationMonitoring() {
 
         <View style={styles.summaryRow}>
           <Summary label="Centers" value={centers.length} icon="home-outline" />
-          <Summary label="Occupancy" value={totals.occupied} icon="people-outline" />
+          <Summary label={totals.uncertain ? 'Confirmed check-ins' : 'Occupancy'} value={totals.occupied} icon="people-outline" />
           <Summary label="Today" value={checkinsToday} icon="qr-code-outline" />
         </View>
 
@@ -161,7 +163,8 @@ type HouseholdActions = {
 
 function CenterCard({ center, households, ...actions }: HouseholdActions & { center: EvacuationCenter; households: ActiveHousehold[] }) {
   const [expanded, setExpanded] = useState(false);
-  const fill = centerOccupancyPercentage(center.capacity, center.occupied) / 100;
+  const occupancy = displayedCenterOccupancy(center);
+  const fill = centerOccupancyPercentage(center.capacity, occupancy.occupied) / 100;
   return (
     <View style={styles.centerCard}>
       <Pressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded((current) => !current)}
@@ -178,8 +181,8 @@ function CenterCard({ center, households, ...actions }: HouseholdActions & { cen
       </View>
       <View style={styles.capacityBar}><View style={[styles.capacityFill, { width: `${fill * 100}%`, backgroundColor: center.status === 'FULL' ? colors.danger : center.status === 'NEARLY FULL' ? colors.warning : (center.status === 'CLOSED' || center.status === 'UNAVAILABLE') ? colors.neutral[400] : colors.primary }]} /></View>
       <View style={styles.capacityRow}>
-        <Text style={styles.capacityText}><Text style={styles.capacityValue}>{center.occupied}</Text> / {center.capacity} <Text>occupied</Text></Text>
-        <Text style={styles.capacityText}><Text style={styles.capacityValue}>{center.availableSpace ?? availableCenterSpace(center.capacity, center.occupied, center.status === 'CLOSED')}</Text> <Text>available</Text></Text>
+        <Text style={styles.capacityText}><Text style={styles.capacityValue}>{occupancy.occupied ?? 'Unknown'}</Text> / {center.capacity} <Text>{occupancy.needsReview ? 'confirmed' : 'occupied'}</Text></Text>
+        <Text style={styles.capacityText}>{occupancy.available === null ? 'Availability needs review' : <><Text style={styles.capacityValue}>{occupancy.available}</Text> available</>}</Text>
       </View>
       </Pressable>
       {expanded ? <View style={styles.centerDetails}>
@@ -211,17 +214,14 @@ function HouseholdCard({ center, household, busy, onCheckout, onHouseholdCheckou
       </View>
       <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={18} color={colors.primary} />
     </Pressable>
-    <View style={styles.householdCounts}>
-      <Text style={styles.householdCount}>{household.members.length} at this center</Text>
-      {roster ? <Text style={styles.householdCount}>{roster.checkedInCount} checked in across all centers</Text> : null}
-      {roster ? <Text style={styles.householdCount}>{roster.totalMembers} total members</Text> : null}
-    </View>
+    <Text style={styles.checkinMeta}>{roster ? `${roster.checkedInCount} of ${roster.totalMembers} members checked in` : `${household.members.length} checked in`}
+      {roster && roster.checkedInCount !== household.members.length ? ` · ${household.members.length} at this center` : ''}</Text>
     {onHouseholdCheckout ? <TextButton title="Check Out Household" accessibilityLabel={'Check out household ' + household.name}
       disabled={busy} onPress={() => onHouseholdCheckout(household)} style={styles.householdCheckoutButton} textStyle={styles.householdCheckoutText} /> : null}
     {expanded ? <View style={styles.memberList}>
       {roster?.members.map(member => {
         const active = household.members.find(current => current.id === member.id);
-        return <MemberAttendanceRow key={member.id} member={member} disabled={busy} onCheckout={active ? () => onCheckout(active.recordId, active.id) : undefined} />;
+        return <MemberAttendanceRow key={member.id} member={member} disabled={busy} onCheckout={active && !member.requiresReview ? () => onCheckout(active.recordId, active.id) : undefined} />;
       })}
       {household.members.filter(member => !roster?.members.some(item => item.id === member.id)).map(member => <MemberAttendanceRow key={member.id} disabled={busy}
         member={{ id: member.id, name: member.name, relationship: 'Household member', status: 'Checked In', centerId: center.id,
@@ -289,9 +289,6 @@ const styles = StyleSheet.create({
   householdHeading: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   activeHouseholdName: { ...typography.styles.body, fontFamily: fontFamily.semibold, fontSize: 15, lineHeight: 21, color: colors.text.primary },
   householdReference: { fontFamily: fontFamily.medium, fontSize: 12, lineHeight: 18, color: colors.primary, marginTop: 2 },
-  householdCounts: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  householdCount: { fontFamily: fontFamily.medium, fontSize: 12, lineHeight: 18, color: colors.text.secondary, backgroundColor: colors.background.muted,
-    paddingHorizontal: 8, paddingVertical: 4, borderRadius: radius.sm },
   householdCheckoutButton: { alignSelf: 'flex-start', minHeight: 44, backgroundColor: '#EFF6FF', borderColor: '#BFDBFE' },
   householdCheckoutText: { fontSize: 12, lineHeight: 18 },
   memberList: { marginTop: 2 },

@@ -12,7 +12,7 @@
       "icon": "./assets/images/ligtas-logo-blue-transparent.png"
     },
     "android": {
-      "versionCode": 30,
+      "versionCode": 32,
       "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "backgroundColor": "#FFFFFF",

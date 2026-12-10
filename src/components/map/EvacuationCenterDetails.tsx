@@ -6,12 +6,13 @@ import { CapacityIndicator } from '@/components/map/CapacityIndicator';
 import { LocalizedText as Text } from '@/components/common/LocalizedText';
 import type { EvacuationCenter } from '@/components/map/EvacuationCenterCard';
 import { StatusBadge } from '@/components/map/StatusBadge';
-import { availableCenterSpace } from '@/services/evacuationCenterMetrics';
+import { displayedCenterOccupancy } from '@/services/evacuationCenterMetrics';
 import { colors, fontFamily, radius, spacing, typography } from '@/theme';
 
 type EvacuationCenterDetailsProps = { center: EvacuationCenter };
 
 export function EvacuationCenterDetails({ center }: EvacuationCenterDetailsProps) {
+  const occupancy = displayedCenterOccupancy(center);
   return (
     <View style={styles.content}>
       <View style={styles.titleRow}>
@@ -24,14 +25,14 @@ export function EvacuationCenterDetails({ center }: EvacuationCenterDetailsProps
       </View>
       <View style={styles.detailBlock}>
         <Text style={styles.meta}>Occupancy</Text>
-        <Text style={styles.occupancy}>{center.occupied}/{center.capacity} <Text>people</Text></Text>
+        <Text style={styles.occupancy}>{occupancy.occupied ?? 'Unknown'}/{center.capacity} <Text>{occupancy.needsReview ? 'confirmed' : 'people'}</Text></Text>
       </View>
       <View style={styles.detailBlock}>
         <Text style={styles.meta}>Available Space</Text>
-        <Text style={styles.body}>{center.availableSpace ?? availableCenterSpace(center.capacity, center.occupied, center.status === 'CLOSED' || center.status === 'UNAVAILABLE')}</Text>
+        <Text style={styles.body}>{occupancy.available ?? 'Needs review'}</Text>
       </View>
       {(center.status === 'UNAVAILABLE' || center.status === 'CLOSED') && center.deactivationReason ? <View style={styles.detailBlock}><Text style={styles.meta}>Unavailable reason</Text><Text style={styles.body}>{center.deactivationReason}</Text></View> : null}
-      <CapacityIndicator occupied={center.occupied} capacity={center.capacity} />
+      {occupancy.occupied !== null && <CapacityIndicator occupied={occupancy.occupied} capacity={center.capacity} />}
       {center.barangay ? <View style={styles.detailBlock}><Text style={styles.meta}>Barangay</Text><Text style={styles.body}>{center.barangay}</Text></View> : null}
       <View style={styles.detailBlock}>
         <Text style={styles.meta}>About</Text>

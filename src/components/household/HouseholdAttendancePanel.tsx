@@ -18,6 +18,7 @@ export function HouseholdAttendancePanel({ householdId }: { householdId: string 
   const [data, setData] = useState<HouseholdAttendance | null>(null);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
+  const [expanded, setExpanded] = useState(true);
   useEffect(() => {
     if (!user?.id) return;
     let active = true, busy = false, queued = false, verified = false, catalog = '';
@@ -44,10 +45,11 @@ export function HouseholdAttendancePanel({ householdId }: { householdId: string 
     return () => { active = false; stop(); network.remove(); app.remove(); };
   }, [user?.id, householdId, attempt]);
   return <BaseCard style={styles.card}>
-    <View style={styles.heading}>
+    <Pressable style={styles.heading} accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded(value => !value)}>
       <Text accessibilityRole="header" style={styles.title}>Evacuation Status</Text>
       {data ? <Text style={styles.count}>{data.checkedInCount} / {data.totalMembers} checked in</Text> : null}
-    </View>
+      <Text style={styles.count}>{expanded ? 'Hide members' : 'Show members'}</Text>
+    </Pressable>
     {error ? <Text accessibilityRole="alert" style={styles.message}>{error}</Text>
       : !data ? <Text style={styles.meta}>Attendance has not been verified.</Text> : null}
     {data ? <>
@@ -56,7 +58,7 @@ export function HouseholdAttendancePanel({ householdId }: { householdId: string 
         <Text style={styles.meta}>{data.displayId || data.id} · {data.barangayId ? reportBarangayLabel(data.barangayId) : 'Barangay not recorded'}</Text>
         {data.head ? <Text style={styles.meta}>Household head: {data.head}</Text> : null}
       </View>
-      {data.members.map(member => <MemberAttendanceRow key={member.id} member={member} />)}
+      {expanded && data.members.map(member => <MemberAttendanceRow key={member.id} member={member} />)}
     </> : null}
     <Pressable accessibilityRole="button" onPress={() => setAttempt(value => value + 1)}
       style={({ pressed }) => [styles.refresh, pressed && styles.pressed]}>

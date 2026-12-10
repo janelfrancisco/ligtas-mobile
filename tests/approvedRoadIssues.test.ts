@@ -59,6 +59,7 @@ test('the actual mobile listeners add approved lines, deduplicate mirrors and re
   if(name.includes('balagtasLocations'))return {resolveBalagtasCoordinate:()=>null};
   if(name.includes('evacuationCenterMetrics'))return evacuationCenterMetrics;
   if(name.includes('reportPresentation'))return reportPresentation;
+  if(name==='./backendOperation')return {};
   throw new Error('Unexpected module '+name);
  }});
  const stop=exported.watchRoads((roads:any[])=>{visible=roads;});

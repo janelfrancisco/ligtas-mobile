@@ -14,7 +14,7 @@ export function MemberAttendanceRow({ member, onCheckout, disabled = false }: {
   return <View style={styles.member}>
     <View style={styles.heading}><Text translate={false} style={styles.name}>{member.name}</Text>
       <Text style={[styles.status, member.status === 'Checked In' && styles.active]}>{member.status}</Text></View>
-    {member.centerName ? <Text translate={false} style={styles.meta}>{member.centerName}</Text> : null}
+    {member.centerName && member.status !== 'Not Checked In' ? <Text translate={false} style={styles.meta}>{member.status === 'Checked In' ? 'Current center: ' : 'Previous center: '}{member.centerName}</Text> : null}
     {member.checkedInAt !== null ? <Text style={styles.meta}>Check-in: {time(member.checkedInAt)}</Text> : null}
     {member.checkedOutAt !== null ? <Text style={styles.meta}>Check-out: {time(member.checkedOutAt)}</Text> : null}
     {member.requiresReview ? <Text style={styles.warning}>Attendance needs administrator review.</Text> : null}

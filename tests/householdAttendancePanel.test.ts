@@ -65,10 +65,11 @@ test('the existing center subscription carries transaction changes even when occ
  let publish:(snapshot:any)=>void=()=>{},subscriptions=0;const updates:any[][]=[];
  const exported:any={};
  const source=ts.transpileModule(readFileSync(new URL('../src/services/mapData.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
- vm.runInNewContext(source,{exports:exported,require:(name:string)=>{
+ vm.runInNewContext(source,{exports:exported,setInterval:()=>0,clearInterval:()=>{},require:(name:string)=>{
   if(name==='firebase/firestore')return {collection(){},onSnapshot:(_:any,options:any,next:typeof publish)=>{subscriptions++;publish=next;return ()=>{};}};
   if(name==='@/services/evacuationCenterMetrics')return {evacuationCenterStatus:()=> 'OPEN',availableCenterSpace:()=>9,centerAvailabilityRank:()=>0};
   if(name==='@/services/reportPresentation')return {reportBarangayLabel:(value:string)=>value};
+  if(name==='./backendOperation')return {backendOperation:async()=>[{id:'a',confirmed:1,available:9,state:'matched'}]};
   return {};
  }});
  exported.watchEvacuationCenters((centers:any[])=>updates.push(centers));
